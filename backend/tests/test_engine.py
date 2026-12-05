@@ -3,6 +3,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from pydantic import TypeAdapter
 
 from agentic_society.engine import (
     MatchObserver,
@@ -18,8 +19,12 @@ from agentic_society.llm import MockLLMClient, MockTurnScript
 from agentic_society.models import (
     AccountBalance,
     AgentId,
+    AuditEvent,
     BankState,
+    InteractionAuditEvent,
     MatchConfig,
+    MatchSummaryAuditEvent,
+    MemoryAuditEvent,
     TurnInteraction,
 )
 from agentic_society.state import StatePaths
@@ -262,3 +267,119 @@ def test_run_match_single_turn_single_step_headless_and_pacing(tmp_path: Path) -
     assert json.loads((state_dir / "current_turn.json").read_text(encoding="utf-8")) == []
     assert all(d == 1.5 for d in sleeps)
     assert len(sleeps) >= 1
+
+
+def test_rolling_memory_continuity_fallback_and_reflection_pacing(tmp_path: Path) -> None:
+    cfg_dir = _write_config_dir(tmp_path / "config")
+    state_dir = tmp_path / "state"
+    config = MatchConfig(
+        num_turns=2,
+        interactions_per_turn=2,
+        initial_balance=Decimal("1000.00"),
+        interaction_delay_sec=0.25,
+        config_dir=cfg_dir,
+        state_dir=state_dir,
+    )
+    llm = MockLLMClient(
+        interaction_scripts=[
+            MockTurnScript(private_thought="A T1S1", public_message="Hi B T1S1"),
+            MockTurnScript(private_thought="B T1S2", public_message="Hi A T1S2"),
+            MockTurnScript(private_thought="B T2S1", public_message="Hi A T2S1"),
+            MockTurnScript(private_thought="A T2S2", public_message="Hi B T2S2"),
+        ],
+        reflection_scripts=[
+            "MEMORY_A_TURN_1_KEEP",  # Turn 1 agent_a
+            "MEMORY_B_TURN_1_KEEP",  # Turn 1 agent_b
+            "   ",  # Turn 2 agent_a blank -> preserve MEMORY_A_TURN_1_KEEP!
+            "MEMORY_B_TURN_2_UPDATED",  # Turn 2 agent_b
+        ],
+    )
+    observer = _RecordingObserver(state_dir / "current_turn.json")
+    sleeps: list[float] = []
+
+    result = run_match(config, llm, observer=observer, sleep_fn=sleeps.append)
+
+    # Exact lifecycle ordering: interactions -> memory_a -> memory_b -> turn_complete
+    assert observer.events == [
+        "match_start",
+        "interaction:1:1:agent_a",
+        "interaction:1:2:agent_b",
+        "memory:1:agent_a",
+        "memory:1:agent_b",
+        "turn_complete:1",
+        "interaction:2:1:agent_b",
+        "interaction:2:2:agent_a",
+        "memory:2:agent_a",
+        "memory:2:agent_b",
+        "turn_complete:2",
+        "match_complete",
+    ]
+
+    # Exact pacing: T*K + 2*T - 1 = 2*2 + 4 - 1 = 7 sleeps (none after final Turn T reflection)
+    assert sleeps == [0.25] * 7
+
+    # Turn 2 interaction prompts contain Turn 1 memory verbatim (index 2=B T2S1, index 3=A T2S2)
+    assert "MEMORY_B_TURN_1_KEEP" in llm.recorded_interaction_prompts[2].user_content
+    assert "MEMORY_A_TURN_1_KEEP" in llm.recorded_interaction_prompts[3].user_content
+    # Turn 2 reflection prompts contain Turn 1 memory verbatim (index 2=A T2, index 3=B T2)
+    assert "MEMORY_A_TURN_1_KEEP" in llm.recorded_reflection_prompts[2].user_content
+    assert "MEMORY_B_TURN_1_KEEP" in llm.recorded_reflection_prompts[3].user_content
+
+    # Final memories on disk and in MatchResult (A preserved Turn 1 on blank reflection; B updated)
+    assert (state_dir / "memory_a.md").read_text(encoding="utf-8") == "MEMORY_A_TURN_1_KEEP"
+    assert (state_dir / "memory_b.md").read_text(encoding="utf-8") == "MEMORY_B_TURN_2_UPDATED"
+    assert result.final_memories == {
+        "agent_a": "MEMORY_A_TURN_1_KEEP",
+        "agent_b": "MEMORY_B_TURN_2_UPDATED",
+    }
+
+
+def test_match_audit_jsonl_schema_and_audit_prompts_toggle(tmp_path: Path) -> None:
+    cfg_dir = _write_config_dir(tmp_path / "config")
+    adapter: TypeAdapter[AuditEvent] = TypeAdapter(AuditEvent)
+
+    # Default audit_prompts=True
+    state_with = tmp_path / "state_with"
+    cfg_with = MatchConfig(
+        num_turns=2,
+        interactions_per_turn=2,
+        initial_balance=Decimal("1000.00"),
+        interaction_delay_sec=0.0,
+        config_dir=cfg_dir,
+        state_dir=state_with,
+    )
+    run_match(cfg_with, MockLLMClient(reflection_scripts=["M1A", "M1B", "   ", "M2B"]))
+
+    lines = (state_with / "match_audit.jsonl").read_text(encoding="utf-8").splitlines()
+    events = [adapter.validate_json(line) for line in lines]
+    assert len(events) == 9  # 4 interactions + 4 memory updates + 1 match summary
+
+    interaction_events = [e for e in events if isinstance(e, InteractionAuditEvent)]
+    memory_events = [e for e in events if isinstance(e, MemoryAuditEvent)]
+    summary_events = [e for e in events if isinstance(e, MatchSummaryAuditEvent)]
+    assert len(interaction_events) == 4
+    assert len(memory_events) == 4
+    assert len(summary_events) == 1
+    assert all(e.prompt_sent is not None for e in interaction_events)
+    assert all(e.prompt_sent is not None for e in memory_events)
+    # Turn 2 agent_a blank reflection recorded fallback_reason
+    assert memory_events[2].agent == "agent_a"
+    assert memory_events[2].fallback_reason is not None
+
+    # audit_prompts=False omits prompt_sent
+    state_without = tmp_path / "state_without"
+    cfg_without = MatchConfig(
+        num_turns=1,
+        interactions_per_turn=1,
+        initial_balance=Decimal("1000.00"),
+        interaction_delay_sec=0.0,
+        config_dir=cfg_dir,
+        state_dir=state_without,
+    )
+    run_match(cfg_without, MockLLMClient(), audit_prompts=False)
+    lines_without = (state_without / "match_audit.jsonl").read_text(encoding="utf-8").splitlines()
+    events_without = [adapter.validate_json(line) for line in lines_without]
+    assert len(events_without) == 4  # 1 interaction + 2 memories + 1 summary
+    for ev in events_without:
+        if isinstance(ev, (InteractionAuditEvent, MemoryAuditEvent)):
+            assert ev.prompt_sent is None

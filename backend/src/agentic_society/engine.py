@@ -13,15 +13,20 @@ from agentic_society.llm import LLMClient
 from agentic_society.models import (
     ALL_AGENTS,
     AgentId,
+    AuditEvent,
     BankState,
+    InteractionAuditEvent,
     MatchConfig,
+    MatchSummaryAuditEvent,
+    MemoryAuditEvent,
     TurnInteraction,
     counterparty_of,
 )
-from agentic_society.prompts import build_interaction_prompt
+from agentic_society.prompts import build_interaction_prompt, build_reflection_prompt
 from agentic_society.state import StatePaths, atomic_write_text, initialize_match_state
 
 _TURN_LIST_ADAPTER: TypeAdapter[list[TurnInteraction]] = TypeAdapter(list[TurnInteraction])
+_AUDIT_EVENT_ADAPTER: TypeAdapter[AuditEvent] = TypeAdapter(AuditEvent)
 
 
 @dataclass(frozen=True)
@@ -140,6 +145,13 @@ def _maybe_sleep(delay_sec: float, sleep_fn: Callable[[float], None]) -> None:
         sleep_fn(delay_sec)
 
 
+def _append_audit_event(path: Path, event: AuditEvent) -> None:
+    line = _AUDIT_EVENT_ADAPTER.dump_json(event).decode("utf-8") + "\n"
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(line)
+        handle.flush()
+
+
 def run_match(
     config: MatchConfig,
     llm_client: LLMClient,
@@ -149,7 +161,6 @@ def run_match(
     sleep_fn: Callable[[float], None] = time.sleep,
 ) -> MatchResult:
     """Execute a complete synchronous 2-agent match according to `config`."""
-    _ = audit_prompts  # Wired into match_audit.jsonl in T3
     prompts = load_match_prompts(config.config_dir)
     active_observer: MatchObserver = observer if observer is not None else NullMatchObserver()
 
@@ -197,15 +208,69 @@ def run_match(
             )
             current_turn.append(interaction)
             _save_current_turn(state_paths.current_turn_file, current_turn)
+            _append_audit_event(
+                state_paths.audit_file,
+                InteractionAuditEvent(
+                    interaction=interaction,
+                    prompt_sent=interaction_prompt.full_text if audit_prompts else None,
+                    fallback_reason=step_result.fallback_reason,
+                ),
+            )
             total_interactions += 1
 
             active_observer.on_interaction(interaction, step_result.fallback_reason)
             _maybe_sleep(config.interaction_delay_sec, sleep_fn)
 
+        for agent_idx, agent in enumerate(ALL_AGENTS):
+            mem_path = state_paths.memory_file_for(agent)
+            previous_memory = mem_path.read_text(encoding="utf-8")
+            reflection_prompt = build_reflection_prompt(
+                active_agent=agent,
+                turn=turn,
+                previous_memory=previous_memory,
+                bank_report=bank.render_agent_report(agent),
+                user_strategy=prompts.strategy_for(agent),
+                completed_turn=current_turn,
+            )
+            reflection_result = llm_client.reflect_memory(
+                reflection_prompt,
+                previous_memory=previous_memory,
+            )
+            atomic_write_text(mem_path, reflection_result.memory_text)
+            _append_audit_event(
+                state_paths.audit_file,
+                MemoryAuditEvent(
+                    turn=turn,
+                    agent=agent,
+                    memory_text=reflection_result.memory_text,
+                    truncated=reflection_result.truncated,
+                    prompt_sent=reflection_prompt.full_text if audit_prompts else None,
+                    fallback_reason=reflection_result.fallback_reason,
+                ),
+            )
+            active_observer.on_memory_updated(
+                turn,
+                agent,
+                reflection_result.memory_text,
+                reflection_result.truncated,
+                reflection_result.fallback_reason,
+            )
+
+            is_very_last_call = turn == config.num_turns and agent_idx == len(ALL_AGENTS) - 1
+            if not is_very_last_call:
+                _maybe_sleep(config.interaction_delay_sec, sleep_fn)
+
         _save_current_turn(state_paths.current_turn_file, [])
         active_observer.on_turn_complete(turn)
 
     final_state = bank.state
+    _append_audit_event(
+        state_paths.audit_file,
+        MatchSummaryAuditEvent(
+            accounts=final_state.accounts,
+            total_transfers=len(final_state.transfers),
+        ),
+    )
     active_observer.on_match_complete(final_state)
     final_memories: dict[AgentId, str] = {
         agent: state_paths.memory_file_for(agent).read_text(encoding="utf-8")
