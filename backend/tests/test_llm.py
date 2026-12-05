@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from google.genai import _interactions_errors as genai_interactions_errors
 from google.genai import errors as genai_errors
 from google.genai import interactions as genai_interactions
 
@@ -503,3 +504,78 @@ def test_gemini_retries_429_and_503_but_fails_fast_on_401() -> None:
     with pytest.raises(genai_errors.ClientError):
         client_auth.reflect_memory(_sample_prompt("auth-fail"), previous_memory="")
     assert len(fake_auth.interactions.calls) == 1
+
+
+def test_gemini_preserves_thought_signatures_in_stateless_tool_followup(tmp_path: Path) -> None:
+    bank = BankEngine.initialize(tmp_path / "bank.json", initial_balance=Decimal("1000.00"))
+    thought_step = genai_interactions.ThoughtStep(
+        type="thought",
+        signature="opaque_sig_abc123",
+    )
+    fake_sdk = _FakeGenAIClient(
+        responses=[
+            _FakeInteraction(
+                steps=[
+                    thought_step,  # type: ignore[list-item]
+                    _FakeStep(
+                        type="function_call",
+                        id="call_tx_sig",
+                        name="send_money",
+                        arguments={"amount": 25},
+                    ),
+                ]
+            ),
+            _FakeInteraction(
+                steps=[
+                    _FakeStep(
+                        type="function_call",
+                        id="call_speak_sig",
+                        name="speak",
+                        arguments={
+                            "private_thought": "Signature accepted.",
+                            "public_message": "I sent $25.00.",
+                        },
+                    )
+                ]
+            ),
+        ]
+    )
+    client = GeminiLLMClient(client=fake_sdk, retry_min_wait=0.0, retry_max_wait=0.0)
+
+    res = client.run_interaction_step(
+        _sample_prompt("thought-sig"),
+        sender="agent_a",
+        recipient="agent_b",
+        transfer_executor=lambda amt: bank.send_money("agent_a", "agent_b", amt, turn=1, step=1),
+    )
+
+    assert res.tool_event is not None
+    assert res.tool_event.status == "succeeded"
+    assert res.speech.public_message == "I sent $25.00."
+
+    call2_input = fake_sdk.interactions.calls[1]["input"]
+    step_types = [s["type"] for s in call2_input]
+    assert step_types == ["user_input", "thought", "function_call", "function_result"]
+    assert call2_input[1]["signature"] == "opaque_sig_abc123"
+
+
+def test_gemini_retries_interactions_api_connection_errors() -> None:
+    conn_err = genai_interactions_errors.APIConnectionError(
+        message="network reset",
+        request=None,  # type: ignore[arg-type]
+    )
+    fake_sdk = _FakeGenAIClient(
+        responses=[
+            conn_err,
+            _FakeInteraction(steps=[], output_text="Recovered after connection blip."),
+        ]
+    )
+    client = GeminiLLMClient(
+        client=fake_sdk,
+        max_retries=3,
+        retry_min_wait=0.0,
+        retry_max_wait=0.0,
+    )
+    res = client.reflect_memory(_sample_prompt("conn-retry"), previous_memory="")
+    assert res.memory_text == "Recovered after connection blip."
+    assert len(fake_sdk.interactions.calls) == 2

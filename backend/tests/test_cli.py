@@ -3,6 +3,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from google.genai import _interactions_errors as genai_interactions_errors
 from rich.console import Console
 
 from agentic_society.bank import BankEngine
@@ -204,6 +205,21 @@ def test_run_cli_error_paths_return_clean_non_zero_exit_codes(
     code4 = run_cli(["--mock"], env={}, cwd=repo, console=out_console, err_console=err4)
     assert code4 == 130
     assert "interrupted" in err4.export_text().lower()
+
+    # 5. Gemini API errors return clean exit code 1 with actionable stderr message
+    def api_failure(*_args: object, **_kwargs: object) -> object:
+        raise genai_interactions_errors.APIConnectionError(
+            message="Gemini API unreachable",
+            request=None,  # type: ignore[arg-type]
+        )
+
+    monkeypatch.setattr("agentic_society.cli.run_match", api_failure)
+    err5 = Console(record=True, width=120, force_terminal=False)
+    code5 = run_cli(["--mock"], env={}, cwd=repo, console=out_console, err_console=err5)
+    assert code5 == 1
+    err5_text = err5.export_text()
+    assert "Gemini API error:" in err5_text
+    assert "Gemini API unreachable" in err5_text
 
 
 def test_repo_default_config_and_env_example_smoke_run(tmp_path: Path) -> None:
