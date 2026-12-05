@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol, runtime_checkable
 
 from google import genai
+from google.genai import _interactions_errors as genai_interactions_errors
 from google.genai import errors as genai_errors
 from pydantic import BaseModel, ConfigDict, ValidationError
 from tenacity import Retrying, retry_if_exception, stop_after_attempt, wait_exponential_jitter
@@ -276,7 +277,10 @@ def _is_retryable_error(exc: BaseException) -> bool:
     """Retry HTTP 429/5xx API errors and transient network errors; fail fast on 4xx."""
     if isinstance(exc, genai_errors.APIError):
         return exc.code in _RETRYABLE_HTTP_CODES
-    if isinstance(exc, (TimeoutError, ConnectionError)):
+    if isinstance(
+        exc,
+        (TimeoutError, ConnectionError, genai_interactions_errors.APIConnectionError),
+    ):
         return True
     status_code = getattr(exc, "status_code", None)
     return isinstance(status_code, int) and status_code in _RETRYABLE_HTTP_CODES
@@ -309,6 +313,23 @@ def _find_function_call(interaction: Any, name: str) -> Any | None:
         if getattr(step, "type", None) == "function_call" and getattr(step, "name", None) == name:
             return step
     return None
+
+
+def _extract_thought_steps(interaction: Any) -> list[dict[str, Any]]:
+    """Serialize any `thought` steps (preserving `signature`) for stateless tool follow-ups."""
+    thought_steps: list[dict[str, Any]] = []
+    for step in getattr(interaction, "steps", None) or []:
+        if getattr(step, "type", None) != "thought":
+            continue
+        if hasattr(step, "model_dump"):
+            thought_steps.append(step.model_dump(mode="json", exclude_none=True))
+        else:
+            item: dict[str, Any] = {"type": "thought", "signature": getattr(step, "signature", "")}
+            summary = getattr(step, "summary", None)
+            if summary is not None:
+                item["summary"] = summary
+            thought_steps.append(item)
+    return thought_steps
 
 
 def _parse_speak_step(speak_step: Any | None) -> tuple[AgentSpeech, str | None]:
@@ -408,11 +429,13 @@ class GeminiLLMClient:
             )
 
             call_id = getattr(tx_call, "id", None) or "send_money_call_1"
+            thought_steps = _extract_thought_steps(first_response)
             follow_up_input = [
                 {
                     "type": "user_input",
                     "content": [{"type": "text", "text": prompt.user_content}],
                 },
+                *thought_steps,
                 {
                     "type": "function_call",
                     "id": call_id,
