@@ -1,6 +1,6 @@
 # Spec 002: Prompt Assembly, Fog-of-War Sanitization & LLM Adapter
 
-- **Status**: Approved
+- **Status**: In Progress
 - **Branch**: `feat/002-prompts-and-llm-adapter`
 - **Owner**: Core Team
 
