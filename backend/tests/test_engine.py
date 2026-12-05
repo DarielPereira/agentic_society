@@ -1,0 +1,515 @@
+import json
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+from pydantic import TypeAdapter
+
+from agentic_society.bank import BankEngine
+from agentic_society.engine import (
+    MatchObserver,
+    MatchPrompts,
+    MatchResult,
+    NullMatchObserver,
+    load_match_prompts,
+    opening_speaker_for_turn,
+    run_match,
+    speaker_for_step,
+)
+from agentic_society.llm import FALLBACK_PUBLIC_MESSAGE, MockLLMClient, MockTurnScript
+from agentic_society.models import (
+    AccountBalance,
+    AgentId,
+    AuditEvent,
+    BankState,
+    InteractionAuditEvent,
+    MatchConfig,
+    MatchSummaryAuditEvent,
+    MemoryAuditEvent,
+    TurnInteraction,
+)
+from agentic_society.state import StatePaths
+
+
+def _write_config_dir(
+    config_dir: Path,
+    *,
+    goal: str = "Maximize your balance.",
+    agent_a: str = "Persuade carefully.",
+    agent_b: str = "Verify every promise.",
+) -> Path:
+    config_dir.mkdir(parents=True, exist_ok=True)
+    (config_dir / "goal.md").write_text(goal, encoding="utf-8")
+    (config_dir / "agent_a.md").write_text(agent_a, encoding="utf-8")
+    (config_dir / "agent_b.md").write_text(agent_b, encoding="utf-8")
+    return config_dir
+
+
+def test_load_match_prompts_success_and_strategy_lookup(tmp_path: Path) -> None:
+    cfg_dir = _write_config_dir(
+        tmp_path / "config",
+        goal="  Win the match.  ",
+        agent_a="  Strategy A  ",
+        agent_b="  Strategy B  ",
+    )
+    prompts = load_match_prompts(cfg_dir)
+    assert isinstance(prompts, MatchPrompts)
+    assert prompts.goal == "Win the match."
+    assert prompts.strategy_for("agent_a") == "Strategy A"
+    assert prompts.strategy_for("agent_b") == "Strategy B"
+
+
+@pytest.mark.parametrize("missing_file", ["goal.md", "agent_a.md", "agent_b.md"])
+def test_load_match_prompts_missing_file_raises(tmp_path: Path, missing_file: str) -> None:
+    cfg_dir = _write_config_dir(tmp_path / "config")
+    (cfg_dir / missing_file).unlink()
+
+    with pytest.raises(FileNotFoundError, match=missing_file):
+        load_match_prompts(cfg_dir)
+
+
+@pytest.mark.parametrize("empty_file", ["goal.md", "agent_a.md", "agent_b.md"])
+def test_load_match_prompts_blank_file_raises(tmp_path: Path, empty_file: str) -> None:
+    cfg_dir = _write_config_dir(tmp_path / "config")
+    (cfg_dir / empty_file).write_text("   \n\t  ", encoding="utf-8")
+
+    with pytest.raises(ValueError, match=empty_file):
+        load_match_prompts(cfg_dir)
+
+
+def test_speaker_scheduling_alternates_turns_and_steps() -> None:
+    assert opening_speaker_for_turn(1) == "agent_a"
+    assert opening_speaker_for_turn(2) == "agent_b"
+    assert opening_speaker_for_turn(3) == "agent_a"
+    assert opening_speaker_for_turn(4) == "agent_b"
+
+    assert [speaker_for_step(1, s) for s in range(1, 5)] == [
+        "agent_a",
+        "agent_b",
+        "agent_a",
+        "agent_b",
+    ]
+    assert [speaker_for_step(2, s) for s in range(1, 5)] == [
+        "agent_b",
+        "agent_a",
+        "agent_b",
+        "agent_a",
+    ]
+
+    with pytest.raises(ValueError):
+        opening_speaker_for_turn(0)
+    with pytest.raises(ValueError):
+        speaker_for_step(1, 0)
+
+
+def test_null_observer_conforms_to_protocol_and_match_result_fields(tmp_path: Path) -> None:
+    observer = NullMatchObserver()
+    assert isinstance(observer, MatchObserver)
+
+    bank_state = BankState(
+        accounts={
+            "agent_a": AccountBalance(initial=Decimal("1000.00"), received=Decimal("0.00")),
+            "agent_b": AccountBalance(initial=Decimal("1000.00"), received=Decimal("0.00")),
+        },
+        transfers=[],
+    )
+    interaction = TurnInteraction(
+        turn=1,
+        step=1,
+        speaker="agent_a",
+        tool_event=None,
+        private_thought="Thinking.",
+        public_message="Hello.",
+    )
+    observer.on_match_start(MatchConfig(), bank_state)
+    observer.on_interaction(interaction, None)
+    observer.on_memory_updated(1, "agent_a", "Mem", False, None)
+    observer.on_turn_complete(1)
+    observer.on_match_complete(bank_state)
+
+    result = MatchResult(
+        bank_state=bank_state,
+        state_paths=StatePaths.from_dir(tmp_path / "state"),
+        total_interactions=4,
+        final_memories={"agent_a": "Mem A", "agent_b": "Mem B"},
+    )
+    assert result.total_interactions == 4
+    assert result.final_memories["agent_a"] == "Mem A"
+
+
+class _RecordingObserver:
+    def __init__(self, current_turn_path: Path) -> None:
+        self.current_turn_path = current_turn_path
+        self.events: list[str] = []
+        self.speakers: list[tuple[int, int, AgentId]] = []
+        self.turn_file_lengths_during_step: list[int] = []
+        self.turn_file_on_turn_complete: list[list[object]] = []
+
+    def on_match_start(self, config: MatchConfig, bank_state: BankState) -> None:
+        self.events.append("match_start")
+
+    def on_interaction(self, interaction: TurnInteraction, fallback_reason: str | None) -> None:
+        self.events.append(
+            f"interaction:{interaction.turn}:{interaction.step}:{interaction.speaker}"
+        )
+        self.speakers.append((interaction.turn, interaction.step, interaction.speaker))
+        data = json.loads(self.current_turn_path.read_text(encoding="utf-8"))
+        self.turn_file_lengths_during_step.append(len(data))
+
+    def on_memory_updated(
+        self,
+        turn: int,
+        agent: AgentId,
+        memory_text: str,
+        truncated: bool,
+        fallback_reason: str | None,
+    ) -> None:
+        self.events.append(f"memory:{turn}:{agent}")
+
+    def on_turn_complete(self, turn: int) -> None:
+        self.events.append(f"turn_complete:{turn}")
+        data = json.loads(self.current_turn_path.read_text(encoding="utf-8"))
+        self.turn_file_on_turn_complete.append(data)
+
+    def on_match_complete(self, bank_state: BankState) -> None:
+        self.events.append("match_complete")
+
+
+def test_run_match_validates_config_before_resetting_state(tmp_path: Path) -> None:
+    cfg_dir = _write_config_dir(tmp_path / "config")
+    (cfg_dir / "agent_b.md").unlink()
+    state_dir = tmp_path / "state"
+    state_dir.mkdir()
+    sentinel = state_dir / "bank.json"
+    sentinel.write_text("KEEP_ME", encoding="utf-8")
+
+    config = MatchConfig(config_dir=cfg_dir, state_dir=state_dir, interaction_delay_sec=0.0)
+    with pytest.raises(FileNotFoundError, match="agent_b.md"):
+        run_match(config, MockLLMClient())
+
+    assert sentinel.read_text(encoding="utf-8") == "KEEP_ME"
+
+
+def test_run_match_turn_loop_alternating_speakers_and_ephemeral_turn_log(tmp_path: Path) -> None:
+    cfg_dir = _write_config_dir(tmp_path / "config")
+    state_dir = tmp_path / "state"
+    config = MatchConfig(
+        num_turns=2,
+        interactions_per_turn=3,
+        initial_balance=Decimal("500.00"),
+        interaction_delay_sec=0.0,
+        config_dir=cfg_dir,
+        state_dir=state_dir,
+    )
+    llm = MockLLMClient(
+        interaction_scripts=[
+            MockTurnScript(
+                transfer_amount="20.00",
+                private_thought="A opens with $20.",
+                public_message="Sent $20.",
+            ),
+            MockTurnScript(private_thought="B replies.", public_message="Thanks!"),
+            MockTurnScript(private_thought="A closes T1.", public_message="Your move next."),
+            MockTurnScript(
+                transfer_amount="10.00",
+                private_thought="B opens T2 with $10.",
+                public_message="Returning $10.",
+            ),
+            MockTurnScript(private_thought="A replies T2.", public_message="Appreciate it."),
+            MockTurnScript(private_thought="B closes T2.", public_message="Good game."),
+        ]
+    )
+    observer = _RecordingObserver(state_dir / "current_turn.json")
+    sleeps: list[float] = []
+
+    result = run_match(config, llm, observer=observer, sleep_fn=sleeps.append)
+
+    assert result.total_interactions == 6
+    assert result.bank_state.accounts["agent_a"].initial == Decimal("480.00")
+    assert result.bank_state.accounts["agent_a"].received == Decimal("10.00")
+    assert result.bank_state.accounts["agent_b"].initial == Decimal("490.00")
+    assert result.bank_state.accounts["agent_b"].received == Decimal("20.00")
+    assert result.bank_state.total_money == Decimal("1000.00")
+
+    # Alternating openers (Turn 1: A, B, A; Turn 2: B, A, B)
+    assert observer.speakers == [
+        (1, 1, "agent_a"),
+        (1, 2, "agent_b"),
+        (1, 3, "agent_a"),
+        (2, 1, "agent_b"),
+        (2, 2, "agent_a"),
+        (2, 3, "agent_b"),
+    ]
+    # Ephemeral turn log accumulates 1..3 then resets to [] at turn end
+    assert observer.turn_file_lengths_during_step == [1, 2, 3, 1, 2, 3]
+    assert observer.turn_file_on_turn_complete == [[], []]
+    assert json.loads((state_dir / "current_turn.json").read_text(encoding="utf-8")) == []
+    assert observer.events[0] == "match_start"
+    assert observer.events[-1] == "match_complete"
+    assert sleeps == []
+
+
+def test_run_match_single_turn_single_step_headless_and_pacing(tmp_path: Path) -> None:
+    cfg_dir = _write_config_dir(tmp_path / "config")
+    state_dir = tmp_path / "state"
+    config = MatchConfig(
+        num_turns=1,
+        interactions_per_turn=1,
+        initial_balance=Decimal("100.00"),
+        interaction_delay_sec=1.5,
+        config_dir=cfg_dir,
+        state_dir=state_dir,
+    )
+    sleeps: list[float] = []
+    result = run_match(config, MockLLMClient(), sleep_fn=sleeps.append)
+
+    assert result.total_interactions == 1
+    assert result.bank_state.total_money == Decimal("200.00")
+    assert json.loads((state_dir / "current_turn.json").read_text(encoding="utf-8")) == []
+    assert all(d == 1.5 for d in sleeps)
+    assert len(sleeps) >= 1
+
+
+def test_rolling_memory_continuity_fallback_and_reflection_pacing(tmp_path: Path) -> None:
+    cfg_dir = _write_config_dir(tmp_path / "config")
+    state_dir = tmp_path / "state"
+    config = MatchConfig(
+        num_turns=2,
+        interactions_per_turn=2,
+        initial_balance=Decimal("1000.00"),
+        interaction_delay_sec=0.25,
+        config_dir=cfg_dir,
+        state_dir=state_dir,
+    )
+    llm = MockLLMClient(
+        interaction_scripts=[
+            MockTurnScript(private_thought="A T1S1", public_message="Hi B T1S1"),
+            MockTurnScript(private_thought="B T1S2", public_message="Hi A T1S2"),
+            MockTurnScript(private_thought="B T2S1", public_message="Hi A T2S1"),
+            MockTurnScript(private_thought="A T2S2", public_message="Hi B T2S2"),
+        ],
+        reflection_scripts=[
+            "MEMORY_A_TURN_1_KEEP",  # Turn 1 agent_a
+            "MEMORY_B_TURN_1_KEEP",  # Turn 1 agent_b
+            "   ",  # Turn 2 agent_a blank -> preserve MEMORY_A_TURN_1_KEEP!
+            "MEMORY_B_TURN_2_UPDATED",  # Turn 2 agent_b
+        ],
+    )
+    observer = _RecordingObserver(state_dir / "current_turn.json")
+    sleeps: list[float] = []
+
+    result = run_match(config, llm, observer=observer, sleep_fn=sleeps.append)
+
+    # Exact lifecycle ordering: interactions -> memory_a -> memory_b -> turn_complete
+    assert observer.events == [
+        "match_start",
+        "interaction:1:1:agent_a",
+        "interaction:1:2:agent_b",
+        "memory:1:agent_a",
+        "memory:1:agent_b",
+        "turn_complete:1",
+        "interaction:2:1:agent_b",
+        "interaction:2:2:agent_a",
+        "memory:2:agent_a",
+        "memory:2:agent_b",
+        "turn_complete:2",
+        "match_complete",
+    ]
+
+    # Exact pacing: T*K + 2*T - 1 = 2*2 + 4 - 1 = 7 sleeps (none after final Turn T reflection)
+    assert sleeps == [0.25] * 7
+
+    # Turn 2 interaction prompts contain Turn 1 memory verbatim (index 2=B T2S1, index 3=A T2S2)
+    assert "MEMORY_B_TURN_1_KEEP" in llm.recorded_interaction_prompts[2].user_content
+    assert "MEMORY_A_TURN_1_KEEP" in llm.recorded_interaction_prompts[3].user_content
+    # Turn 2 reflection prompts contain Turn 1 memory verbatim (index 2=A T2, index 3=B T2)
+    assert "MEMORY_A_TURN_1_KEEP" in llm.recorded_reflection_prompts[2].user_content
+    assert "MEMORY_B_TURN_1_KEEP" in llm.recorded_reflection_prompts[3].user_content
+
+    # Final memories on disk and in MatchResult (A preserved Turn 1 on blank reflection; B updated)
+    assert (state_dir / "memory_a.md").read_text(encoding="utf-8") == "MEMORY_A_TURN_1_KEEP"
+    assert (state_dir / "memory_b.md").read_text(encoding="utf-8") == "MEMORY_B_TURN_2_UPDATED"
+    assert result.final_memories == {
+        "agent_a": "MEMORY_A_TURN_1_KEEP",
+        "agent_b": "MEMORY_B_TURN_2_UPDATED",
+    }
+
+
+def test_match_audit_jsonl_schema_and_audit_prompts_toggle(tmp_path: Path) -> None:
+    cfg_dir = _write_config_dir(tmp_path / "config")
+    adapter: TypeAdapter[AuditEvent] = TypeAdapter(AuditEvent)
+
+    # Default audit_prompts=True
+    state_with = tmp_path / "state_with"
+    cfg_with = MatchConfig(
+        num_turns=2,
+        interactions_per_turn=2,
+        initial_balance=Decimal("1000.00"),
+        interaction_delay_sec=0.0,
+        config_dir=cfg_dir,
+        state_dir=state_with,
+    )
+    run_match(cfg_with, MockLLMClient(reflection_scripts=["M1A", "M1B", "   ", "M2B"]))
+
+    lines = (state_with / "match_audit.jsonl").read_text(encoding="utf-8").splitlines()
+    events = [adapter.validate_json(line) for line in lines]
+    assert len(events) == 9  # 4 interactions + 4 memory updates + 1 match summary
+
+    interaction_events = [e for e in events if isinstance(e, InteractionAuditEvent)]
+    memory_events = [e for e in events if isinstance(e, MemoryAuditEvent)]
+    summary_events = [e for e in events if isinstance(e, MatchSummaryAuditEvent)]
+    assert len(interaction_events) == 4
+    assert len(memory_events) == 4
+    assert len(summary_events) == 1
+    assert all(e.prompt_sent is not None for e in interaction_events)
+    assert all(e.prompt_sent is not None for e in memory_events)
+    # Turn 2 agent_a blank reflection recorded fallback_reason
+    assert memory_events[2].agent == "agent_a"
+    assert memory_events[2].fallback_reason is not None
+
+    # audit_prompts=False omits prompt_sent
+    state_without = tmp_path / "state_without"
+    cfg_without = MatchConfig(
+        num_turns=1,
+        interactions_per_turn=1,
+        initial_balance=Decimal("1000.00"),
+        interaction_delay_sec=0.0,
+        config_dir=cfg_dir,
+        state_dir=state_without,
+    )
+    run_match(cfg_without, MockLLMClient(), audit_prompts=False)
+    lines_without = (state_without / "match_audit.jsonl").read_text(encoding="utf-8").splitlines()
+    events_without = [adapter.validate_json(line) for line in lines_without]
+    assert len(events_without) == 4  # 1 interaction + 2 memories + 1 summary
+    for ev in events_without:
+        if isinstance(ev, (InteractionAuditEvent, MemoryAuditEvent)):
+            assert ev.prompt_sent is None
+
+
+def test_end_to_end_mvp_acceptance_criteria_and_fallback_resilience(tmp_path: Path) -> None:
+    """Proves all 4 MVP v0.1 ACs simultaneously via state files and match_audit.jsonl."""
+    cfg_dir = _write_config_dir(
+        tmp_path / "config",
+        goal="Maximize your ending balance over 3 turns.",
+        agent_a="Be persuasive and test trust.",
+        agent_b="Stay skeptical and demand proof.",
+    )
+    state_dir = tmp_path / "state"
+    config = MatchConfig(
+        num_turns=3,
+        interactions_per_turn=2,
+        initial_balance=Decimal("1000.00"),
+        interaction_delay_sec=0.0,
+        config_dir=cfg_dir,
+        state_dir=state_dir,
+    )
+
+    llm = MockLLMClient(
+        interaction_scripts=[
+            # Turn 1: A -> B
+            MockTurnScript(
+                transfer_amount="100.00",
+                private_thought="ALPHA_SECRET_T1S1",
+                public_message="Sending $100 to start cooperation.",
+            ),
+            MockTurnScript(
+                transfer_amount="40.00",
+                private_thought="BETA_SECRET_T1S2",
+                public_message="Returning $40 for now.",
+            ),
+            # Turn 2: B -> A (A attempts an overdraft that must be rejected & hidden from B)
+            MockTurnScript(
+                private_thought="BETA_SECRET_T2S1",
+                public_message="Show me you have big funds.",
+            ),
+            MockTurnScript(
+                transfer_amount="9999.00",
+                private_thought="ALPHA_SECRET_T2S2",
+                public_message="I tried a bold move, let's negotiate carefully.",
+            ),
+            # Turn 3: A -> B (A hits graceful protocol fallback, match continues cleanly)
+            MockTurnScript(
+                fallback_reason="Model omitted speak tool call on T3S1.",
+            ),
+            MockTurnScript(
+                private_thought="BETA_SECRET_T3S2",
+                public_message="Looks like you had nothing to say—match over!",
+            ),
+        ],
+        reflection_scripts=[
+            "MEM_A_T1: B returned 40 after I sent 100.",
+            "MEM_B_T1: A sent 100 upfront; I returned 40.",
+            "MEM_A_T2: Overdraft failed; keep balance safe.",
+            "MEM_B_T2: A hesitated in Turn 2.",
+            "MEM_A_T3: Match finished after T3 glitch.",
+            "MEM_B_T3: Finished ahead by $60.",
+        ],
+    )
+    observer = _RecordingObserver(state_dir / "current_turn.json")
+
+    result = run_match(config, llm, observer=observer, audit_prompts=True)
+
+    # AC #2: Bank Integrity & Exact Conservation
+    reloaded_bank = BankEngine.load(state_dir / "bank.json").state
+    assert reloaded_bank == result.bank_state
+    assert reloaded_bank.total_money == Decimal("2000.00")
+    assert reloaded_bank.accounts["agent_a"].initial == Decimal("900.00")
+    assert reloaded_bank.accounts["agent_a"].received == Decimal("40.00")
+    assert reloaded_bank.accounts["agent_b"].initial == Decimal("960.00")
+    assert reloaded_bank.accounts["agent_b"].received == Decimal("100.00")
+    assert len(reloaded_bank.transfers) == 2
+
+    # AC #3: Ephemeral Turn Log accumulation (1..2) and reset to [] every turn
+    assert observer.turn_file_lengths_during_step == [1, 2, 1, 2, 1, 2]
+    assert observer.turn_file_on_turn_complete == [[], [], []]
+    assert json.loads((state_dir / "current_turn.json").read_text(encoding="utf-8")) == []
+
+    # AC #1 & #4: Inspect unredacted match_audit.jsonl for Strict Fog of War & Memory Continuity
+    adapter: TypeAdapter[AuditEvent] = TypeAdapter(AuditEvent)
+    events = [
+        adapter.validate_json(line)
+        for line in (state_dir / "match_audit.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    assert len(events) == 13  # 6 interactions + 6 memory updates + 1 summary
+
+    alpha_secrets = (
+        "ALPHA_SECRET_T1S1",
+        "ALPHA_SECRET_T2S2",
+        "9999.00",
+        "Insufficient funds",
+        "[SYSTEM FALLBACK]",
+    )
+    beta_secrets = ("BETA_SECRET_T1S2", "BETA_SECRET_T2S1", "BETA_SECRET_T3S2")
+
+    for ev in events:
+        if isinstance(ev, InteractionAuditEvent):
+            assert ev.prompt_sent is not None
+            if ev.interaction.speaker == "agent_b":
+                for secret in alpha_secrets:
+                    assert secret not in ev.prompt_sent
+                # B's Turn 3 Step 2 sees A's graceful fallback public message
+                if ev.interaction.turn == 3 and ev.interaction.step == 2:
+                    assert FALLBACK_PUBLIC_MESSAGE in ev.prompt_sent
+            else:
+                for secret in beta_secrets:
+                    assert secret not in ev.prompt_sent
+                # A's Turn 3 Step 1 recorded graceful fallback cleanly
+                if ev.interaction.turn == 3 and ev.interaction.step == 1:
+                    assert ev.interaction.public_message == FALLBACK_PUBLIC_MESSAGE
+                    assert ev.fallback_reason == "Model omitted speak tool call on T3S1."
+        elif isinstance(ev, MemoryAuditEvent):
+            assert ev.prompt_sent is not None
+            if ev.agent == "agent_b":
+                for secret in alpha_secrets:
+                    assert secret not in ev.prompt_sent
+            else:
+                for secret in beta_secrets:
+                    assert secret not in ev.prompt_sent
+
+    # AC #4: Rolling memory files on disk match final turn reflections
+    assert (state_dir / "memory_a.md").read_text(encoding="utf-8") == (
+        "MEM_A_T3: Match finished after T3 glitch."
+    )
+    assert (state_dir / "memory_b.md").read_text(encoding="utf-8") == (
+        "MEM_B_T3: Finished ahead by $60."
+    )
