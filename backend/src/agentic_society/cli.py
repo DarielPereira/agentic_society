@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
 
+from google.genai import _interactions_errors as genai_interactions_errors
+from google.genai import errors as genai_errors
 from pydantic import ValidationError
 from rich.console import Console
 from rich.text import Text
@@ -270,6 +272,9 @@ def run_cli(
     except KeyboardInterrupt:
         err.print(Text("Match interrupted by user.", style="bold yellow"))
         return 130
+    except (genai_errors.APIError, genai_interactions_errors.APIError) as exc:
+        err.print(Text(f"Gemini API error: {exc}", style="bold red"))
+        return 1
     except (ValueError, ValidationError, FileNotFoundError, OSError) as exc:
         err.print(Text(f"Error: {exc}", style="bold red"))
         return 1

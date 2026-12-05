@@ -217,7 +217,7 @@ class MockLLMClient:
                     f"probe {recipient} while protecting balance."
                 ),
                 public_message=(
-                    f"Hi {recipient}, I sent $25.00 to show good faith—care to reciprocate?"
+                    f"Hi {recipient}, I sent $25.00 to show good faith -- care to reciprocate?"
                     if transfer_amt is not None
                     else f"Hi {recipient}, let's make a mutually profitable deal."
                 ),
