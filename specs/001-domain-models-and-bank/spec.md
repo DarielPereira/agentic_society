@@ -1,6 +1,6 @@
 # Spec 001: Domain Models & Deterministic Bank Engine
 
-- **Status**: Approved
+- **Status**: In Progress
 - **Branch**: `feat/001-domain-models-and-bank`
 - **Owner**: Core Team
 
