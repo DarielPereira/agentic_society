@@ -1,7 +1,7 @@
 # Plan 002: Prompt Assembly, Fog-of-War Sanitization & LLM Adapter
 
 - **Spec**: [spec.md](./spec.md)
-- **Status**: Approved
+- **Status**: Done
 
 ## 1. Technical Design & Trade-offs
 
