@@ -1,6 +1,6 @@
 # Spec 003: Match Engine, Ephemeral Turn Log & Rolling Memory
 
-- **Status**: Approved
+- **Status**: In Progress
 - **Branch**: `feat/003-match-engine-and-memory`
 - **Owner**: Core Team
 
