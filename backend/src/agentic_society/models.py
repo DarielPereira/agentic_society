@@ -247,7 +247,7 @@ class MatchConfig(_StrictModel):
     interactions_per_turn: int = Field(default=4, ge=1)
     initial_balance: PositiveMoney = Field(default=Decimal("1000.00"))
     interaction_delay_sec: float = Field(default=3.0, ge=0.0)
-    gemini_model: str = Field(default="gemini-2.5-flash")
+    gemini_model: str = Field(default="gemini-3.5-flash-lite")
     config_dir: Path = Field(default=Path("config"))
     state_dir: Path = Field(default=Path("state"))
 
@@ -266,6 +266,7 @@ class InteractionAuditEvent(_StrictModel):
     event_type: Literal["interaction"] = "interaction"
     interaction: TurnInteraction
     prompt_sent: str | None = None
+    fallback_reason: str | None = None
 
 
 class MemoryAuditEvent(_StrictModel):
@@ -277,6 +278,7 @@ class MemoryAuditEvent(_StrictModel):
     memory_text: str
     truncated: bool = False
     prompt_sent: str | None = None
+    fallback_reason: str | None = None
 
 
 class MatchSummaryAuditEvent(_StrictModel):
