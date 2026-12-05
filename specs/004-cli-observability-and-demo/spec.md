@@ -1,6 +1,6 @@
 # Spec 004: CLI Entry Point, Live Rich Observability & Demo Config
 
-- **Status**: In Progress
+- **Status**: Done
 - **Branch**: `feat/004-cli-observability-and-demo`
 - **Owner**: Core Team
 
@@ -12,14 +12,14 @@ Users should be able to launch either a zero-cost offline `--mock` match or a li
 
 ## 2. User Stories & Acceptance Criteria
 
-- [ ] **AC-1 (`.env` + Stdlib `argparse` CLI Configuration & Precedence)**: As a match runner, I can run the simulation via `uv run --directory backend agentic-society` (or `python -m agentic_society`) with configuration resolved in strict precedence order: **CLI flags > OS environment variables > `.env` file > `MatchConfig` defaults**:
+- [x] **AC-1 (`.env` + Stdlib `argparse` CLI Configuration & Precedence)**: As a match runner, I can run the simulation via `uv run --directory backend agentic-society` (or `python -m agentic_society`) with configuration resolved in strict precedence order: **CLI flags > OS environment variables > `.env` file > `MatchConfig` defaults**:
   - Reads optional `.env` file without overwriting already-exported OS environment variables.
   - Supports env vars: `GEMINI_API_KEY`, `GEMINI_MODEL` (default `"gemini-3.5-flash-lite"`), `NUM_TURNS` (default `4`), `INTERACTIONS_PER_TURN` (default `4`), `INITIAL_BALANCE` (default `"1000.00"`), `INTERACTION_DELAY_SEC` (default `3.0`).
   - Supports CLI flags: `--turns`, `--interactions`, `--initial-balance`, `--delay`, `--model`, `--config-dir`, `--state-dir`, `--env-file`, `--no-audit-prompts`, and `--mock`.
   - When `--config-dir`, `--state-dir`, or `--env-file` are omitted and `./config/goal.md` does not exist in CWD while `../config/goal.md` does (e.g., when invoked via `uv run --directory backend ...`), default relative paths resolve automatically against the repo root (`..`).
   - Fails fast with a clean, user-friendly error message (and non-zero exit code, no raw stack trace) when required config files are missing/empty, numeric flags/env vars are invalid, or `GEMINI_API_KEY` is missing in live mode.
 
-- [ ] **AC-2 (`RichMatchObserver` Real-Time Terminal Rendering)**: As a spectator watching a match in the terminal, `RichMatchObserver` implements `MatchObserver` using `rich` (with an injectable `Console` for testing) and visually distinguishes:
+- [x] **AC-2 (`RichMatchObserver` Real-Time Terminal Rendering)**: As a spectator watching a match in the terminal, `RichMatchObserver` implements `MatchObserver` using `rich` (with an injectable `Console` for testing) and visually distinguishes:
   - **Match Start Header**: Configured turns, interactions per turn, initial balance, active model (or `MOCK` mode), and config/state paths.
   - **Interaction Step Header**: Turn number, Step number, and Active Speaker (`agent_a` / `agent_b`).
   - **Bank Event Banner** (whenever `tool_event` is triggered): Distinct highlighted banner showing `SENT $X.XX` (with tx id / parties) on success or `REJECTED: <reason>` on failure.
@@ -29,14 +29,14 @@ Users should be able to launch either a zero-cost offline `--mock` match or a li
   - **End-of-Turn Memory Update & Reset Indicator**: Confirms `memory_a.md` and `memory_b.md` were updated (flagging truncation or fallback if applicable) and `current_turn.json` was reset to `[]`.
   - **End-of-Match Summary Table**: Renders a `rich.Table` from final `BankState` displaying each agent's `initial`, `received`, and `total` balances formatted to 2 decimal places, total transfers, and winner / tie outcome.
 
-- [ ] **AC-3 (Offline `--mock` Mode)**: As a developer or evaluator without a Gemini API key (or verifying UI/engine wiring at $0 cost), passing `--mock` runs the full `run_match` + `RichMatchObserver` flow using `MockLLMClient` without requiring `GEMINI_API_KEY`, defaulting interaction delay to `0.0`s unless `--delay` is explicitly provided, and producing all runtime files in `state/` and the complete `rich` terminal output.
+- [x] **AC-3 (Offline `--mock` Mode)**: As a developer or evaluator without a Gemini API key (or verifying UI/engine wiring at $0 cost), passing `--mock` runs the full `run_match` + `RichMatchObserver` flow using `MockLLMClient` without requiring `GEMINI_API_KEY`, defaulting interaction delay to `0.0`s unless `--delay` is explicitly provided, and producing all runtime files in `state/` and the complete `rich` terminal output.
 
-- [ ] **AC-4 (Default `config/` Demo Prompts & `.env.example`)**: As a user cloning the repository, ready-to-run defaults are included:
+- [x] **AC-4 (Default `config/` Demo Prompts & `.env.example`)**: As a user cloning the repository, ready-to-run defaults are included:
   - `config/goal.md`: Clear global match objective, 2-agent turn/interaction rules, and `send_money` / `speak` guidance.
   - `config/agent_a.md` and `config/agent_b.md`: Contrasting starter strategy personas (e.g., an ambitious deal-making persuader vs. a cautious reciprocity-testing negotiator) that actively provoke transfers, negotiations, and memory updates during v0.1 matches.
   - `.env.example`: Documents all 6 supported environment variables with safe defaults and comments (never committing real keys or `.env`).
 
-- [ ] **AC-5 (End-to-End CLI Verification)**: As a maintainer, automated unit and CLI smoke tests verify:
+- [x] **AC-5 (End-to-End CLI Verification)**: As a maintainer, automated unit and CLI smoke tests verify:
   - `RichMatchObserver` output contains every required label, bank banner (both `SENT` and `REJECTED`), fallback notice, memory update indicator, and final summary table.
   - Running the CLI entry point end-to-end with `--mock` against the real repo-root `config/` directory exits with code `0`, prints the complete match UI, and writes valid `state/bank.json`, `state/current_turn.json` (`[]`), `state/memory_{a|b}.md`, and `state/match_audit.jsonl`.
   - Error paths (missing `GEMINI_API_KEY` in live mode, missing `config/`, invalid `--turns 0`) exit non-zero with clear stderr messages.

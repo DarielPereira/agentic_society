@@ -1,7 +1,7 @@
 # Plan 004: CLI Entry Point, Live Rich Observability & Demo Config
 
 - **Spec**: [spec.md](./spec.md)
-- **Status**: Approved
+- **Status**: Done
 
 ## 1. Technical Design & Trade-offs
 
