@@ -1,6 +1,6 @@
 # Spec 004: CLI Entry Point, Live Rich Observability & Demo Config
 
-- **Status**: Approved
+- **Status**: In Progress
 - **Branch**: `feat/004-cli-observability-and-demo`
 - **Owner**: Core Team
 
