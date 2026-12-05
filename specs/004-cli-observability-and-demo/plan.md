@@ -72,7 +72,7 @@ All tests run 100% offline with zero network calls and zero real sleeps:
 ## 4. Atomic Task Breakdown
 
 - [x] **T1**: Add `rich>=13.9` and `[project.scripts] agentic-society` to `backend/pyproject.toml`, update `backend/uv.lock`, and verify lockfile parity. *(Covers AC-1 packaging)*
-- [ ] **T2**: Implement `RichMatchObserver` in `ui.py` via TDD (`test_ui.py` first) covering all panels, bank banners, fallback notices, memory/reset indicators, and final summary table. *(Covers AC-2)*
+- [x] **T2**: Implement `RichMatchObserver` in `ui.py` via TDD (`test_ui.py` first) covering all panels, bank banners, fallback notices, memory/reset indicators, and final summary table. *(Covers AC-2)*
 - [ ] **T3**: Implement stdlib `.env` loader, repo-root auto-detection, `argparse` CLI, precedence resolution, `--mock` mode, and error handling in `cli.py` + `__main__.py` via TDD (`test_cli.py` first). *(Covers AC-1, AC-3, AC-5)*
 - [ ] **T4**: Create contrasting default `config/goal.md`, `config/agent_a.md`, `config/agent_b.md`, update `.env.example`, and add the end-to-end `--mock` CLI smoke test against the real repo-root `config/` directory. *(Covers AC-4, AC-5)*
 
