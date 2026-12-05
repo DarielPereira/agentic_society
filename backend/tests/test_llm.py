@@ -1,9 +1,17 @@
+import json
+from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
+
+import pytest
+from google.genai import errors as genai_errors
+from google.genai import interactions as genai_interactions
 
 from agentic_society.bank import BankEngine
 from agentic_society.llm import (
     FALLBACK_PUBLIC_MESSAGE,
+    GeminiLLMClient,
     InteractionStepResult,
     LLMClient,
     MemoryReflectionResult,
@@ -155,3 +163,343 @@ def test_mock_llm_client_unscripted_defaults_are_deterministic(tmp_path: Path) -
     ref = client.reflect_memory(_sample_prompt("default-ref"), previous_memory="Old note.")
     assert ref.memory_text
     assert ref.truncated is False
+
+
+@dataclass
+class _FakeStep:
+    type: str
+    id: str | None = None
+    name: str | None = None
+    arguments: dict[str, Any] | None = None
+
+
+@dataclass
+class _FakeInteraction:
+    steps: list[_FakeStep]
+    output_text: str | None = None
+
+
+class _FakeInteractionsResource:
+    def __init__(self, responses: list[Any]) -> None:
+        self._responses = list(responses)
+        self.calls: list[dict[str, Any]] = []
+
+    def create(self, **kwargs: Any) -> Any:
+        # Validate every outgoing request against the real google-genai SDK schema!
+        genai_interactions.CreateModelInteraction.model_validate(kwargs)
+        self.calls.append(kwargs)
+        nxt = self._responses.pop(0)
+        if isinstance(nxt, BaseException):
+            raise nxt
+        return nxt
+
+
+class _FakeGenAIClient:
+    def __init__(self, responses: list[Any]) -> None:
+        self.interactions = _FakeInteractionsResource(responses)
+
+
+def test_gemini_client_requires_api_key_when_no_sdk_client_injected(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    with pytest.raises(ValueError, match="GEMINI_API_KEY"):
+        GeminiLLMClient()
+
+
+def test_gemini_direct_speak_takes_single_stateless_call(tmp_path: Path) -> None:
+    bank = BankEngine.initialize(tmp_path / "bank.json", initial_balance=Decimal("1000.00"))
+    fake_sdk = _FakeGenAIClient(
+        responses=[
+            _FakeInteraction(
+                steps=[
+                    _FakeStep(
+                        type="function_call",
+                        id="call_speak_1",
+                        name="speak",
+                        arguments={
+                            "private_thought": "Keep my money and probe.",
+                            "public_message": "What offer do you have?",
+                        },
+                    )
+                ]
+            )
+        ]
+    )
+    client = GeminiLLMClient(
+        model="gemini-3.5-flash-lite",
+        client=fake_sdk,
+        retry_min_wait=0.0,
+        retry_max_wait=0.0,
+    )
+    assert isinstance(client, LLMClient)
+
+    res = client.run_interaction_step(
+        _sample_prompt("speak-only"),
+        sender="agent_a",
+        recipient="agent_b",
+        transfer_executor=lambda amt: bank.send_money("agent_a", "agent_b", amt, turn=1, step=1),
+    )
+
+    assert len(fake_sdk.interactions.calls) == 1
+    call = fake_sdk.interactions.calls[0]
+    assert call["model"] == "gemini-3.5-flash-lite"
+    assert call["store"] is False
+    tool_names = [t["name"] for t in call["tools"]]
+    assert tool_names == ["send_money", "speak"]
+    assert call["generation_config"]["tool_choice"] == {
+        "allowed_tools": {"mode": "any", "tools": ["send_money", "speak"]}
+    }
+    assert res.tool_event is None
+    assert res.fallback_reason is None
+    assert res.speech.private_thought == "Keep my money and probe."
+    assert res.speech.public_message == "What offer do you have?"
+
+
+def test_gemini_transfer_then_speak_stateless_and_disables_second_transfer(tmp_path: Path) -> None:
+    bank = BankEngine.initialize(tmp_path / "bank.json", initial_balance=Decimal("1000.00"))
+    fake_sdk = _FakeGenAIClient(
+        responses=[
+            _FakeInteraction(
+                steps=[
+                    _FakeStep(
+                        type="function_call",
+                        id="call_tx_1",
+                        name="send_money",
+                        arguments={"amount": 50},
+                    )
+                ]
+            ),
+            _FakeInteraction(
+                steps=[
+                    _FakeStep(
+                        type="function_call",
+                        id="call_speak_2",
+                        name="speak",
+                        arguments={
+                            "private_thought": "Transfer succeeded, now pitch.",
+                            "public_message": "I transferred $50.00 to you!",
+                        },
+                    )
+                ]
+            ),
+        ]
+    )
+    client = GeminiLLMClient(client=fake_sdk, retry_min_wait=0.0, retry_max_wait=0.0)
+
+    res = client.run_interaction_step(
+        _sample_prompt("tx-ok"),
+        sender="agent_a",
+        recipient="agent_b",
+        transfer_executor=lambda amt: bank.send_money("agent_a", "agent_b", amt, turn=1, step=1),
+    )
+
+    assert len(fake_sdk.interactions.calls) == 2
+    call2 = fake_sdk.interactions.calls[1]
+    assert call2["store"] is False
+    assert "previous_interaction_id" not in call2
+    assert [t["name"] for t in call2["tools"]] == ["speak"]
+    assert call2["generation_config"]["tool_choice"] == {
+        "allowed_tools": {"mode": "any", "tools": ["speak"]}
+    }
+    fn_result_step = call2["input"][-1]
+    assert fn_result_step["type"] == "function_result"
+    assert fn_result_step["call_id"] == "call_tx_1"
+    assert fn_result_step["is_error"] is False
+    payload = json.loads(fn_result_step["result"])
+    assert payload["status"] == "succeeded"
+    assert payload["sender_total"] == "950.00"
+
+    assert res.tool_event is not None
+    assert res.tool_event.status == "succeeded"
+    assert res.tool_event.amount == "50.00"
+    assert res.speech.public_message == "I transferred $50.00 to you!"
+    assert bank.state.accounts["agent_a"].initial == Decimal("950.00")
+
+
+def test_gemini_rejected_transfer_feeds_error_and_discards_premature_speak(
+    tmp_path: Path,
+) -> None:
+    bank = BankEngine.initialize(tmp_path / "bank.json", initial_balance=Decimal("100.00"))
+    fake_sdk = _FakeGenAIClient(
+        responses=[
+            _FakeInteraction(
+                steps=[
+                    _FakeStep(
+                        type="function_call",
+                        id="call_tx_bad",
+                        name="send_money",
+                        arguments={"amount": 9999},
+                    ),
+                    # Premature speak emitted before knowing the transfer bounced!
+                    _FakeStep(
+                        type="function_call",
+                        id="call_premature",
+                        name="speak",
+                        arguments={
+                            "private_thought": "Premature thought",
+                            "public_message": "Premature: I sent you $9999!",
+                        },
+                    ),
+                ]
+            ),
+            _FakeInteraction(
+                steps=[
+                    _FakeStep(
+                        type="function_call",
+                        id="call_speak_after",
+                        name="speak",
+                        arguments={
+                            "private_thought": "Overdraft rejected, pivot.",
+                            "public_message": "Actually, let's negotiate a smaller amount.",
+                        },
+                    )
+                ]
+            ),
+        ]
+    )
+    client = GeminiLLMClient(client=fake_sdk, retry_min_wait=0.0, retry_max_wait=0.0)
+
+    res = client.run_interaction_step(
+        _sample_prompt("tx-rejected"),
+        sender="agent_a",
+        recipient="agent_b",
+        transfer_executor=lambda amt: bank.send_money("agent_a", "agent_b", amt, turn=1, step=1),
+    )
+
+    assert len(fake_sdk.interactions.calls) == 2
+    fn_result_step = fake_sdk.interactions.calls[1]["input"][-1]
+    assert fn_result_step["is_error"] is True
+    assert "insufficient" in fn_result_step["result"].lower()
+
+    assert res.tool_event is not None
+    assert res.tool_event.status == "rejected"
+    assert res.speech.public_message == "Actually, let's negotiate a smaller amount."
+    assert bank.state.accounts["agent_a"].initial == Decimal("100.00")
+
+
+def test_gemini_graceful_fallbacks_preserve_completed_transfers(tmp_path: Path) -> None:
+    bank = BankEngine.initialize(tmp_path / "bank.json", initial_balance=Decimal("1000.00"))
+
+    # Case 1: Model returns no tool calls at all
+    fake_no_tool = _FakeGenAIClient(responses=[_FakeInteraction(steps=[], output_text="hello")])
+    c1 = GeminiLLMClient(client=fake_no_tool, retry_min_wait=0.0, retry_max_wait=0.0)
+    r1 = c1.run_interaction_step(
+        _sample_prompt("no-tool"),
+        sender="agent_a",
+        recipient="agent_b",
+        transfer_executor=lambda amt: bank.send_money("agent_a", "agent_b", amt, turn=1, step=1),
+    )
+    assert r1.speech.public_message == FALLBACK_PUBLIC_MESSAGE
+    assert r1.fallback_reason is not None
+    assert r1.tool_event is None
+
+    # Case 2: Transfer succeeds on Call 1, Call 2 returns blank speak message
+    fake_bad_speak = _FakeGenAIClient(
+        responses=[
+            _FakeInteraction(
+                steps=[
+                    _FakeStep(
+                        type="function_call",
+                        id="call_tx_ok",
+                        name="send_money",
+                        arguments={"amount": "15.00"},
+                    )
+                ]
+            ),
+            _FakeInteraction(
+                steps=[
+                    _FakeStep(
+                        type="function_call",
+                        id="call_bad_speak",
+                        name="speak",
+                        arguments={"private_thought": "ok", "public_message": "   "},
+                    )
+                ]
+            ),
+        ]
+    )
+    c2 = GeminiLLMClient(client=fake_bad_speak, retry_min_wait=0.0, retry_max_wait=0.0)
+    r2 = c2.run_interaction_step(
+        _sample_prompt("bad-speak"),
+        sender="agent_a",
+        recipient="agent_b",
+        transfer_executor=lambda amt: bank.send_money("agent_a", "agent_b", amt, turn=1, step=2),
+    )
+    assert r2.tool_event is not None
+    assert r2.tool_event.status == "succeeded"
+    assert r2.tool_event.amount == "15.00"
+    assert r2.speech.public_message == FALLBACK_PUBLIC_MESSAGE
+    assert r2.fallback_reason is not None
+
+
+def test_gemini_reflect_memory_stateless_bounds_and_blank_fallback() -> None:
+    fake_sdk = _FakeGenAIClient(
+        responses=[
+            _FakeInteraction(steps=[], output_text="  Keep pressure on Agent B.  "),
+            _FakeInteraction(steps=[], output_text="   "),
+            _FakeInteraction(steps=[], output_text=" ".join(f"m{i}" for i in range(350))),
+        ]
+    )
+    client = GeminiLLMClient(client=fake_sdk, retry_min_wait=0.0, retry_max_wait=0.0)
+
+    r1 = client.reflect_memory(_sample_prompt("ref1"), previous_memory="")
+    assert r1.memory_text == "Keep pressure on Agent B."
+    assert r1.truncated is False
+    assert r1.fallback_reason is None
+    assert fake_sdk.interactions.calls[0]["store"] is False
+    assert "tools" not in fake_sdk.interactions.calls[0]
+
+    r2 = client.reflect_memory(_sample_prompt("ref2"), previous_memory=r1.memory_text)
+    assert r2.memory_text == "Keep pressure on Agent B."
+    assert r2.fallback_reason is not None
+
+    r3 = client.reflect_memory(_sample_prompt("ref3"), previous_memory=r1.memory_text)
+    assert r3.truncated is True
+    assert len(r3.memory_text.split()) == 300
+
+
+def test_gemini_retries_429_and_503_but_fails_fast_on_401() -> None:
+    err_429 = genai_errors.ClientError(429, {"error": {"message": "Quota exceeded"}})
+    err_503 = genai_errors.ServerError(503, {"error": {"message": "Unavailable"}})
+    fake_recover = _FakeGenAIClient(
+        responses=[
+            err_429,
+            err_503,
+            _FakeInteraction(steps=[], output_text="Recovered memory."),
+        ]
+    )
+    client = GeminiLLMClient(
+        client=fake_recover,
+        max_retries=4,
+        retry_min_wait=0.0,
+        retry_max_wait=0.0,
+    )
+    res = client.reflect_memory(_sample_prompt("retry-ok"), previous_memory="")
+    assert res.memory_text == "Recovered memory."
+    assert len(fake_recover.interactions.calls) == 3
+
+    # Exhausted 429 re-raises
+    fake_exhausted = _FakeGenAIClient(responses=[err_429, err_429, err_429])
+    client_exhaust = GeminiLLMClient(
+        client=fake_exhausted,
+        max_retries=3,
+        retry_min_wait=0.0,
+        retry_max_wait=0.0,
+    )
+    with pytest.raises(genai_errors.ClientError):
+        client_exhaust.reflect_memory(_sample_prompt("retry-fail"), previous_memory="")
+    assert len(fake_exhausted.interactions.calls) == 3
+
+    # Permanent 401 fails immediately in 1 attempt
+    err_401 = genai_errors.ClientError(401, {"error": {"message": "Invalid API key"}})
+    fake_auth = _FakeGenAIClient(responses=[err_401])
+    client_auth = GeminiLLMClient(
+        client=fake_auth,
+        max_retries=4,
+        retry_min_wait=0.0,
+        retry_max_wait=0.0,
+    )
+    with pytest.raises(genai_errors.ClientError):
+        client_auth.reflect_memory(_sample_prompt("auth-fail"), previous_memory="")
+    assert len(fake_auth.interactions.calls) == 1
