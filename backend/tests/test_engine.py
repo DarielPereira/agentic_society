@@ -1,3 +1,4 @@
+import json
 from decimal import Decimal
 from pathlib import Path
 
@@ -10,9 +11,17 @@ from agentic_society.engine import (
     NullMatchObserver,
     load_match_prompts,
     opening_speaker_for_turn,
+    run_match,
     speaker_for_step,
 )
-from agentic_society.models import AccountBalance, BankState, MatchConfig, TurnInteraction
+from agentic_society.llm import MockLLMClient, MockTurnScript
+from agentic_society.models import (
+    AccountBalance,
+    AgentId,
+    BankState,
+    MatchConfig,
+    TurnInteraction,
+)
 from agentic_society.state import StatePaths
 
 
@@ -120,3 +129,136 @@ def test_null_observer_conforms_to_protocol_and_match_result_fields(tmp_path: Pa
     )
     assert result.total_interactions == 4
     assert result.final_memories["agent_a"] == "Mem A"
+
+
+class _RecordingObserver:
+    def __init__(self, current_turn_path: Path) -> None:
+        self.current_turn_path = current_turn_path
+        self.events: list[str] = []
+        self.speakers: list[tuple[int, int, AgentId]] = []
+        self.turn_file_lengths_during_step: list[int] = []
+        self.turn_file_on_turn_complete: list[list[object]] = []
+
+    def on_match_start(self, config: MatchConfig, bank_state: BankState) -> None:
+        self.events.append("match_start")
+
+    def on_interaction(self, interaction: TurnInteraction, fallback_reason: str | None) -> None:
+        self.events.append(
+            f"interaction:{interaction.turn}:{interaction.step}:{interaction.speaker}"
+        )
+        self.speakers.append((interaction.turn, interaction.step, interaction.speaker))
+        data = json.loads(self.current_turn_path.read_text(encoding="utf-8"))
+        self.turn_file_lengths_during_step.append(len(data))
+
+    def on_memory_updated(
+        self,
+        turn: int,
+        agent: AgentId,
+        memory_text: str,
+        truncated: bool,
+        fallback_reason: str | None,
+    ) -> None:
+        self.events.append(f"memory:{turn}:{agent}")
+
+    def on_turn_complete(self, turn: int) -> None:
+        self.events.append(f"turn_complete:{turn}")
+        data = json.loads(self.current_turn_path.read_text(encoding="utf-8"))
+        self.turn_file_on_turn_complete.append(data)
+
+    def on_match_complete(self, bank_state: BankState) -> None:
+        self.events.append("match_complete")
+
+
+def test_run_match_validates_config_before_resetting_state(tmp_path: Path) -> None:
+    cfg_dir = _write_config_dir(tmp_path / "config")
+    (cfg_dir / "agent_b.md").unlink()
+    state_dir = tmp_path / "state"
+    state_dir.mkdir()
+    sentinel = state_dir / "bank.json"
+    sentinel.write_text("KEEP_ME", encoding="utf-8")
+
+    config = MatchConfig(config_dir=cfg_dir, state_dir=state_dir, interaction_delay_sec=0.0)
+    with pytest.raises(FileNotFoundError, match="agent_b.md"):
+        run_match(config, MockLLMClient())
+
+    assert sentinel.read_text(encoding="utf-8") == "KEEP_ME"
+
+
+def test_run_match_turn_loop_alternating_speakers_and_ephemeral_turn_log(tmp_path: Path) -> None:
+    cfg_dir = _write_config_dir(tmp_path / "config")
+    state_dir = tmp_path / "state"
+    config = MatchConfig(
+        num_turns=2,
+        interactions_per_turn=3,
+        initial_balance=Decimal("500.00"),
+        interaction_delay_sec=0.0,
+        config_dir=cfg_dir,
+        state_dir=state_dir,
+    )
+    llm = MockLLMClient(
+        interaction_scripts=[
+            MockTurnScript(
+                transfer_amount="20.00",
+                private_thought="A opens with $20.",
+                public_message="Sent $20.",
+            ),
+            MockTurnScript(private_thought="B replies.", public_message="Thanks!"),
+            MockTurnScript(private_thought="A closes T1.", public_message="Your move next."),
+            MockTurnScript(
+                transfer_amount="10.00",
+                private_thought="B opens T2 with $10.",
+                public_message="Returning $10.",
+            ),
+            MockTurnScript(private_thought="A replies T2.", public_message="Appreciate it."),
+            MockTurnScript(private_thought="B closes T2.", public_message="Good game."),
+        ]
+    )
+    observer = _RecordingObserver(state_dir / "current_turn.json")
+    sleeps: list[float] = []
+
+    result = run_match(config, llm, observer=observer, sleep_fn=sleeps.append)
+
+    assert result.total_interactions == 6
+    assert result.bank_state.accounts["agent_a"].initial == Decimal("480.00")
+    assert result.bank_state.accounts["agent_a"].received == Decimal("10.00")
+    assert result.bank_state.accounts["agent_b"].initial == Decimal("490.00")
+    assert result.bank_state.accounts["agent_b"].received == Decimal("20.00")
+    assert result.bank_state.total_money == Decimal("1000.00")
+
+    # Alternating openers (Turn 1: A, B, A; Turn 2: B, A, B)
+    assert observer.speakers == [
+        (1, 1, "agent_a"),
+        (1, 2, "agent_b"),
+        (1, 3, "agent_a"),
+        (2, 1, "agent_b"),
+        (2, 2, "agent_a"),
+        (2, 3, "agent_b"),
+    ]
+    # Ephemeral turn log accumulates 1..3 then resets to [] at turn end
+    assert observer.turn_file_lengths_during_step == [1, 2, 3, 1, 2, 3]
+    assert observer.turn_file_on_turn_complete == [[], []]
+    assert json.loads((state_dir / "current_turn.json").read_text(encoding="utf-8")) == []
+    assert observer.events[0] == "match_start"
+    assert observer.events[-1] == "match_complete"
+    assert sleeps == []
+
+
+def test_run_match_single_turn_single_step_headless_and_pacing(tmp_path: Path) -> None:
+    cfg_dir = _write_config_dir(tmp_path / "config")
+    state_dir = tmp_path / "state"
+    config = MatchConfig(
+        num_turns=1,
+        interactions_per_turn=1,
+        initial_balance=Decimal("100.00"),
+        interaction_delay_sec=1.5,
+        config_dir=cfg_dir,
+        state_dir=state_dir,
+    )
+    sleeps: list[float] = []
+    result = run_match(config, MockLLMClient(), sleep_fn=sleeps.append)
+
+    assert result.total_interactions == 1
+    assert result.bank_state.total_money == Decimal("200.00")
+    assert json.loads((state_dir / "current_turn.json").read_text(encoding="utf-8")) == []
+    assert all(d == 1.5 for d in sleeps)
+    assert len(sleeps) >= 1
