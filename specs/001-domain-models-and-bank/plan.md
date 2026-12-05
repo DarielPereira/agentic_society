@@ -75,7 +75,7 @@ All unit tests run 100% offline, deterministically, and in milliseconds via `uv 
 ## 4. Atomic Task Breakdown
 
 - [x] **T1**: Rename backend package `app` → `agentic_society`, add `pydantic>=2.10` in `backend/pyproject.toml`, update `backend/uv.lock`, and add `state/` to `.gitignore`. *(Covers AC-1 git hygiene & AC-6 package structure)*
-- [ ] **T2**: Implement `models.py` via TDD (`test_models.py` first) with strict `Decimal` money parsing/fixed-2dp JSON serialization and all core Pydantic v2 domain schemas. *(Covers AC-4 JSON contract & AC-6)*
+- [x] **T2**: Implement `models.py` via TDD (`test_models.py` first) with strict `Decimal` money parsing/fixed-2dp JSON serialization and all core Pydantic v2 domain schemas. *(Covers AC-4 JSON contract & AC-6)*
 - [ ] **T3**: Implement `state.py` via TDD (`test_state.py` first) with `StatePaths`, Windows-safe `atomic_write_text`, and `initialize_match_state`. *(Covers AC-1 & AC-4 atomic write)*
 - [ ] **T4**: Implement `BankEngine` in `bank.py` via TDD (`test_bank.py` first) covering `initialize`, `load`, `send_money` validation, `initial`-before-`received` deduction, exact conservation, and atomic persistence. *(Covers AC-2, AC-3, AC-4)*
 - [ ] **T5**: Implement `render_agent_report` in `bank.py` via TDD (`test_bank.py` first) covering deterministic per-agent formatting and strict fog-of-war non-leakage. *(Covers AC-5)*
