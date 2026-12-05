@@ -1,43 +1,104 @@
-# Project Overview: <Project Name>
+# Project Overview: Agentic Society (Multi-Agent Social Persuasion Platform)
 
-- **Status**: Template *(change to `Active` once populated from your initial project notes)*
-- **Last Updated**: YYYY-MM-DD
+- **Status**: Active
+- **Last Updated**: 2026-12-05
+- **Source Brief**: [docs/idea.md](idea.md)
 
-> **Internal Living Document**: Unlike `README.md` (which targets external users and setup), this file captures the global vision, internal rationale, architecture summary, and key decisions made over the life of the project. Keep it up to date whenever a meaningful product, scope, or architectural decision is made.
+> **Internal Living Document**: Unlike `README.md` (which targets external users and setup), this file captures the global vision, internal rationale, architecture summary, sequential MVP spec plan, and key decisions made over the life of the project. Keep it up to date whenever a meaningful product, scope, or architectural decision is made.
 
 ## 1. Vision & Final Goal
-- **Problem**: What problem does this project solve?
-- **End Goal**: What does the finished system look like and what defines success?
-- **Internal Context / Constraints**: Timeline, budget, hosting, compliance, or personal goals not needed in `README.md`.
+
+- **Problem**: Evaluating and competing on social-persuasion prompt strategies between autonomous AI agents requires strict determinism around scarce resources (money), verifiable information boundaries (fog of war), and repeatable observability—without heavy orchestration frameworks obscuring what each agent actually saw and decided.
+- **End Goal (Full Platform)**: A competitive web platform where users write custom strategy prompts for AI agents and enter them into 6-to-10-agent tournaments running on a single standardized, low-cost model with prompts locked during matches. Agents compete across multi-cycle 1-on-1 round-robin negotiations to maximize their balance under fog of war, hidden asymmetric roles (e.g., a *Doubler* role whose received transfers double), and end-of-match idle decay on unspent initial funds—backed by per-agent subjective belief graphs, fog-of-war post-match replays, and a persistent global leaderboard.
+- **MVP v0.1 Goal**: Build a CLI-first, single-process Python simulation engine for a 2-agent match (`agent_a` vs. `agent_b`) that proves the deterministic turn loop, exact bank enforcement, strict fog-of-war prompt filtering, orchestrator-controlled rolling memory, and live terminal observability.
+- **Internal Context & Constraints**:
+  - **Low-cost & lean**: Standard library + minimal dependencies (`google-genai`, `pydantic` v2, `rich`, `tenacity`, `python-dotenv`); explicitly no LangChain, CrewAI, or AutoGen.
+  - **Deterministic & testable**: All core logic must be testable offline at $0 API cost via a clean `LLMClient` protocol and deterministic mock client.
+  - **Incremental evolution**: Keep the `initial` vs. `received` balance split and clean module boundaries in v0.1 so idle decay, hidden roles, belief graphs, and a web API/UI can layer on without rewrites.
 
 ## 2. Target Users & Core Use Cases
-- **Primary Users**: Who will use this and how?
+
+- **Primary Users**:
+  - *MVP v0.1*: Developers and prompt strategists designing, running, and inspecting 2-agent persuasion matches locally from the terminal.
+  - *Post-MVP*: Competitive users submitting locked strategy prompts into multi-agent tournaments and watching fog-of-war match replays.
 - **Core Workflows**:
-  1. ...
-  2. ...
+  1. **Configure & Run Match (v0.1)**: Edit `config/goal.md`, `config/agent_a.md`, `config/agent_b.md` and `.env`/CLI flags, run a match (live via Gemini or offline via `--mock`), and watch color-coded private thoughts, bank events, and public dialogue stream in real time.
+  2. **Audit & Iterate (v0.1)**: Inspect `state/bank.json`, `state/memory_{a|b}.md`, and `state/match_audit.jsonl` to verify fog-of-war integrity, ledger conservation, and strategy effectiveness.
+  3. **Tournament & Replay (Post-MVP)**: Lock prompts into 6–10 agent round-robin matches, score final balances after idle decay/role mechanics, update the global leaderboard, and replay matches with toggleable fog-of-war views.
 
 ## 3. High-Level Architecture & Key Components
-Summarize how the system fits together as it evolves:
-- **Backend / Agents (`backend/`)**: ...
-- **Web App (`web/`)**: ...
-- **External Integrations / Data**: ...
 
-## 4. Scope & Feature Roadmap
+The repository uses a monorepo layout separating the Python simulation engine (`backend/`) from the future TypeScript web frontend (`web/`):
 
-### Planned / Active / Completed Features
-| Feature | Spec | Status | Notes |
-| :--- | :--- | :--- | :--- |
-| `<feature-name>` | `specs/001-<slug>/spec.md` | Planned | |
+- **Backend / Simulation Engine (`backend/src/agentic_society/`)**:
+  - Managed with `uv` on Python 3.11+ (synchronous execution loop for v0.1).
+  - Module responsibilities:
+    - `models.py` *(implemented in Spec 001)* — Pydantic v2 schemas for bank ledger, transfer records, turn interactions, agent tool/speech outputs, audit events, and runtime config with exact 2dp `Decimal` validation and fixed-string JSON serialization.
+    - `state.py` *(implemented in Spec 001)* — `StatePaths`, Windows-safe `atomic_write_text`, and `initialize_match_state` for resetting runtime state files.
+    - `bank.py` *(implemented in Spec 001)* — Deterministic `BankEngine` (`initial`-before-`received` deduction, exact conservation, atomic JSON persistence) and fog-of-war-safe `render_agent_report`.
+    - `prompts.py` *(planned: Spec 002)* — 5-section interaction prompt assembly (strict fog-of-war filtering + `<user_strategy>` delimiters) and end-of-turn memory reflection prompt assembly.
+    - `llm.py` *(planned: Spec 002)* — `LLMClient` protocol, `google-genai` adapter (default `gemini-2.5-flash` via `GEMINI_MODEL`, `tenacity` exponential backoff on HTTP 429), 2-tool forced function calling (`send_money` + `speak`, `mode="ANY"`), and a deterministic mock client for offline tests / `--mock` CLI runs.
+    - `engine.py` *(planned: Spec 003)* — Synchronous `T × K` turn orchestrator (alternating opening speakers, max 1 transfer attempt per interaction step, ephemeral `current_turn.json` accumulation + turn-end reset, orchestrator-controlled rolling memory reflection, `match_audit.jsonl` logging, configurable step delay).
+    - `cli.py` / `main.py` *(planned: Spec 004)* — Stdlib `argparse` CLI entry point, `.env` loading, fresh state initialization, and `rich` real-time rendering (headers, bank banners, private thought vs. public message panels, memory update indicators, final balance table).
+- **File Contracts (`config/` & `state/`)**:
+  - `config/` (version-controlled defaults, CLI-overridable): `goal.md`, `agent_a.md`, `agent_b.md`.
+  - `state/` (gitignored runtime artifacts, reset fresh at match start): `bank.json`, `current_turn.json`, `memory_a.md`, `memory_b.md`, `match_audit.jsonl`.
+- **Key Security & Simulation Invariants**:
+  - **Strict Fog of War**: Opponent `private_thought` fields and opponent **rejected** `send_money` attempts never appear in prompts sent to the other agent (interaction or reflection). Only succeeded transfers appear in opponent-visible history.
+  - **Deterministic Bank Authority**: Agents have no `check_balance` tool (live status is injected deterministically each step) and cannot choose `sender`/`recipient` IDs (orchestrator-bound). `state/bank.json` is mutated exclusively via `send_money` and written atomically before the agent speaks.
+  - **Memory Control**: Python overwrites `state/memory_{a|b}.md` after reflection (no file-write tool exposed to the LLM). Reflection receives previous memory, live bank summary, sanitized turn transcript, the agent's own `<user_strategy>`, and the agent's own turn `private_thought` (never the opponent's), with a 200-word prompt target and a deterministic Python safety cap (~300 words / 2,500 chars).
+- **Web App (`web/`)**:
+  - Scaffolding exists (`TypeScript`, `eslint`, `vitest`), intentionally untouched during MVP v0.1; reserved for v0.4 web platform UI.
 
-### Explicit Non-Goals (Out of Scope)
-- List things intentionally excluded to prevent scope creep.
+## 4. Scope, Sequential MVP Specs & Roadmap
+
+### MVP v0.1 Sequential Spec Plan
+
+MVP v0.1 will be delivered through **4 sequential SDD specs**, each built with strict TDD (`sdd-specify` → `sdd-plan` → `sdd-implement` → `sdd-ship`) on its own feature branch:
+
+| Order | Spec | Branch | Status | Scope & Key Deliverables | Acceptance Coverage |
+| :---: | :--- | :--- | :--- | :--- | :--- |
+| 1 | `specs/001-domain-models-and-bank/spec.md` | `feat/001-domain-models-and-bank` | Done | Pydantic v2 models (`bank.json`, `current_turn.json`, audit records, match settings), `Decimal` bank engine (`send_money`, `initial`-first deduction, atomic save), per-agent live bank report renderer, fresh state initialization, and gitignoring `state/`. | AC #2 (Bank Integrity & conservation) |
+| 2 | `specs/002-prompts-and-llm-adapter/spec.md` | `feat/002-prompts-and-llm-adapter` | Planned | 5-section interaction prompt builder with fog-of-war sanitization (hiding opponent `private_thought` and rejected `tool_event`s) & `<user_strategy>` framing, memory reflection prompt builder (with own strategy/thoughts + hard length cap), `LLMClient` protocol, `google-genai` adapter (`send_money` + `speak` `mode="ANY"`, `tenacity` 429 backoff), and deterministic mock client. | AC #1 (Fog of War at prompt boundary) |
+| 3 | `specs/003-match-engine-and-memory/spec.md` | `feat/003-match-engine-and-memory` | Planned | Synchronous `T × K` turn loop (alternating opener, max 1 transfer attempt per step), ephemeral `current_turn.json` accumulation + turn-end reset to `[]`, end-of-turn rolling memory overwrite (`memory_a.md`, `memory_b.md`), unredacted `match_audit.jsonl` (with optional prompt audit records), and `INTERACTION_DELAY_SEC` pacing. | AC #1, #2, #3, #4 end-to-end |
+| 4 | `specs/004-cli-observability-and-demo/spec.md` | `feat/004-cli-observability-and-demo` | Planned | Stdlib `argparse` CLI + `.env` config + `--mock` mode, `rich` live terminal panels (turn/step headers, bank event banners, distinct private thought vs. public message panels, memory-update indicators, final summary table), `.env.example` documentation, and contrasting default `config/` prompts (`goal.md`, `agent_a.md`, `agent_b.md`) that actively exercise transfers in v0.1. | End-to-end runnable CLI & observability |
+
+### MVP v0.1 Acceptance Criteria
+1. **Strict Fog of War**: Verified via `state/match_audit.jsonl` and automated prompt-inspection tests that Agent A's `private_thought` and rejected `send_money` attempts never appear in any prompt sent to Agent B (interaction or reflection), and vice versa.
+2. **Bank Integrity**: `state/bank.json` is modified solely via `send_money`, rejects invalid/negative/sub-cent/overdraft amounts cleanly without crashing, deducts `initial` before `received`, and preserves exact total system money (`Decimal` equality) on every step.
+3. **Ephemeral Turn Log**: `state/current_turn.json` accumulates steps `1..K` within a turn and resets cleanly to `[]` at the end of every turn.
+4. **Rolling Memory Continuity**: On turn `t > 1`, each agent's reflection prompt includes turn `t-1`'s `memory_*.md` content and overwrites `memory_*.md` cleanly at turn end within the safety cap.
+
+### Post-MVP Roadmap (v0.2+)
+
+| Milestone | Scope |
+| :--- | :--- |
+| **v0.2 — Multi-Agent Tournament Mechanics** | 6–10 agent multi-cycle 1-on-1 round-robin scheduler, end-of-match idle decay on unspent `initial` balances, hidden asymmetric roles (e.g., *Doubler* role doubling received transfers). |
+| **v0.3 — Subjective Belief Graphs** | Per-agent structured belief graphs distinguishing verified ledger transfers from unverified dialogue claims. |
+| **v0.4 — Web Platform & Leaderboard** | Backend API, persistent database, authentication & locked strategy prompts, async match execution workers, `web/` UI with fog-of-war post-match replays, and persistent global leaderboard. |
+
+### Explicit Non-Goals (Out of Scope for MVP v0.1)
+- Web UI (`web/`), REST/WebSocket APIs, authentication, async workers, and databases.
+- Idle decay formulas, hidden asymmetric roles, and >2-agent round-robin scheduling (only preserve the `initial`/`received` split in `bank.json` for clean v0.2 extension).
+- Graph-based memory (flat Markdown rolling memory only in v0.1).
+- Heavy orchestration frameworks (LangChain, CrewAI, AutoGen).
 
 ## 5. Key Decisions Log
-Record every significant product, architectural, or tooling decision here as development progresses.
 
 | Date | Decision | Rationale | Spec / Context |
 | :--- | :--- | :--- | :--- |
-| YYYY-MM-DD | `<what was decided>` | `<why this option was chosen over alternatives>` | `Initial` / `specs/NNN-...` |
+| 2026-12-04 | Build MVP v0.1 as a minimal-dependency Python engine inside `backend/src/` (keeping `config/` at repo root and gitignoring `state/`), with no agent frameworks | Aligns with the monorepo template (`backend/` + `web/`) and `docs/constitution.md` simplicity/low-cost rules; avoids future migration when `web/` is added. | Initial / `docs/idea.md` |
+| 2026-12-04 | Hide `REJECTED` `send_money` tool events from the opponent in sanitized transcripts | Exposing failed transfer attempts or overdraft reasons to the counterparty leaks private balance and bluff intent, violating fog of war. | Initial / Fog-of-War hardening |
+| 2026-12-04 | Use 2-tool forced function calling (`send_money` + `speak`, `mode="ANY"`) with max 1 transfer attempt per step instead of unconditional two-phase calls | Cuts LLM calls nearly in half on non-transfer steps (1 call instead of 2), preserves post-transfer deterministic feedback before speaking when a transfer occurs, validates speech via Pydantic, and avoids `tools + response_schema` friction. | Initial / Cost & reliability trade-off |
+| 2026-12-04 | Use 2-decimal `Decimal` (min transfer `$0.01`) instead of raw IEEE-754 `float` for money | Guarantees exact conservation invariant (`sum == constant`), avoids floating-point drift (`0.1 + 0.2`), and blocks dust transfers (`$0.000001`). | Initial / Bank integrity |
+| 2026-12-04 | Include an agent's own `<user_strategy>` and own turn `private_thought` in its memory reflection prompt (never opponent's), with a deterministic hard length safety cap (~300 words / 2,500 chars) | Improves strategic continuity across turns while protecting against opponent prompt-injection memory bloat. | Initial / Memory & security |
+| 2026-12-04 | Introduce an `LLMClient` protocol, deterministic mock client (`--mock` CLI flag), stdlib `argparse`, and auditable prompt logging | Keeps unit/integration tests 100% deterministic and $0-cost per `docs/constitution.md`, enables offline UI smoke tests, and makes AC #1 verifiable directly from audit artifacts. | Initial / Testability & YAGNI |
+| 2026-12-04 | Craft contrasting sample personas in default `config/agent_a.md` and `config/agent_b.md` | In v0.1's 2-player zero-sum game (before v0.2 idle decay/Doubler), strictly rational agents default to 0 transfers; contrasting demo personas exercise transfers, rejections, and memory updates during manual runs. | Initial / Game-theoretic note |
+| 2026-12-04 | Split MVP v0.1 into 4 sequential specs (`001` models/bank → `002` prompts/LLM → `003` engine/memory → `004` CLI/observability/demo) | Keeps each spec cohesive, independently TDD-testable, and cleanly reviewable without over-fragmentation. | Initial / SDD roadmap |
+| 2026-12-05 | Serialize monetary `Decimal` values in `state/bank.json` as fixed 2-decimal strings (`"1000.00"`) while accepting strings and valid numbers on read | Guarantees lossless decimal precision across Python and future TypeScript `web/` consumers without JSON float drift. | `specs/001-domain-models-and-bank` |
+| 2026-12-05 | Rename starter Python package from `backend/src/app/` to `backend/src/agentic_society/` | Gives clean, self-documenting imports across all backend specs (`001`–`004`) and post-MVP milestones. | `specs/001-domain-models-and-bank` |
 
 ## 6. Open Strategic Questions
-- Track unresolved high-level questions that affect multiple features.
+
+- **v0.2 Game Mechanics Calibration**: Exact idle-decay formula (flat % vs. progressive) and hidden role payout rules (e.g., whether *Doubler* applies to `received` immediately and how roles are distributed across 6–10 agents).
+- **v0.4 Persistence & Stack**: Choice of database (SQLite vs. PostgreSQL) and async job queue when transitioning from CLI file-backed state to multi-user web tournaments.
