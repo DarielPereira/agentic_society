@@ -204,3 +204,34 @@ def test_run_cli_error_paths_return_clean_non_zero_exit_codes(
     code4 = run_cli(["--mock"], env={}, cwd=repo, console=out_console, err_console=err4)
     assert code4 == 130
     assert "interrupted" in err4.export_text().lower()
+
+
+def test_repo_default_config_and_env_example_smoke_run(tmp_path: Path) -> None:
+    repo_root = Path(__file__).resolve().parents[2]
+    env_example = (repo_root / ".env.example").read_text(encoding="utf-8")
+    for var_name in (
+        "GEMINI_API_KEY",
+        "GEMINI_MODEL",
+        "NUM_TURNS",
+        "INTERACTIONS_PER_TURN",
+        "INITIAL_BALANCE",
+        "INTERACTION_DELAY_SEC",
+    ):
+        assert var_name in env_example
+
+    state_dir = tmp_path / "smoke_state"
+    out_console = Console(record=True, width=120, force_terminal=False)
+    err_console = Console(record=True, width=120, force_terminal=False)
+
+    code = run_cli(
+        ["--mock", "--turns", "2", "--interactions", "2", "--state-dir", str(state_dir)],
+        env={},
+        cwd=repo_root / "backend",
+        console=out_console,
+        err_console=err_console,
+    )
+    assert code == 0
+    assert err_console.export_text().strip() == ""
+    output = out_console.export_text()
+    assert "End-of-Match Balance Summary" in output
+    assert BankEngine.load(state_dir / "bank.json").state.total_money == Decimal("2000.00")
