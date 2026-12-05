@@ -67,7 +67,7 @@ All tests in `backend/tests/test_engine.py` run 100% offline using `tmp_path`, `
 
 ## 4. Atomic Task Breakdown
 
-- [ ] **T1**: Implement `MatchPrompts`, `load_match_prompts`, speaker scheduling helpers, `MatchObserver` protocol, `NullMatchObserver`, and `MatchResult` in `engine.py` via TDD (`test_engine.py` first). *(Covers AC-1, AC-2 speaker order, AC-6 observer contract)*
+- [x] **T1**: Implement `MatchPrompts`, `load_match_prompts`, speaker scheduling helpers, `MatchObserver` protocol, `NullMatchObserver`, and `MatchResult` in `engine.py` via TDD (`test_engine.py` first). *(Covers AC-1, AC-2 speaker order, AC-6 observer contract)*
 - [ ] **T2**: Implement `run_match` core `T × K` turn loop, atomic `current_turn.json` accumulation & turn-end reset to `[]`, and injectable `sleep_fn` pacing via TDD (`test_engine.py` first). *(Covers AC-2, AC-3, AC-6)*
 - [ ] **T3**: Implement end-of-turn rolling memory reflection (`agent_a` then `agent_b`), atomic `memory_{a|b}.md` overwrites, and `state/match_audit.jsonl` logging (`audit_prompts` toggle) via TDD (`test_engine.py` first). *(Covers AC-4, AC-5)*
 - [ ] **T4**: Add comprehensive end-to-end integration tests in `test_engine.py` proving all 4 MVP Acceptance Criteria together (multi-turn Fog of War via `match_audit.jsonl`, Bank Integrity + overdrafts, live `current_turn.json` lifecycle, rolling memory continuity, and mid-match graceful fallback resilience). *(Covers AC-1–AC-6 end-to-end)*
