@@ -78,7 +78,7 @@ All unit tests run 100% offline, deterministically, and in milliseconds via `uv 
 - [x] **T2**: Implement `models.py` via TDD (`test_models.py` first) with strict `Decimal` money parsing/fixed-2dp JSON serialization and all core Pydantic v2 domain schemas. *(Covers AC-4 JSON contract & AC-6)*
 - [x] **T3**: Implement `state.py` via TDD (`test_state.py` first) with `StatePaths`, Windows-safe `atomic_write_text`, and `initialize_match_state`. *(Covers AC-1 & AC-4 atomic write)*
 - [x] **T4**: Implement `BankEngine` in `bank.py` via TDD (`test_bank.py` first) covering `initialize`, `load`, `send_money` validation, `initial`-before-`received` deduction, exact conservation, and atomic persistence. *(Covers AC-2, AC-3, AC-4)*
-- [ ] **T5**: Implement `render_agent_report` in `bank.py` via TDD (`test_bank.py` first) covering deterministic per-agent formatting and strict fog-of-war non-leakage. *(Covers AC-5)*
+- [x] **T5**: Implement `render_agent_report` in `bank.py` via TDD (`test_bank.py` first) covering deterministic per-agent formatting and strict fog-of-war non-leakage. *(Covers AC-5)*
 
 ## 5. Recommended MCP Servers (Optional)
 

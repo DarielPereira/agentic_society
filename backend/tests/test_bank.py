@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from agentic_society.bank import BankEngine
+from agentic_society.bank import BankEngine, render_agent_report
 
 
 def test_initialize_and_load_roundtrip(tmp_path: Path) -> None:
@@ -186,3 +186,54 @@ def test_failed_atomic_persist_does_not_mutate_in_memory_state(
 
     assert engine.state == before_state
     assert BankEngine.load(bank_path).state == before_state
+
+
+def test_render_agent_report_initial_empty_transfers(tmp_path: Path) -> None:
+    bank_path = tmp_path / "bank.json"
+    engine = BankEngine.initialize(bank_path, initial_balance=Decimal("1000.00"))
+
+    report = engine.render_agent_report("agent_a")
+    assert report == render_agent_report(engine.state, "agent_a")
+    assert "Account: agent_a" in report
+    assert "Initial Balance: $1000.00" in report
+    assert "Received Balance: $0.00" in report
+    assert "Total Balance: $1000.00" in report
+    assert "No transfers yet." in report
+
+
+def test_render_agent_report_chronological_history_and_fog_of_war(tmp_path: Path) -> None:
+    bank_path = tmp_path / "bank.json"
+    engine = BankEngine.initialize(bank_path, initial_balance=Decimal("1000.00"))
+
+    # Create distinct asymmetric balances:
+    # agent_a sends 123.46 -> agent_a initial=876.54, received=0.00
+    assert engine.send_money("agent_a", "agent_b", "123.46", turn=1, step=1).status == "succeeded"
+    # agent_b sends 12.34 -> agent_b initial=987.66, received=123.46 (total=1111.12);
+    # agent_a initial=876.54, received=12.34 (total=888.88)
+    assert engine.send_money("agent_b", "agent_a", "12.34", turn=1, step=2).status == "succeeded"
+    # Trigger a rejected overdraft attempt from agent_a
+    assert engine.send_money("agent_a", "agent_b", "9999.00", turn=1, step=3).status == "rejected"
+
+    report_a = engine.render_agent_report("agent_a")
+    report_b = engine.render_agent_report("agent_b")
+
+    assert "Initial Balance: $876.54" in report_a
+    assert "Received Balance: $12.34" in report_a
+    assert "Total Balance: $888.88" in report_a
+    assert "No transfers yet." not in report_a
+    tx1_pos_a = report_a.index("[tx #1 | Turn 1, Step 1] SENT $123.46 to agent_b")
+    tx2_pos_a = report_a.index("[tx #2 | Turn 1, Step 2] RECEIVED $12.34 from agent_b")
+    assert tx1_pos_a < tx2_pos_a
+
+    assert "Initial Balance: $987.66" in report_b
+    assert "Received Balance: $123.46" in report_b
+    assert "Total Balance: $1111.12" in report_b
+    tx1_pos_b = report_b.index("[tx #1 | Turn 1, Step 1] RECEIVED $123.46 from agent_a")
+    tx2_pos_b = report_b.index("[tx #2 | Turn 1, Step 2] SENT $12.34 to agent_a")
+    assert tx1_pos_b < tx2_pos_b
+
+    # Strict Fog of War: neither report leaks counterparty balances or rejected attempts
+    for forbidden in ("987.66", "1111.12", "9999.00", "rejected", "insufficient"):
+        assert forbidden not in report_a.lower()
+    for forbidden in ("876.54", "888.88", "9999.00", "rejected", "insufficient"):
+        assert forbidden not in report_b.lower()
