@@ -260,7 +260,7 @@ class TestResultAndInteractionModels:
         assert cfg.interactions_per_turn == 4
         assert cfg.initial_balance == Decimal("1000.00")
         assert cfg.interaction_delay_sec == 3.0
-        assert cfg.gemini_model == "gemini-2.5-flash"
+        assert cfg.gemini_model == "gemini-3.5-flash-lite"
         assert cfg.config_dir == Path("config")
         assert cfg.state_dir == Path("state")
 
@@ -290,12 +290,14 @@ class TestResultAndInteractionModels:
                 public_message="Hello B",
             ),
             prompt_sent="sanitized prompt",
+            fallback_reason="Model omitted speak tool call.",
         )
         memory_event = MemoryAuditEvent(
             turn=1,
             agent="agent_a",
             memory_text="B seems cautious.",
             truncated=False,
+            fallback_reason="Empty reflection; kept previous memory.",
         )
         summary_event = MatchSummaryAuditEvent(
             accounts={
