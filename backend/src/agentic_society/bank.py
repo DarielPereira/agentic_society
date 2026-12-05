@@ -132,3 +132,37 @@ class BankEngine:
             sender_received=new_sender.received,
             sender_total=new_sender.total,
         )
+
+    def render_agent_report(self, agent: AgentId) -> str:
+        """Render the deterministic Live Bank Status & Transfer Report for `agent` only."""
+        return render_agent_report(self._state, agent)
+
+
+def render_agent_report(state: BankState, agent: AgentId) -> str:
+    """Format a fog-of-war-safe live bank balance and transfer history report for `agent`."""
+    account = state.accounts[agent]
+    lines = [
+        f"Account: {agent}",
+        f"Initial Balance: ${account.initial:.2f}",
+        f"Received Balance: ${account.received:.2f}",
+        f"Total Balance: ${account.total:.2f}",
+        "Transfer History:",
+    ]
+
+    relevant = [tx for tx in state.transfers if tx.sender == agent or tx.recipient == agent]
+    if not relevant:
+        lines.append("No transfers yet.")
+    else:
+        for tx in relevant:
+            if tx.sender == agent:
+                lines.append(
+                    f"- [tx #{tx.tx_id} | Turn {tx.turn}, Step {tx.step}] "
+                    f"SENT ${tx.amount:.2f} to {tx.recipient}"
+                )
+            else:
+                lines.append(
+                    f"- [tx #{tx.tx_id} | Turn {tx.turn}, Step {tx.step}] "
+                    f"RECEIVED ${tx.amount:.2f} from {tx.sender}"
+                )
+
+    return "\n".join(lines)
