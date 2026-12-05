@@ -1,6 +1,6 @@
 # Spec 001: Domain Models & Deterministic Bank Engine
 
-- **Status**: In Progress
+- **Status**: Done
 - **Branch**: `feat/001-domain-models-and-bank`
 - **Owner**: Core Team
 
@@ -12,7 +12,7 @@ All monetary balances and transfers must be enforced strictly outside the LLM wi
 
 ## 2. User Stories & Acceptance Criteria
 
-- [ ] **AC-1 (Fresh State Initialization & Git Hygiene)**: As a match runner, when I initialize a fresh runtime state directory with a configured `initial_balance` (e.g., `1000.00`), then:
+- [x] **AC-1 (Fresh State Initialization & Git Hygiene)**: As a match runner, when I initialize a fresh runtime state directory with a configured `initial_balance` (e.g., `1000.00`), then:
   - Missing parent directories are created automatically.
   - `state/bank.json` is written with both `agent_a` and `agent_b` initialized to `initial = initial_balance`, `received = 0.00`, and `transfers = []`.
   - `state/current_turn.json` is initialized to `[]`.
@@ -20,27 +20,27 @@ All monetary balances and transfers must be enforced strictly outside the LLM wi
   - Any leftover files from a previous match in that state directory are cleanly reset.
   - Runtime `state/` is listed in `.gitignore` so local match artifacts are never accidentally committed.
 
-- [ ] **AC-2 (Valid Transfer & Bucket Deduction Order)**: As the match orchestrator, when I execute a transfer (`send_money`) from `sender` to `recipient` with a valid positive amount and `(turn, step)` metadata, then:
+- [x] **AC-2 (Valid Transfer & Bucket Deduction Order)**: As the match orchestrator, when I execute a transfer (`send_money`) from `sender` to `recipient` with a valid positive amount and `(turn, step)` metadata, then:
   - Funds are deducted from `sender.initial` first; if `amount > sender.initial`, the remainder is deducted from `sender.received`.
   - The full `amount` is credited to `recipient.received`.
   - A transfer record with sequential 1-based `tx_id`, `turn`, `step`, `sender`, `recipient`, and `amount` is appended to `transfers`.
   - Total system money (`initial_a + received_a + initial_b + received_b`) remains **exactly equal** to `2 * initial_balance` (`Decimal` equality).
   - The returned `TransferResult` reports `status = "succeeded"`, the recorded `TransferRecord`, and the sender's updated `initial`, `received`, and `total` balances.
 
-- [ ] **AC-3 (Validation & Graceful Rejection)**: As the match orchestrator, when `send_money` receives an invalid transfer request, then balances, `transfers`, and `state/bank.json` remain completely unchanged and the engine returns a structured `TransferResult` with `status = "rejected"` and a clear, human-readable `reason` (never crashing the loop) for all of the following cases:
+- [x] **AC-3 (Validation & Graceful Rejection)**: As the match orchestrator, when `send_money` receives an invalid transfer request, then balances, `transfers`, and `state/bank.json` remain completely unchanged and the engine returns a structured `TransferResult` with `status = "rejected"` and a clear, human-readable `reason` (never crashing the loop) for all of the following cases:
   - Amount is `<= 0`, `NaN`, infinite, boolean, or unparseable.
   - Amount is below `$0.01` or has more than 2 decimal places (e.g., `0.001`, `10.125`).
   - Amount exceeds `sender.initial + sender.received` (overdraft).
   - `sender` or `recipient` is unknown, or `sender == recipient`.
 
-- [ ] **AC-4 (Atomic Persistence & Strict Reload)**: As a match runner, when a valid transfer succeeds, `state/bank.json` is persisted atomically (write to a temporary file in the same directory and replace the target) before `send_money` returns. Monetary values serialize as lossless fixed 2-decimal strings (e.g., `"1000.00"`), while loading accepts both strings and valid numbers and produces an identical validated `BankState`. Malformed JSON, missing required fields, or schema violations raise explicit validation errors rather than silently falling back.
+- [x] **AC-4 (Atomic Persistence & Strict Reload)**: As a match runner, when a valid transfer succeeds, `state/bank.json` is persisted atomically (write to a temporary file in the same directory and replace the target) before `send_money` returns. Monetary values serialize as lossless fixed 2-decimal strings (e.g., `"1000.00"`), while loading accepts both strings and valid numbers and produces an identical validated `BankState`. Malformed JSON, missing required fields, or schema violations raise explicit validation errors rather than silently falling back.
 
-- [ ] **AC-5 (Deterministic Per-Agent Live Bank Report)**: As the prompt assembler (Spec 002), when I request a Bank Status & Transfer Report for `active_agent`, then the rendered report:
+- [x] **AC-5 (Deterministic Per-Agent Live Bank Report)**: As the prompt assembler (Spec 002), when I request a Bank Status & Transfer Report for `active_agent`, then the rendered report:
   - Displays `active_agent`'s current `initial`, `received`, and `total` balances formatted to 2 decimal places.
   - Lists chronologically all completed transfers sent or received by `active_agent` (showing turn, step, direction, counterparty, and amount), or `"No transfers yet."` if none exist.
   - **Never** exposes the counterparty's `initial`, `received`, or `total` balance, and never includes rejected transfer attempts.
 
-- [ ] **AC-6 (Core Domain Schemas & Package Structure for Downstream Specs)**: As a developer implementing Specs `002`–`004`, the Python package is named `agentic_society` (`backend/src/agentic_society/`), and strictly typed Pydantic v2 models exist with explicit validation rules for:
+- [x] **AC-6 (Core Domain Schemas & Package Structure for Downstream Specs)**: As a developer implementing Specs `002`–`004`, the Python package is named `agentic_society` (`backend/src/agentic_society/`), and strictly typed Pydantic v2 models exist with explicit validation rules for:
   - `AgentId` (`"agent_a" | "agent_b"`), `AccountBalance`, `TransferRecord`, `BankState`, and `TransferResult`.
   - `ToolEvent` (status `"succeeded" | "rejected"`, requested amount, optional `tx_id`, optional rejection `reason`, and optional sender balance snapshot — structured so downstream fog-of-war filtering can distinguish public succeeded transfers from private rejected attempts).
   - `AgentSpeech` (`private_thought: str`, `public_message: str` — both required and non-empty after stripping).
