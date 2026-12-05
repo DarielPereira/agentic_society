@@ -1,7 +1,7 @@
 # Plan 003: Match Engine, Ephemeral Turn Log & Rolling Memory
 
 - **Spec**: [spec.md](./spec.md)
-- **Status**: Approved
+- **Status**: Done
 
 ## 1. Technical Design & Trade-offs
 
