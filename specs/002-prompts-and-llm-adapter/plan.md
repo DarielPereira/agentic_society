@@ -87,7 +87,7 @@ All tests run 100% offline with zero network calls and zero sleep delays:
 ## 4. Atomic Task Breakdown
 
 - [x] **T1**: Add `google-genai>=3.5.0` and `tenacity>=9.0` to `backend/pyproject.toml`, update `backend/uv.lock`, update `MatchConfig.gemini_model` default to `"gemini-3.5-flash-lite"`, add optional `fallback_reason` to audit events in `models.py` (with tests), and verify installed `google-genai` `interactions.create` signature. *(Covers AC-5 setup & audit readiness)*
-- [ ] **T2**: Implement interaction prompt assembly and fog-of-war transcript sanitizer in `prompts.py` via TDD (`test_prompts.py` first). *(Covers AC-1, AC-2)*
+- [x] **T2**: Implement interaction prompt assembly and fog-of-war transcript sanitizer in `prompts.py` via TDD (`test_prompts.py` first). *(Covers AC-1, AC-2)*
 - [ ] **T3**: Implement reflection prompt builder and `enforce_memory_limits` in `prompts.py` via TDD (`test_prompts.py` first). *(Covers AC-2, AC-3)*
 - [ ] **T4**: Implement `LLMClient` protocol, result schemas, graceful fallback helpers, and `MockLLMClient` in `llm.py` via TDD (`test_llm.py` first). *(Covers AC-4, AC-6)*
 - [ ] **T5**: Implement `GeminiLLMClient` (Interactions API `store=False`, 2-tool `send_money` + `speak` loop, premature-`speak` guard, graceful fallbacks, `tenacity` 429/5xx retries) in `llm.py` via TDD (`test_llm.py` first). *(Covers AC-4, AC-5)*
