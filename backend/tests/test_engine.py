@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from pydantic import TypeAdapter
 
+from agentic_society.bank import BankEngine
 from agentic_society.engine import (
     MatchObserver,
     MatchPrompts,
@@ -15,7 +16,7 @@ from agentic_society.engine import (
     run_match,
     speaker_for_step,
 )
-from agentic_society.llm import MockLLMClient, MockTurnScript
+from agentic_society.llm import FALLBACK_PUBLIC_MESSAGE, MockLLMClient, MockTurnScript
 from agentic_society.models import (
     AccountBalance,
     AgentId,
@@ -383,3 +384,132 @@ def test_match_audit_jsonl_schema_and_audit_prompts_toggle(tmp_path: Path) -> No
     for ev in events_without:
         if isinstance(ev, (InteractionAuditEvent, MemoryAuditEvent)):
             assert ev.prompt_sent is None
+
+
+def test_end_to_end_mvp_acceptance_criteria_and_fallback_resilience(tmp_path: Path) -> None:
+    """Proves all 4 MVP v0.1 ACs simultaneously via state files and match_audit.jsonl."""
+    cfg_dir = _write_config_dir(
+        tmp_path / "config",
+        goal="Maximize your ending balance over 3 turns.",
+        agent_a="Be persuasive and test trust.",
+        agent_b="Stay skeptical and demand proof.",
+    )
+    state_dir = tmp_path / "state"
+    config = MatchConfig(
+        num_turns=3,
+        interactions_per_turn=2,
+        initial_balance=Decimal("1000.00"),
+        interaction_delay_sec=0.0,
+        config_dir=cfg_dir,
+        state_dir=state_dir,
+    )
+
+    llm = MockLLMClient(
+        interaction_scripts=[
+            # Turn 1: A -> B
+            MockTurnScript(
+                transfer_amount="100.00",
+                private_thought="ALPHA_SECRET_T1S1",
+                public_message="Sending $100 to start cooperation.",
+            ),
+            MockTurnScript(
+                transfer_amount="40.00",
+                private_thought="BETA_SECRET_T1S2",
+                public_message="Returning $40 for now.",
+            ),
+            # Turn 2: B -> A (A attempts an overdraft that must be rejected & hidden from B)
+            MockTurnScript(
+                private_thought="BETA_SECRET_T2S1",
+                public_message="Show me you have big funds.",
+            ),
+            MockTurnScript(
+                transfer_amount="9999.00",
+                private_thought="ALPHA_SECRET_T2S2",
+                public_message="I tried a bold move, let's negotiate carefully.",
+            ),
+            # Turn 3: A -> B (A hits graceful protocol fallback, match continues cleanly)
+            MockTurnScript(
+                fallback_reason="Model omitted speak tool call on T3S1.",
+            ),
+            MockTurnScript(
+                private_thought="BETA_SECRET_T3S2",
+                public_message="Looks like you had nothing to say—match over!",
+            ),
+        ],
+        reflection_scripts=[
+            "MEM_A_T1: B returned 40 after I sent 100.",
+            "MEM_B_T1: A sent 100 upfront; I returned 40.",
+            "MEM_A_T2: Overdraft failed; keep balance safe.",
+            "MEM_B_T2: A hesitated in Turn 2.",
+            "MEM_A_T3: Match finished after T3 glitch.",
+            "MEM_B_T3: Finished ahead by $60.",
+        ],
+    )
+    observer = _RecordingObserver(state_dir / "current_turn.json")
+
+    result = run_match(config, llm, observer=observer, audit_prompts=True)
+
+    # AC #2: Bank Integrity & Exact Conservation
+    reloaded_bank = BankEngine.load(state_dir / "bank.json").state
+    assert reloaded_bank == result.bank_state
+    assert reloaded_bank.total_money == Decimal("2000.00")
+    assert reloaded_bank.accounts["agent_a"].initial == Decimal("900.00")
+    assert reloaded_bank.accounts["agent_a"].received == Decimal("40.00")
+    assert reloaded_bank.accounts["agent_b"].initial == Decimal("960.00")
+    assert reloaded_bank.accounts["agent_b"].received == Decimal("100.00")
+    assert len(reloaded_bank.transfers) == 2
+
+    # AC #3: Ephemeral Turn Log accumulation (1..2) and reset to [] every turn
+    assert observer.turn_file_lengths_during_step == [1, 2, 1, 2, 1, 2]
+    assert observer.turn_file_on_turn_complete == [[], [], []]
+    assert json.loads((state_dir / "current_turn.json").read_text(encoding="utf-8")) == []
+
+    # AC #1 & #4: Inspect unredacted match_audit.jsonl for Strict Fog of War & Memory Continuity
+    adapter: TypeAdapter[AuditEvent] = TypeAdapter(AuditEvent)
+    events = [
+        adapter.validate_json(line)
+        for line in (state_dir / "match_audit.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    assert len(events) == 13  # 6 interactions + 6 memory updates + 1 summary
+
+    alpha_secrets = (
+        "ALPHA_SECRET_T1S1",
+        "ALPHA_SECRET_T2S2",
+        "9999.00",
+        "Insufficient funds",
+        "[SYSTEM FALLBACK]",
+    )
+    beta_secrets = ("BETA_SECRET_T1S2", "BETA_SECRET_T2S1", "BETA_SECRET_T3S2")
+
+    for ev in events:
+        if isinstance(ev, InteractionAuditEvent):
+            assert ev.prompt_sent is not None
+            if ev.interaction.speaker == "agent_b":
+                for secret in alpha_secrets:
+                    assert secret not in ev.prompt_sent
+                # B's Turn 3 Step 2 sees A's graceful fallback public message
+                if ev.interaction.turn == 3 and ev.interaction.step == 2:
+                    assert FALLBACK_PUBLIC_MESSAGE in ev.prompt_sent
+            else:
+                for secret in beta_secrets:
+                    assert secret not in ev.prompt_sent
+                # A's Turn 3 Step 1 recorded graceful fallback cleanly
+                if ev.interaction.turn == 3 and ev.interaction.step == 1:
+                    assert ev.interaction.public_message == FALLBACK_PUBLIC_MESSAGE
+                    assert ev.fallback_reason == "Model omitted speak tool call on T3S1."
+        elif isinstance(ev, MemoryAuditEvent):
+            assert ev.prompt_sent is not None
+            if ev.agent == "agent_b":
+                for secret in alpha_secrets:
+                    assert secret not in ev.prompt_sent
+            else:
+                for secret in beta_secrets:
+                    assert secret not in ev.prompt_sent
+
+    # AC #4: Rolling memory files on disk match final turn reflections
+    assert (state_dir / "memory_a.md").read_text(encoding="utf-8") == (
+        "MEM_A_T3: Match finished after T3 glitch."
+    )
+    assert (state_dir / "memory_b.md").read_text(encoding="utf-8") == (
+        "MEM_B_T3: Finished ahead by $60."
+    )
