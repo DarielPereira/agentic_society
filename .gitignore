@@ -35,3 +35,6 @@ coverage/
 # Logs & Temp
 *.log
 tmp/
+
+# Runtime Match State
+state/
