@@ -1,7 +1,7 @@
 # Project Overview: Agentic Society (Multi-Agent Social Persuasion Platform)
 
 - **Status**: Active
-- **Last Updated**: 2026-12-04
+- **Last Updated**: 2026-12-05
 - **Source Brief**: [docs/idea.md](idea.md)
 
 > **Internal Living Document**: Unlike `README.md` (which targets external users and setup), this file captures the global vision, internal rationale, architecture summary, sequential MVP spec plan, and key decisions made over the life of the project. Keep it up to date whenever a meaningful product, scope, or architectural decision is made.
@@ -57,7 +57,7 @@ MVP v0.1 will be delivered through **4 sequential SDD specs**, each built with s
 
 | Order | Spec | Branch | Status | Scope & Key Deliverables | Acceptance Coverage |
 | :---: | :--- | :--- | :--- | :--- | :--- |
-| 1 | `specs/001-domain-models-and-bank/spec.md` | `feat/001-domain-models-and-bank` | Planned | Pydantic v2 models (`bank.json`, `current_turn.json`, audit records, match settings), `Decimal` bank engine (`send_money`, `initial`-first deduction, atomic save), per-agent live bank report renderer, fresh state initialization, and gitignoring `state/`. | AC #2 (Bank Integrity & conservation) |
+| 1 | `specs/001-domain-models-and-bank/spec.md` | `feat/001-domain-models-and-bank` | Approved | Pydantic v2 models (`bank.json`, `current_turn.json`, audit records, match settings), `Decimal` bank engine (`send_money`, `initial`-first deduction, atomic save), per-agent live bank report renderer, fresh state initialization, and gitignoring `state/`. | AC #2 (Bank Integrity & conservation) |
 | 2 | `specs/002-prompts-and-llm-adapter/spec.md` | `feat/002-prompts-and-llm-adapter` | Planned | 5-section interaction prompt builder with fog-of-war sanitization (hiding opponent `private_thought` and rejected `tool_event`s) & `<user_strategy>` framing, memory reflection prompt builder (with own strategy/thoughts + hard length cap), `LLMClient` protocol, `google-genai` adapter (`send_money` + `speak` `mode="ANY"`, `tenacity` 429 backoff), and deterministic mock client. | AC #1 (Fog of War at prompt boundary) |
 | 3 | `specs/003-match-engine-and-memory/spec.md` | `feat/003-match-engine-and-memory` | Planned | Synchronous `T × K` turn loop (alternating opener, max 1 transfer attempt per step), ephemeral `current_turn.json` accumulation + turn-end reset to `[]`, end-of-turn rolling memory overwrite (`memory_a.md`, `memory_b.md`), unredacted `match_audit.jsonl` (with optional prompt audit records), and `INTERACTION_DELAY_SEC` pacing. | AC #1, #2, #3, #4 end-to-end |
 | 4 | `specs/004-cli-observability-and-demo/spec.md` | `feat/004-cli-observability-and-demo` | Planned | Stdlib `argparse` CLI + `.env` config + `--mock` mode, `rich` live terminal panels (turn/step headers, bank event banners, distinct private thought vs. public message panels, memory-update indicators, final summary table), `.env.example` documentation, and contrasting default `config/` prompts (`goal.md`, `agent_a.md`, `agent_b.md`) that actively exercise transfers in v0.1. | End-to-end runnable CLI & observability |
@@ -94,9 +94,10 @@ MVP v0.1 will be delivered through **4 sequential SDD specs**, each built with s
 | 2026-12-04 | Introduce an `LLMClient` protocol, deterministic mock client (`--mock` CLI flag), stdlib `argparse`, and auditable prompt logging | Keeps unit/integration tests 100% deterministic and $0-cost per `docs/constitution.md`, enables offline UI smoke tests, and makes AC #1 verifiable directly from audit artifacts. | Initial / Testability & YAGNI |
 | 2026-12-04 | Craft contrasting sample personas in default `config/agent_a.md` and `config/agent_b.md` | In v0.1's 2-player zero-sum game (before v0.2 idle decay/Doubler), strictly rational agents default to 0 transfers; contrasting demo personas exercise transfers, rejections, and memory updates during manual runs. | Initial / Game-theoretic note |
 | 2026-12-04 | Split MVP v0.1 into 4 sequential specs (`001` models/bank → `002` prompts/LLM → `003` engine/memory → `004` CLI/observability/demo) | Keeps each spec cohesive, independently TDD-testable, and cleanly reviewable without over-fragmentation. | Initial / SDD roadmap |
+| 2026-12-05 | Serialize monetary `Decimal` values in `state/bank.json` as fixed 2-decimal strings (`"1000.00"`) while accepting strings and valid numbers on read | Guarantees lossless decimal precision across Python and future TypeScript `web/` consumers without JSON float drift. | `specs/001-domain-models-and-bank` |
+| 2026-12-05 | Rename starter Python package from `backend/src/app/` to `backend/src/agentic_society/` | Gives clean, self-documenting imports across all backend specs (`001`–`004`) and post-MVP milestones. | `specs/001-domain-models-and-bank` |
 
 ## 6. Open Strategic Questions
 
-- **Python package name in `backend/`**: Keep the template package name `backend/src/app/` or rename it to `backend/src/persuasion/` (or `agentic_society/`) in Spec `001`?
 - **v0.2 Game Mechanics Calibration**: Exact idle-decay formula (flat % vs. progressive) and hidden role payout rules (e.g., whether *Doubler* applies to `received` immediately and how roles are distributed across 6–10 agents).
 - **v0.4 Persistence & Stack**: Choice of database (SQLite vs. PostgreSQL) and async job queue when transitioning from CLI file-backed state to multi-user web tournaments.
