@@ -1,6 +1,6 @@
 # Spec 007: Tournament Engine, CLI & 6-Agent Demo
 
-- **Status**: Approved
+- **Status**: In Progress
 - **Branch**: `feat/007-tournament-engine-cli-and-demo`
 - **Owner**: DarielPereira
 
