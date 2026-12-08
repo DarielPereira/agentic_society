@@ -19,6 +19,8 @@ from agentic_society.models import (
     MatchSummaryAuditEvent,
     MemoryAuditEvent,
     ToolEvent,
+    TournamentConfig,
+    TournamentSetupAuditEvent,
     TransferRecord,
     TransferResult,
     TurnInteraction,
@@ -562,3 +564,45 @@ class TestMultiAgentRolesAndDecayModels:
         assert MatchConfig(idle_decay_rate=Decimal("1.00")).idle_decay_rate == Decimal("1.00")
         with pytest.raises(ValidationError):
             MatchConfig(idle_decay_rate=Decimal("1.50"))
+
+    def test_tournament_config_and_setup_audit_event(self) -> None:
+        cfg = TournamentConfig()
+        assert cfg.num_rounds == 2
+        assert cfg.interactions_per_encounter == 4
+        assert cfg.initial_balance == Decimal("1000.00")
+        assert cfg.idle_decay_rate == Decimal("0.50")
+        assert cfg.num_doublers == 1
+        assert cfg.seed is None
+        assert cfg.num_agents is None
+        assert cfg.agent_ids is None
+
+        # Mutually exclusive num_agents and agent_ids rejected
+        with pytest.raises(ValidationError, match="Cannot specify both"):
+            TournamentConfig(num_agents=4, agent_ids=["agent_1", "agent_2"])
+        with pytest.raises(ValidationError):
+            TournamentConfig(num_agents=1)
+        with pytest.raises(ValidationError):
+            TournamentConfig(num_agents=11)
+        with pytest.raises(ValidationError):
+            TournamentConfig(agent_ids=["agent_1"])
+        with pytest.raises(ValidationError):
+            TournamentConfig(agent_ids=["agent_1", "agent_1"])
+        with pytest.raises(ValidationError):
+            TournamentConfig(num_doublers=-1)
+
+        setup_event = TournamentSetupAuditEvent(
+            seed=42,
+            roster=[
+                AgentProfile(id="agent_1", short_name="Alice"),
+                AgentProfile(id="agent_2", short_name="Bob"),
+            ],
+            roles={"agent_1": AgentRole.REGULAR, "agent_2": AgentRole.DOUBLER},
+            num_rounds=2,
+            interactions_per_encounter=4,
+            initial_balance=Decimal("1000.00"),
+            idle_decay_rate=Decimal("0.50"),
+            num_doublers=1,
+        )
+        adapter: TypeAdapter[AuditEvent] = TypeAdapter(AuditEvent)
+        raw = adapter.dump_json(setup_event)
+        assert adapter.validate_json(raw) == setup_event

@@ -1,0 +1,8 @@
+[
+  { "id": "agent_1", "short_name": "Alice", "prompt_file": "agents/agent_1.md" },
+  { "id": "agent_2", "short_name": "Bob", "prompt_file": "agents/agent_2.md" },
+  { "id": "agent_3", "short_name": "Carol", "prompt_file": "agents/agent_3.md" },
+  { "id": "agent_4", "short_name": "Dave", "prompt_file": "agents/agent_4.md" },
+  { "id": "agent_5", "short_name": "Eve", "prompt_file": "agents/agent_5.md" },
+  { "id": "agent_6", "short_name": "Frank", "prompt_file": "agents/agent_6.md" }
+]

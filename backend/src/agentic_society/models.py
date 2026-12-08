@@ -418,6 +418,7 @@ class ToolEvent(_StrictModel):
     tx_id: int | None = Field(default=None, ge=1)
     reason: str | None = None
     sender_balance_after: AccountBalance | None = None
+    minted_bonus: str | None = None
 
     @model_validator(mode="after")
     def _validate_event_fields(self) -> "ToolEvent":
@@ -444,9 +445,10 @@ class AgentSpeech(_StrictModel):
 
 
 class TurnInteraction(_StrictModel):
-    """Single interaction step stored in state/current_turn.json."""
+    """Single interaction step stored in state/current_turn.json or current_encounter.json."""
 
     turn: int = Field(ge=1)
+    encounter: int = Field(default=1, ge=1)
     step: int = Field(ge=1)
     speaker: AgentId
     tool_event: ToolEvent | None = None
@@ -483,6 +485,58 @@ class MatchConfig(_StrictModel):
         return cleaned
 
 
+class TournamentConfig(_StrictModel):
+    """Validated runtime configuration for a 2-to-10-agent round-robin tournament."""
+
+    num_rounds: int = Field(default=2, ge=1)
+    interactions_per_encounter: int = Field(default=4, ge=1)
+    initial_balance: PositiveMoney = Field(default=Decimal("1000.00"))
+    idle_decay_rate: DecayRate = Field(default=DEFAULT_IDLE_DECAY_RATE)
+    num_doublers: int = Field(default=1, ge=0)
+    seed: int | None = None
+    num_agents: int | None = Field(default=None, ge=MIN_AGENTS, le=MAX_AGENTS)
+    agent_ids: list[AgentId] | None = None
+    interaction_delay_sec: float = Field(default=3.0, ge=0.0)
+    gemini_model: str = Field(default="gemini-3.5-flash-lite")
+    config_dir: Path = Field(default=Path("config"))
+    state_dir: Path = Field(default=Path("state"))
+
+    @field_validator("gemini_model")
+    @classmethod
+    def _validate_model_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("gemini_model must not be empty.")
+        return cleaned
+
+    @model_validator(mode="after")
+    def _validate_roster_selection(self) -> "TournamentConfig":
+        if self.num_agents is not None and self.agent_ids is not None:
+            raise ValueError("Cannot specify both num_agents and agent_ids.")
+        if self.agent_ids is not None:
+            if not (MIN_AGENTS <= len(self.agent_ids) <= MAX_AGENTS):
+                raise ValueError(
+                    f"agent_ids must contain between {MIN_AGENTS} and {MAX_AGENTS} agents."
+                )
+            if len(set(self.agent_ids)) != len(self.agent_ids):
+                raise ValueError("agent_ids must not contain duplicate agent IDs.")
+        return self
+
+
+class TournamentSetupAuditEvent(_StrictModel):
+    """Audit line capturing initial tournament seed, roster, roles, and rules."""
+
+    event_type: Literal["tournament_setup"] = "tournament_setup"
+    seed: int
+    roster: list[AgentProfile]
+    roles: dict[AgentId, AgentRole]
+    num_rounds: int = Field(ge=1)
+    interactions_per_encounter: int = Field(ge=1)
+    initial_balance: PositiveMoney
+    idle_decay_rate: DecayRate
+    num_doublers: int = Field(ge=0)
+
+
 class InteractionAuditEvent(_StrictModel):
     """Audit line capturing a single interaction step (and optional prompt snapshot)."""
 
@@ -493,10 +547,11 @@ class InteractionAuditEvent(_StrictModel):
 
 
 class MemoryAuditEvent(_StrictModel):
-    """Audit line capturing an end-of-turn rolling memory overwrite."""
+    """Audit line capturing a post-encounter / end-of-turn rolling memory overwrite."""
 
     event_type: Literal["memory_update"] = "memory_update"
     turn: int = Field(ge=1)
+    encounter: int = Field(default=1, ge=1)
     agent: AgentId
     memory_text: str
     truncated: bool = False
@@ -512,9 +567,10 @@ class MatchSummaryAuditEvent(_StrictModel):
     total_transfers: int = Field(ge=0)
     roles: dict[AgentId, AgentRole] | None = None
     settlement: IdleDecaySettlement | None = None
+    seed: int | None = None
 
 
 AuditEvent = Annotated[
-    InteractionAuditEvent | MemoryAuditEvent | MatchSummaryAuditEvent,
+    TournamentSetupAuditEvent | InteractionAuditEvent | MemoryAuditEvent | MatchSummaryAuditEvent,
     Field(discriminator="event_type"),
 ]

@@ -1,4 +1,4 @@
-"""CLI entry point, .env configuration loader, and match runner wiring."""
+"""CLI entry point, .env configuration loader, and multi-agent tournament runner wiring."""
 
 import argparse
 import os
@@ -13,19 +13,24 @@ from pydantic import ValidationError
 from rich.console import Console
 from rich.text import Text
 
-from agentic_society.engine import run_match
+from agentic_society.engine import run_tournament
 from agentic_society.llm import GeminiLLMClient, LLMClient, MockLLMClient
-from agentic_society.models import MatchConfig, parse_positive_money
-from agentic_society.ui import RichMatchObserver
+from agentic_society.models import (
+    TournamentConfig,
+    parse_decay_rate,
+    parse_positive_money,
+)
+from agentic_society.ui import RichTournamentObserver
 
 
 @dataclass(frozen=True)
 class RuntimeSettings:
     """Resolved runtime settings after applying CLI > OS env > .env > default precedence."""
 
-    config: MatchConfig
+    config: TournamentConfig
     api_key: str | None
     mock: bool
+    compact: bool
     audit_prompts: bool
 
 
@@ -62,23 +67,67 @@ def parse_dotenv(path: Path) -> dict[str, str]:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Create the stdlib argparse CLI parser."""
+    """Create the stdlib argparse CLI parser for v0.2 multi-agent tournaments."""
     parser = argparse.ArgumentParser(
         prog="agentic-society",
-        description="Run a 2-agent social persuasion match (MVP v0.1).",
+        description="Run a multi-agent round-robin social persuasion tournament (v0.2).",
     )
-    parser.add_argument("--turns", type=int, default=None, help="Number of turns (NUM_TURNS).")
+    parser.add_argument(
+        "--rounds",
+        type=int,
+        default=None,
+        help="Number of round-robin rounds (NUM_ROUNDS, default: 2).",
+    )
     parser.add_argument(
         "--interactions",
         type=int,
         default=None,
-        help="Interactions per turn (INTERACTIONS_PER_TURN).",
+        help="Interaction steps per 1-on-1 encounter (INTERACTIONS_PER_ENCOUNTER, default: 4).",
     )
     parser.add_argument(
         "--initial-balance",
         type=str,
         default=None,
-        help="Starting initial balance per agent (INITIAL_BALANCE).",
+        help="Starting initial balance per agent (INITIAL_BALANCE, default: 1000.00).",
+    )
+    parser.add_argument(
+        "--decay-rate",
+        type=str,
+        default=None,
+        help=(
+            "End-of-match flat idle decay rate on unspent initial funds "
+            "(IDLE_DECAY_RATE, 0.00-1.00, default: 0.50)."
+        ),
+    )
+    parser.add_argument(
+        "--doublers",
+        type=int,
+        default=None,
+        help="Number of hidden Doubler roles assigned (NUM_DOUBLERS, default: 1).",
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        help=(
+            "Deterministic integer RNG seed for seating and hidden role assignment "
+            "(TOURNAMENT_SEED)."
+        ),
+    )
+    parser.add_argument(
+        "--num-agents",
+        type=int,
+        default=None,
+        help=(
+            "Run with the first N agents from config/roster.json "
+            "(2-10; mutually exclusive with --agents)."
+        ),
+    )
+    parser.add_argument(
+        "--agents",
+        type=str,
+        default=None,
+        help="Comma-separated agent IDs from config/roster.json (e.g. agent_1,agent_2,agent_3).",
     )
     parser.add_argument(
         "--delay",
@@ -96,19 +145,24 @@ def build_parser() -> argparse.ArgumentParser:
         "--config-dir",
         type=Path,
         default=None,
-        help="Directory containing goal.md, agent_a.md, and agent_b.md.",
+        help="Directory containing goal.md, roster.json, and agent prompt files.",
     )
     parser.add_argument(
         "--state-dir",
         type=Path,
         default=None,
-        help="Directory for runtime state files (reset fresh at match start).",
+        help="Directory for runtime state files (reset fresh at tournament start).",
     )
     parser.add_argument(
         "--env-file",
         type=Path,
         default=None,
         help="Explicit path to a .env file (defaults to <repo-root>/.env if present).",
+    )
+    parser.add_argument(
+        "--compact",
+        action="store_true",
+        help="Condense terminal output to encounter headers, bank events, and final leaderboard.",
     )
     parser.add_argument(
         "--no-audit-prompts",
@@ -132,6 +186,15 @@ def _parse_int_env(name: str, raw: str | None, default: int) -> int:
         raise ValueError(f"Invalid integer for {name}: {raw!r}.") from exc
 
 
+def _parse_optional_int_env(name: str, raw: str | None) -> int | None:
+    if raw is None or not raw.strip():
+        return None
+    try:
+        return int(raw.strip())
+    except ValueError as exc:
+        raise ValueError(f"Invalid integer for {name}: {raw!r}.") from exc
+
+
 def _parse_float_env(name: str, raw: str | None, default: float) -> float:
     if raw is None or not raw.strip():
         return default
@@ -148,6 +211,24 @@ def _parse_decimal_env(name: str, raw: str | None, default: Decimal) -> Decimal:
         return parse_positive_money(raw)
     except ValueError as exc:
         raise ValueError(f"Invalid monetary amount for {name}: {raw!r} ({exc}).") from exc
+
+
+def _parse_decay_env(name: str, raw: str | None, default: Decimal) -> Decimal:
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return parse_decay_rate(raw)
+    except ValueError as exc:
+        raise ValueError(f"Invalid decay rate for {name}: {raw!r} ({exc}).") from exc
+
+
+def _parse_agent_ids_flag(raw: str | None) -> list[str] | None:
+    if raw is None:
+        return None
+    parts = [part.strip() for part in raw.split(",")]
+    if any(not part for part in parts):
+        raise ValueError(f"Invalid --agents list {raw!r}: contains empty agent ID.")
+    return parts
 
 
 def resolve_runtime_settings(
@@ -174,20 +255,20 @@ def resolve_runtime_settings(
     os_env: Mapping[str, str] = os.environ if env is None else env
     merged_env: dict[str, str] = {**dotenv_values, **dict(os_env)}
 
-    defaults = MatchConfig()
+    defaults = TournamentConfig()
 
-    num_turns = (
-        args.turns
-        if args.turns is not None
-        else _parse_int_env("NUM_TURNS", merged_env.get("NUM_TURNS"), defaults.num_turns)
+    num_rounds = (
+        args.rounds
+        if args.rounds is not None
+        else _parse_int_env("NUM_ROUNDS", merged_env.get("NUM_ROUNDS"), defaults.num_rounds)
     )
-    interactions_per_turn = (
+    interactions_per_encounter = (
         args.interactions
         if args.interactions is not None
         else _parse_int_env(
-            "INTERACTIONS_PER_TURN",
-            merged_env.get("INTERACTIONS_PER_TURN"),
-            defaults.interactions_per_turn,
+            "INTERACTIONS_PER_ENCOUNTER",
+            merged_env.get("INTERACTIONS_PER_ENCOUNTER"),
+            defaults.interactions_per_encounter,
         )
     )
     initial_balance = (
@@ -197,6 +278,24 @@ def resolve_runtime_settings(
             "INITIAL_BALANCE", merged_env.get("INITIAL_BALANCE"), defaults.initial_balance
         )
     )
+    idle_decay_rate = (
+        _parse_decay_env("--decay-rate", args.decay_rate, defaults.idle_decay_rate)
+        if args.decay_rate is not None
+        else _parse_decay_env(
+            "IDLE_DECAY_RATE", merged_env.get("IDLE_DECAY_RATE"), defaults.idle_decay_rate
+        )
+    )
+    num_doublers = (
+        args.doublers
+        if args.doublers is not None
+        else _parse_int_env("NUM_DOUBLERS", merged_env.get("NUM_DOUBLERS"), defaults.num_doublers)
+    )
+    seed = (
+        args.seed
+        if args.seed is not None
+        else _parse_optional_int_env("TOURNAMENT_SEED", merged_env.get("TOURNAMENT_SEED"))
+    )
+    agent_ids = _parse_agent_ids_flag(args.agents)
 
     if args.delay is not None:
         interaction_delay_sec = args.delay
@@ -217,10 +316,15 @@ def resolve_runtime_settings(
     config_dir = args.config_dir if args.config_dir is not None else (base_dir / "config")
     state_dir = args.state_dir if args.state_dir is not None else (base_dir / "state")
 
-    config = MatchConfig(
-        num_turns=num_turns,
-        interactions_per_turn=interactions_per_turn,
+    config = TournamentConfig(
+        num_rounds=num_rounds,
+        interactions_per_encounter=interactions_per_encounter,
         initial_balance=initial_balance,
+        idle_decay_rate=idle_decay_rate,
+        num_doublers=num_doublers,
+        seed=seed,
+        num_agents=args.num_agents,
+        agent_ids=agent_ids,
         interaction_delay_sec=interaction_delay_sec,
         gemini_model=gemini_model,
         config_dir=config_dir,
@@ -232,6 +336,7 @@ def resolve_runtime_settings(
         config=config,
         api_key=api_key,
         mock=bool(args.mock),
+        compact=bool(args.compact),
         audit_prompts=not bool(args.no_audit_prompts),
     )
 
@@ -261,8 +366,12 @@ def run_cli(
             )
             mode_label = "LIVE"
 
-        observer = RichMatchObserver(console=out, mode_label=mode_label)
-        run_match(
+        observer = RichTournamentObserver(
+            console=out,
+            mode_label=mode_label,
+            compact=settings.compact,
+        )
+        run_tournament(
             settings.config,
             llm_client,
             observer=observer,
@@ -270,7 +379,7 @@ def run_cli(
         )
         return 0
     except KeyboardInterrupt:
-        err.print(Text("Match interrupted by user.", style="bold yellow"))
+        err.print(Text("Tournament interrupted by user.", style="bold yellow"))
         return 130
     except (genai_errors.APIError, genai_interactions_errors.APIError) as exc:
         err.print(Text(f"Gemini API error: {exc}", style="bold red"))

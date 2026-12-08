@@ -1,5 +1,8 @@
 """Real-time color-coded terminal rendering via Rich for Agentic Society matches."""
 
+from collections.abc import Mapping
+from decimal import Decimal
+
 from rich import box
 from rich.console import Console
 from rich.panel import Panel
@@ -7,7 +10,18 @@ from rich.rule import Rule
 from rich.table import Table
 from rich.text import Text
 
-from agentic_society.models import ALL_AGENTS, AgentId, BankState, MatchConfig, TurnInteraction
+from agentic_society.models import (
+    ALL_AGENTS,
+    CENT,
+    AgentId,
+    AgentRole,
+    BankState,
+    MatchConfig,
+    TournamentConfig,
+    TurnInteraction,
+    format_agent_label,
+)
+from agentic_society.scheduler import ScheduledEncounter
 
 
 class RichMatchObserver:
@@ -154,6 +168,309 @@ class RichMatchObserver:
             Text(
                 f"{outcome} | Total Transfers: {len(bank_state.transfers)} | "
                 f"System Pool: ${bank_state.total_money:.2f}",
+                style="bold",
+            )
+        )
+
+
+def rank_tournament_standings(bank_state: BankState) -> list[str]:
+    """Rank agent IDs descending by final total, breaking ties by received desc then ID asc."""
+    return sorted(
+        bank_state.accounts.keys(),
+        key=lambda aid: (
+            -bank_state.accounts[aid].total,
+            -bank_state.accounts[aid].received,
+            aid,
+        ),
+    )
+
+
+class RichTournamentObserver:
+    """Omniscient Rich terminal observer for 2-to-10-agent round-robin tournaments."""
+
+    def __init__(
+        self,
+        *,
+        console: Console | None = None,
+        mode_label: str = "LIVE",
+        compact: bool = False,
+    ) -> None:
+        self._console = console if console is not None else Console()
+        self._mode_label = mode_label
+        self._compact = compact
+
+    def on_tournament_start(
+        self,
+        config: TournamentConfig,
+        bank_state: BankState,
+        seed: int,
+        encounters_per_round: int,
+    ) -> None:
+        num_agents = len(bank_state.accounts)
+        doublers = [
+            format_agent_label(aid, bank_state.agent_names)
+            for aid, role in bank_state.roles.items()
+            if role == AgentRole.DOUBLER
+        ]
+        doubler_summary = ", ".join(doublers) if doublers else "None"
+        roster_summary = ", ".join(
+            format_agent_label(aid, bank_state.agent_names) for aid in bank_state.accounts
+        )
+        decay_pct = int(config.idle_decay_rate * 100)
+        lines = [
+            f"Mode: {self._mode_label}  |  Model: {config.gemini_model}  |  Seed: {seed}",
+            (
+                f"Structure: {num_agents} agents  |  {config.num_rounds} rounds x "
+                f"{encounters_per_round} encounters/round x "
+                f"{config.interactions_per_encounter} steps"
+            ),
+            (
+                f"Starting Balance: ${config.initial_balance:.2f}/agent "
+                f"(Pool: ${bank_state.total_money:.2f})  |  Idle Decay: {decay_pct}%"
+            ),
+            f"Hidden Roles (Spectator View) -- Doubler: {doubler_summary}",
+            f"Roster: {roster_summary}",
+            f"Config: {config.config_dir}  |  State: {config.state_dir}",
+        ]
+        self._console.print(
+            Panel(
+                Text("\n".join(lines)),
+                title="Agentic Society - Multi-Agent Tournament (v0.2)",
+                border_style="bright_blue",
+                box=box.ASCII,
+            )
+        )
+
+    def on_encounter_start(
+        self,
+        encounter: ScheduledEncounter,
+        encounters_per_round: int,
+        agent_names: Mapping[str, str],
+    ) -> None:
+        opener_label = format_agent_label(encounter.opener, agent_names)
+        responder_label = format_agent_label(encounter.responder, agent_names)
+        self._console.print()
+        self._console.print(
+            Rule(
+                f"Round {encounter.round_num} | Encounter {encounter.encounter_num}/"
+                f"{encounters_per_round} | {opener_label} vs {responder_label}",
+                style="bold bright_cyan",
+                characters="=",
+            )
+        )
+
+    def on_interaction(
+        self,
+        interaction: TurnInteraction,
+        counterparty: AgentId,
+        fallback_reason: str | None,
+        agent_names: Mapping[str, str],
+    ) -> None:
+        speaker_label = format_agent_label(interaction.speaker, agent_names)
+        counterparty_label = format_agent_label(counterparty, agent_names)
+
+        if self._compact:
+            if interaction.tool_event is not None:
+                ev = interaction.tool_event
+                sender_label = format_agent_label(ev.sender, agent_names)
+                recipient_label = format_agent_label(ev.recipient, agent_names)
+                if ev.status == "succeeded":
+                    bonus_note = ""
+                    if ev.minted_bonus is not None:
+                        credited = (Decimal(ev.amount) + Decimal(ev.minted_bonus)).quantize(CENT)
+                        bonus_note = f" (+${ev.minted_bonus} Doubler bonus -> ${credited:.2f})"
+                    self._console.print(
+                        Text(
+                            f"  [Step {interaction.step}] BANK SENT ${ev.amount}{bonus_note} "
+                            f"({sender_label} -> {recipient_label}, tx #{ev.tx_id})",
+                            style="green",
+                        )
+                    )
+                else:
+                    self._console.print(
+                        Text(
+                            f"  [Step {interaction.step}] BANK REJECTED ({sender_label}): "
+                            f"{ev.reason} (attempted ${ev.amount})",
+                            style="red",
+                        )
+                    )
+            if fallback_reason is not None:
+                self._console.print(
+                    Text(
+                        f"  [Step {interaction.step}] PROTOCOL FALLBACK ({speaker_label}): "
+                        f"{fallback_reason}",
+                        style="yellow",
+                    )
+                )
+            return
+
+        self._console.print()
+        self._console.print(
+            Rule(
+                f"R{interaction.turn} E{interaction.encounter} | Step {interaction.step} | "
+                f"{speaker_label} -> {counterparty_label}",
+                style="bold white",
+                characters="-",
+            )
+        )
+
+        if interaction.tool_event is not None:
+            ev = interaction.tool_event
+            sender_label = format_agent_label(ev.sender, agent_names)
+            recipient_label = format_agent_label(ev.recipient, agent_names)
+            if ev.status == "succeeded":
+                bonus_note = ""
+                if ev.minted_bonus is not None:
+                    credited = (Decimal(ev.amount) + Decimal(ev.minted_bonus)).quantize(CENT)
+                    bonus_note = f" (+${ev.minted_bonus} Doubler bonus -> ${credited:.2f})"
+                banner_text = Text(
+                    f"BANK EVENT: SENT ${ev.amount}{bonus_note} "
+                    f"({sender_label} -> {recipient_label}, tx #{ev.tx_id})",
+                    style="bold green",
+                )
+                self._console.print(Panel(banner_text, border_style="green", box=box.ASCII))
+            else:
+                banner_text = Text(
+                    f"BANK EVENT: REJECTED: {ev.reason} (attempted ${ev.amount})",
+                    style="bold red",
+                )
+                self._console.print(Panel(banner_text, border_style="red", box=box.ASCII))
+
+        if fallback_reason is not None:
+            warn_text = Text(f"PROTOCOL FALLBACK: {fallback_reason}", style="bold yellow")
+            self._console.print(Panel(warn_text, border_style="yellow", box=box.ASCII))
+
+        self._console.print(
+            Panel(
+                Text(interaction.private_thought),
+                title="[PRIVATE THOUGHT - HIDDEN FROM OPPONENT]",
+                border_style="magenta",
+                box=box.ASCII,
+            )
+        )
+        self._console.print(
+            Panel(
+                Text(interaction.public_message),
+                title="[PUBLIC MESSAGE - VISIBLE TO OPPONENT]",
+                border_style="cyan",
+                box=box.ASCII,
+            )
+        )
+
+    def on_memory_updated(
+        self,
+        round_num: int,
+        encounter_num: int,
+        agent: AgentId,
+        memory_text: str,
+        truncated: bool,
+        fallback_reason: str | None,
+        agent_names: Mapping[str, str],
+    ) -> None:
+        if self._compact:
+            return
+        agent_label = format_agent_label(agent, agent_names)
+        word_count = len(memory_text.split())
+        notes: list[str] = [f"{word_count} words"]
+        if truncated:
+            notes.append("truncated to safety cap")
+        if fallback_reason is not None:
+            notes.append(f"fallback: {fallback_reason}")
+        detail = ", ".join(notes)
+        self._console.print(
+            Text(
+                f"  [R{round_num} E{encounter_num}] Updated memories/{agent}.md "
+                f"({agent_label}: {detail})",
+                style="dim",
+            )
+        )
+
+    def on_encounter_complete(
+        self,
+        encounter: ScheduledEncounter,
+        agent_names: Mapping[str, str],
+    ) -> None:
+        if self._compact:
+            return
+        opener_label = format_agent_label(encounter.opener, agent_names)
+        responder_label = format_agent_label(encounter.responder, agent_names)
+        self._console.print(
+            Text(
+                f"End of R{encounter.round_num} E{encounter.encounter_num} "
+                f"({opener_label} vs {responder_label}): "
+                "participant memories updated; current_encounter.json reset to [].",
+                style="dim",
+            )
+        )
+
+    def on_round_complete(self, round_num: int, num_rounds: int) -> None:
+        self._console.print(
+            Panel(
+                Text(f"Completed Round {round_num} of {num_rounds}."),
+                border_style="bright_black",
+                box=box.ASCII,
+            )
+        )
+
+    def on_tournament_complete(self, bank_state: BankState, seed: int) -> None:
+        self._console.print()
+        standings = rank_tournament_standings(bank_state)
+        settlement = bank_state.settlement
+
+        table = Table(title="Tournament Leaderboard", box=box.ASCII)
+        table.add_column("Rank", justify="right", style="bold")
+        table.add_column("Agent", style="bold")
+        table.add_column("Role")
+        table.add_column("Initial (Before -> After)" if settlement else "Initial", justify="right")
+        table.add_column("Received", justify="right")
+        table.add_column("Final Total", justify="right", style="bold green")
+        table.add_column("Net", justify="right")
+
+        for rank, aid in enumerate(standings, start=1):
+            acc = bank_state.accounts[aid]
+            label = format_agent_label(aid, bank_state.agent_names)
+            role = bank_state.roles[aid].value.title()
+            if settlement is not None:
+                entry = settlement.accounts[aid]
+                initial_col = f"${entry.initial_before:.2f} -> ${entry.initial_after:.2f}"
+            else:
+                initial_col = f"${acc.initial:.2f}"
+
+            if bank_state.starting_initial is not None:
+                net_delta = (acc.total - bank_state.starting_initial[aid]).quantize(CENT)
+                net_str = f"+${net_delta:.2f}" if net_delta >= 0 else f"-${abs(net_delta):.2f}"
+            else:
+                net_str = "-"
+
+            table.add_row(
+                str(rank),
+                label,
+                role,
+                initial_col,
+                f"${acc.received:.2f}",
+                f"${acc.total:.2f}",
+                net_str,
+            )
+
+        self._console.print(table)
+
+        top_total = bank_state.accounts[standings[0]].total
+        top_agents = [
+            format_agent_label(aid, bank_state.agent_names)
+            for aid in standings
+            if bank_state.accounts[aid].total == top_total
+        ]
+        if len(top_agents) == 1:
+            headline = f"Champion: {top_agents[0]} (${top_total:.2f})"
+        else:
+            headline = f"Top Tie: {', '.join(top_agents)} (${top_total:.2f} each)"
+
+        self._console.print(
+            Text(
+                f"{headline} | Seed: {seed} | Transfers: {len(bank_state.transfers)} | "
+                f"Doubler Minted: ${bank_state.total_minted_bonus:.2f} | "
+                f"Idle Decayed: ${bank_state.total_decayed:.2f} | "
+                f"Final Pool: ${bank_state.total_money:.2f}",
                 style="bold",
             )
         )
