@@ -1,7 +1,7 @@
 # Plan 007: Tournament Engine, CLI & 6-Agent Demo
 
 - **Spec**: [spec.md](./spec.md)
-- **Status**: Approved
+- **Status**: Done
 
 ## 1. Technical Design & Trade-offs
 
