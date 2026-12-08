@@ -2,12 +2,15 @@ from decimal import Decimal
 
 import pytest
 
-from agentic_society.models import AccountBalance, ToolEvent, TurnInteraction
+from agentic_society.models import AccountBalance, AgentRole, ToolEvent, TurnInteraction
 from agentic_society.prompts import (
     AssembledPrompt,
+    MemoryLimits,
     build_interaction_prompt,
     build_reflection_prompt,
     enforce_memory_limits,
+    memory_limits_for_roster,
+    render_private_role_briefing,
     render_turn_transcript,
     wrap_user_strategy,
 )
@@ -224,3 +227,47 @@ def test_enforce_memory_limits_words_and_chars() -> None:
         enforce_memory_limits("ok", max_words=0)
     with pytest.raises(ValueError):
         enforce_memory_limits("ok", max_chars=0)
+
+
+@pytest.mark.parametrize(
+    ("num_agents", "expected"),
+    [
+        (2, MemoryLimits(target_words=200, max_words=300, max_chars=2500)),
+        (6, MemoryLimits(target_words=400, max_words=600, max_chars=4900)),
+        (8, MemoryLimits(target_words=500, max_words=750, max_chars=6100)),
+        (10, MemoryLimits(target_words=600, max_words=900, max_chars=7300)),
+    ],
+)
+def test_memory_limits_for_roster_scaling(num_agents: int, expected: MemoryLimits) -> None:
+    assert memory_limits_for_roster(num_agents) == expected
+
+
+@pytest.mark.parametrize("bad_n", [0, 1, 11, -3])
+def test_memory_limits_for_roster_rejects_out_of_bounds(bad_n: int) -> None:
+    with pytest.raises(ValueError):
+        memory_limits_for_roster(bad_n)
+
+
+def test_render_private_role_briefing_doubler_and_regular() -> None:
+    doubler_solo = render_private_role_briefing(AgentRole.DOUBLER, num_doublers=1)
+    assert "Doubler" in doubler_solo
+    assert "initial" in doubler_solo.lower()
+    assert "received" in doubler_solo.lower()
+    assert "secret" in doubler_solo.lower() or "private" in doubler_solo.lower()
+
+    doubler_multi = render_private_role_briefing(AgentRole.DOUBLER, num_doublers=2)
+    assert "2" in doubler_multi
+
+    regular_with_doubler = render_private_role_briefing(AgentRole.REGULAR, num_doublers=1)
+    assert "Regular" in regular_with_doubler
+    assert "1x" in regular_with_doubler
+    assert "1 hidden Doubler" in regular_with_doubler
+
+    regular_no_doubler = render_private_role_briefing(AgentRole.REGULAR, num_doublers=0)
+    assert "Regular" in regular_no_doubler
+    assert "no hidden doubler" in regular_no_doubler.lower()
+
+    with pytest.raises(ValueError):
+        render_private_role_briefing(AgentRole.REGULAR, num_doublers=-1)
+    with pytest.raises(ValueError):
+        render_private_role_briefing(AgentRole.DOUBLER, num_doublers=0)
