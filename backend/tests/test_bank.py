@@ -397,3 +397,118 @@ def test_load_rejects_tampered_conservation_or_missing_starting_initial(tmp_path
     )
     with pytest.raises(ValueError, match="starting_initial"):
         BankEngine.load(missing_start)
+
+
+def test_apply_idle_decay_default_50_percent_with_doubler_and_conservation(tmp_path: Path) -> None:
+    bank_path = tmp_path / "bank.json"
+    roster = _six_agent_roster()[:3]
+    roles = {
+        "agent_1": AgentRole.REGULAR,
+        "agent_2": AgentRole.DOUBLER,
+        "agent_3": AgentRole.REGULAR,
+    }
+    engine = BankEngine.initialize(
+        bank_path,
+        initial_balance=Decimal("100.00"),
+        agents=roster,
+        roles=roles,
+    )
+    assert engine.send_money("agent_1", "agent_2", "100.00", turn=1, step=1).status == "succeeded"
+
+    settlement = engine.apply_idle_decay()
+    assert settlement.decay_rate == Decimal("0.50")
+    assert settlement.total_decayed == Decimal("100.00")
+
+    assert settlement.accounts["agent_1"].initial_before == Decimal("0.00")
+    assert settlement.accounts["agent_1"].decayed_amount == Decimal("0.00")
+    assert settlement.accounts["agent_1"].final_total == Decimal("0.00")
+
+    assert settlement.accounts["agent_2"].initial_before == Decimal("100.00")
+    assert settlement.accounts["agent_2"].decayed_amount == Decimal("50.00")
+    assert settlement.accounts["agent_2"].initial_after == Decimal("50.00")
+    assert settlement.accounts["agent_2"].received == Decimal("200.00")
+    assert settlement.accounts["agent_2"].final_total == Decimal("250.00")
+
+    assert settlement.accounts["agent_3"].initial_before == Decimal("100.00")
+    assert settlement.accounts["agent_3"].decayed_amount == Decimal("50.00")
+    assert settlement.accounts["agent_3"].final_total == Decimal("50.00")
+
+    # Conservation: 300 starting + 100 minted - 100 decayed == 300 total
+    assert engine.state.total_money == Decimal("300.00")
+    assert BankEngine.load(bank_path).state == engine.state
+
+
+def test_apply_idle_decay_odd_cent_rounding_and_extreme_rates(tmp_path: Path) -> None:
+    # Odd-cent rounding: $0.01 initial * 0.50 = $0.005 -> ROUND_HALF_UP -> $0.01 decayed
+    odd_path = tmp_path / "odd.json"
+    odd_engine = BankEngine.initialize(odd_path, initial_balance=Decimal("0.01"))
+    odd_settlement = odd_engine.apply_idle_decay(Decimal("0.50"))
+    assert odd_settlement.accounts["agent_a"].decayed_amount == Decimal("0.01")
+    assert odd_settlement.accounts["agent_a"].initial_after == Decimal("0.00")
+    assert odd_engine.state.total_money == Decimal("0.00")
+
+    # 0.00 decay rate (no decay)
+    zero_path = tmp_path / "zero.json"
+    zero_engine = BankEngine.initialize(zero_path, initial_balance=Decimal("100.00"))
+    zero_settlement = zero_engine.apply_idle_decay(Decimal("0.00"))
+    assert zero_settlement.total_decayed == Decimal("0.00")
+    assert zero_engine.state.total_money == Decimal("200.00")
+
+    # 1.00 decay rate (100% initial decay, received untouched)
+    full_path = tmp_path / "full.json"
+    full_engine = BankEngine.initialize(full_path, initial_balance=Decimal("100.00"))
+    assert (
+        full_engine.send_money("agent_a", "agent_b", "40.00", turn=1, step=1).status == "succeeded"
+    )
+    full_settlement = full_engine.apply_idle_decay(Decimal("1.00"))
+    assert full_settlement.accounts["agent_a"].initial_after == Decimal("0.00")
+    assert full_settlement.accounts["agent_b"].initial_after == Decimal("0.00")
+    assert full_settlement.accounts["agent_b"].received == Decimal("40.00")
+    assert full_settlement.accounts["agent_b"].final_total == Decimal("40.00")
+    assert full_engine.state.total_money == Decimal("40.00")
+
+    # Invalid decay rates rejected cleanly without mutation
+    bad_path = tmp_path / "bad.json"
+    bad_engine = BankEngine.initialize(bad_path, initial_balance=Decimal("100.00"))
+    for bad_rate in (-0.01, "1.01", float("nan"), True):
+        with pytest.raises(ValueError):
+            bad_engine.apply_idle_decay(bad_rate)
+    assert bad_engine.state.settlement is None
+
+
+def test_apply_idle_decay_guards_double_settlement_and_blocks_transfers(tmp_path: Path) -> None:
+    bank_path = tmp_path / "bank.json"
+    engine = BankEngine.initialize(bank_path, initial_balance=Decimal("100.00"))
+    engine.apply_idle_decay(Decimal("0.50"))
+    settled_state = engine.state.model_copy(deep=True)
+    settled_bytes = bank_path.read_bytes()
+
+    with pytest.raises(ValueError, match="already been settled|already been applied"):
+        engine.apply_idle_decay(Decimal("0.50"))
+
+    rejected = engine.send_money("agent_a", "agent_b", "10.00", turn=2, step=1)
+    assert rejected.status == "rejected"
+    assert rejected.reason is not None
+    assert "settled" in rejected.reason.lower()
+    assert engine.state == settled_state
+    assert bank_path.read_bytes() == settled_bytes
+
+
+def test_apply_idle_decay_atomic_rollback_on_disk_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bank_path = tmp_path / "bank.json"
+    engine = BankEngine.initialize(bank_path, initial_balance=Decimal("100.00"))
+    before_state = engine.state.model_copy(deep=True)
+
+    def failing_replace(_src: str | os.PathLike[str], _dst: str | os.PathLike[str]) -> None:
+        raise OSError("disk full during settlement")
+
+    monkeypatch.setattr(os, "replace", failing_replace)
+
+    with pytest.raises(OSError, match="disk full during settlement"):
+        engine.apply_idle_decay(Decimal("0.50"))
+
+    assert engine.state == before_state
+    assert engine.state.settlement is None
+    assert BankEngine.load(bank_path).state == before_state

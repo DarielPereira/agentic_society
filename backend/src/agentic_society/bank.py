@@ -1,19 +1,24 @@
 """Deterministic bank ledger engine and per-agent report builder."""
 
 from collections.abc import Mapping, Sequence
+from decimal import ROUND_HALF_UP
 from pathlib import Path
 
 from agentic_society.models import (
     ALL_AGENTS,
     CENT,
+    DEFAULT_IDLE_DECAY_RATE,
     ZERO,
     AccountBalance,
     AgentId,
     AgentProfile,
     AgentRole,
+    AgentSettlement,
     BankState,
+    IdleDecaySettlement,
     TransferRecord,
     TransferResult,
+    parse_decay_rate,
     parse_positive_money,
 )
 from agentic_society.state import atomic_write_text, normalize_agent_profiles
@@ -179,6 +184,64 @@ class BankEngine:
             sender_received=new_sender.received,
             sender_total=new_sender.total,
         )
+
+    def apply_idle_decay(
+        self,
+        decay_rate: object = DEFAULT_IDLE_DECAY_RATE,
+    ) -> IdleDecaySettlement:
+        """Apply end-of-match flat idle decay to remaining initial balances and persist."""
+        if self._state.settlement is not None:
+            raise ValueError("Idle decay settlement has already been applied.")
+
+        rate = parse_decay_rate(decay_rate)
+
+        next_accounts: dict[str, AccountBalance] = {}
+        settlement_accounts: dict[str, AgentSettlement] = {}
+        for agent_id, acc in self._state.accounts.items():
+            decayed = (acc.initial * rate).quantize(CENT, rounding=ROUND_HALF_UP)
+            decayed = min(max(decayed, ZERO), acc.initial)
+            initial_after = (acc.initial - decayed).quantize(CENT)
+            updated = AccountBalance(initial=initial_after, received=acc.received)
+            next_accounts[agent_id] = updated
+            settlement_accounts[agent_id] = AgentSettlement(
+                initial_before=acc.initial,
+                decayed_amount=decayed,
+                initial_after=initial_after,
+                received=acc.received,
+                final_total=updated.total,
+            )
+
+        total_decayed = sum(
+            (entry.decayed_amount for entry in settlement_accounts.values()),
+            start=ZERO,
+        ).quantize(CENT)
+        settlement = IdleDecaySettlement(
+            decay_rate=rate,
+            total_decayed=total_decayed,
+            accounts=settlement_accounts,
+        )
+
+        next_state = BankState(
+            accounts=next_accounts,
+            roles=dict(self._state.roles),
+            agent_names=dict(self._state.agent_names),
+            starting_initial=(
+                dict(self._state.starting_initial)
+                if self._state.starting_initial is not None
+                else None
+            ),
+            transfers=list(self._state.transfers),
+            settlement=settlement,
+        )
+
+        if (self._state.total_money - next_state.total_money).quantize(CENT) != total_decayed:
+            raise RuntimeError("Bank conservation invariant violated during idle decay.")
+        if next_state.starting_initial is not None:
+            next_state.verify_conservation()
+
+        atomic_write_text(self._bank_path, next_state.model_dump_json(indent=2) + "\n")
+        self._state = next_state
+        return settlement.model_copy(deep=True)
 
     def render_agent_report(self, agent: AgentId) -> str:
         """Render the deterministic Live Bank Status & Transfer Report for `agent` only."""
