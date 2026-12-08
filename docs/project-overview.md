@@ -1,7 +1,7 @@
 # Project Overview: Agentic Society (Multi-Agent Social Persuasion Platform)
 
 - **Status**: Active
-- **Last Updated**: 2026-12-05
+- **Last Updated**: 2026-12-08
 - **Source Brief**: [docs/idea.md](idea.md)
 
 > **Internal Living Document**: Unlike `README.md` (which targets external users and setup), this file captures the global vision, internal rationale, architecture summary, sequential MVP spec plan, and key decisions made over the life of the project. Keep it up to date whenever a meaningful product, scope, or architectural decision is made.
@@ -33,9 +33,9 @@ The repository uses a monorepo layout separating the Python simulation engine (`
 - **Backend / Simulation Engine (`backend/src/agentic_society/`)**:
   - Managed with `uv` on Python 3.11+ (synchronous execution loop for v0.1).
   - Module responsibilities:
-    - `models.py` *(implemented in Spec 001)* — Pydantic v2 schemas for bank ledger, transfer records, turn interactions, agent tool/speech outputs, audit events, and runtime config with exact 2dp `Decimal` validation and fixed-string JSON serialization.
-    - `state.py` *(implemented in Spec 001)* — `StatePaths`, Windows-safe `atomic_write_text`, and `initialize_match_state` for resetting runtime state files.
-    - `bank.py` *(implemented in Spec 001)* — Deterministic `BankEngine` (`initial`-before-`received` deduction, exact conservation, atomic JSON persistence) and fog-of-war-safe `render_agent_report`.
+    - `models.py` *(Spec 001, upgraded in Spec 005)* — Pydantic v2 schemas for dynamic 2–10 agent rosters (`AgentId` slug, `AgentProfile`), hidden roles (`AgentRole`: `regular` | `doubler`), transfer bucket/bonus breakdowns (`from_initial`, `from_received`, `minted_bonus`, `credited_amount`), end-of-match `IdleDecaySettlement`, generalized exact `Decimal` conservation (`BankState.verify_conservation`), turn interactions, audit events, and runtime config.
+    - `state.py` *(Spec 001, upgraded in Spec 005)* — `load_roster` (`config/roster.json`), `normalize_agent_profiles`, multi-agent `StatePaths` (`state/memories/<id>.md`, `state/current_encounter.json`, stale memory cleanup), Windows-safe `atomic_write_text`, and `initialize_match_state`.
+    - `bank.py` *(Spec 001, upgraded in Spec 005)* — Deterministic multi-agent `BankEngine` (`initial`-before-`received` deduction, immediate `initial`-only `Doubler` payout preventing relay exploits, `apply_idle_decay` with `ROUND_HALF_UP` cent rounding & double-settlement/post-settlement guards, exact conservation enforcement on writes & loads, atomic JSON persistence) and N-agent + role Fog-of-War-safe `render_agent_report`.
     - `prompts.py` *(implemented in Spec 002)* — 5-section interaction prompt assembly (strict fog-of-war filtering + delimiter-safe `<user_strategy>`), end-of-turn memory reflection prompt assembly, and deterministic `enforce_memory_limits`.
     - `llm.py` *(implemented in Spec 002)* — `LLMClient` protocol, `google-genai` Interactions API adapter (`store=False` with `thought_signature` preservation across tool follow-ups, default `gemini-3.5-flash-lite` via `GEMINI_MODEL`, `tenacity` exponential backoff on HTTP 429/5xx and connection errors), 2-tool forced function calling (`send_money` + `speak`, graceful `"You were left without words."` fallback on malformed model output), and deterministic offline `MockLLMClient`.
     - `engine.py` *(implemented in Spec 003)* — Synchronous `T × K` turn orchestrator (`run_match`, alternating openers, max 1 transfer/step, ephemeral `current_turn.json` accumulation + turn-end reset, `agent_a` → `agent_b` rolling memory overwrites, `match_audit.jsonl` writer with `audit_prompts=True` default, typed 5-hook `MatchObserver` protocol, and injectable step/reflection pacing).
@@ -70,11 +70,20 @@ MVP v0.1 will be delivered through **4 sequential SDD specs**, each built with s
 3. **Ephemeral Turn Log**: `state/current_turn.json` accumulates steps `1..K` within a turn and resets cleanly to `[]` at the end of every turn.
 4. **Rolling Memory Continuity**: On turn `t > 1`, each agent's reflection prompt includes turn `t-1`'s `memory_*.md` content and overwrites `memory_*.md` cleanly at turn end within the safety cap.
 
-### Post-MVP Roadmap (v0.2+)
+### v0.2 Sequential Spec Plan (Multi-Agent Tournament Mechanics)
+
+v0.2 evolves the simulation engine from a 2-agent zero-sum match into a **2-to-10-agent (`N=6` default) round-robin tournament (`Round → Encounter → Step`)** with per-encounter rolling memory (scaled dynamically by `N`), **50% flat end-of-match idle decay** on unspent `initial` balances, and a hidden **`Doubler`** role (`initial`-bucket immediate doubling) — delivered across **3 sequential SDD specs**:
+
+| Order | Spec | Branch | Status | Scope & Key Deliverables |
+| :---: | :--- | :--- | :--- | :--- |
+| 5 | `specs/005-multi-agent-ledger-roles-and-decay/spec.md` | `feat/005-multi-agent-ledger-roles-and-decay` | Done | Dynamic `2..10` agent `(id, short_name)` roster models & `config/roster.json` loader, `StatePaths` (`state/memories/<id>.md`), `AgentRole` (`regular`/`doubler`), exact `from_initial`/`from_received`/`minted_bonus`/`credited_amount` transfer ledger, immediate `initial`-only Doubler payout, end-of-match flat idle decay settlement (`0.50` default), generalized exact `Decimal` conservation invariant, and role/N-agent Fog-of-War-safe bank reports. |
+| 6 | `specs/006-round-robin-scheduler-and-prompts/spec.md` | `feat/006-round-robin-scheduler-and-prompts` | Planned | Deterministic Berger/circle round-robin encounter scheduler (`Round → Encounter → Step`, balanced ordering, alternating openers, odd-`N` byes), seeded hidden role assignment, multi-agent prompt assembly (`short_name (id)` framing, private role briefing, decay rule notice, dynamic memory target/cap scaling with `N`), and strict N-agent + role Fog of War across encounters. |
+| 7 | `specs/007-tournament-engine-cli-and-demo/spec.md` | `feat/007-tournament-engine-cli-and-demo` | Planned | Multi-agent `run_tournament` orchestrator (`Round → Encounter → Step` + per-encounter memory reflection + end-of-match decay settlement), multi-agent `MockLLMClient`, `rich` CLI upgrades (`--rounds`, `--num-agents`/`--agents`, `--decay-rate`, `--seed`, `--doublers`, `--compact`, final ranked leaderboard with role reveal & decay breakdown), and 6 default personas (`config/roster.json` + `config/agents/*.md`) + updated `config/goal.md`. |
+
+### Post-v0.2 Roadmap (v0.3+)
 
 | Milestone | Scope |
 | :--- | :--- |
-| **v0.2 — Multi-Agent Tournament Mechanics** | 6–10 agent multi-cycle 1-on-1 round-robin scheduler, end-of-match idle decay on unspent `initial` balances, hidden asymmetric roles (e.g., *Doubler* role doubling received transfers). |
 | **v0.3 — Subjective Belief Graphs** | Per-agent structured belief graphs distinguishing verified ledger transfers from unverified dialogue claims. |
 | **v0.4 — Web Platform & Leaderboard** | Backend API, persistent database, authentication & locked strategy prompts, async match execution workers, `web/` UI with fog-of-war post-match replays, and persistent global leaderboard. |
 
@@ -104,8 +113,13 @@ MVP v0.1 will be delivered through **4 sequential SDD specs**, each built with s
 | 2026-12-05 | Default `--mock` delay to `0.0`s (overridable via `--delay`) and auto-detect repo root `..` for default `config/`/`state/`/`.env` when invoked from `backend/` | Makes zero-cost offline CLI demos instant and lets `uv run --directory backend agentic-society --mock` work out of the box without manual path flags. | `specs/004-cli-observability-and-demo` |
 | 2026-12-05 | Use pure-stdlib `.env` parser (`parse_dotenv`) instead of adding `python-dotenv` | Zero extra dependency, avoids mutating global `os.environ`, and makes strict precedence (`CLI > OS env > .env > defaults`) cleanly unit-testable. | `specs/004-cli-observability-and-demo` |
 | 2026-12-05 | Preserve `thought` steps (`thought_signature`) in stateless `store=False` tool follow-ups, retry Interactions API connection errors, and surface Gemini API errors cleanly in `cli.py` | Required by Gemini 3.5+ thinking models for stateless multi-step function calling (live-verified on `gemini-3.5-flash-lite`); prevents raw tracebacks on auth/quota/network failures. | `fix/preserve-thought-signatures` |
+| 2026-12-08 | Use a 3-level `Round → Encounter → Step` tournament hierarchy (no separate "Cycles") with Berger/circle balanced ordering inside each round, sequential execution, and per-encounter memory reflection | Simpler mental model for users and LLMs, fair simultaneous pacing across all `N` agents, immediate memory freshness before the next opponent, and deterministic CLI/rate-limit behavior. | v0.2 design / `specs/005` |
+| 2026-12-08 | Scale rolling memory cap linearly with counterparty count (`target = 150 + 50*(N-1)` words, `hard = 1.5x` words / `8*hard + 100` chars) and default to `N=6` agents | Preserves exact v0.1 caps at `N=2` (`200w` / `300w` / `2,500 chars`) while giving 6–10 agent rosters enough room to track multiple opponents at low token cost. | v0.2 design / `specs/006` |
+| 2026-12-08 | Apply 50% flat end-of-match idle decay (`IDLE_DECAY_RATE = 0.50`, configurable `0.0–1.0`) on remaining `initial` balances only; `received` never decays | Strongly penalizes passive hoarding (`$1000 → $500`), rewards reciprocal exchange (`$1000`) and Doubler coalitions (`$1200+`), still punishes gullibility (`-$50` per `$100` scammed), and keeps arithmetic simple for Flash-Lite models. | v0.2 design / `specs/005` |
+| 2026-12-08 | Doubler immediately doubles ONLY the `from_initial` portion of incoming transfers (`minted_bonus = from_initial`, `0` on `from_received`); senders never see recipient bonus/role in bank reports | Enables multi-round trust-probe transfers (`$100` probe then `$900` commit), mathematically eliminates exponential multi-agent relay exploits (`(N-1)*initial` ceiling), requires zero extra per-pair state, and preserves role Fog of War. | v0.2 design / `specs/005` |
+| 2026-12-08 | Configure agent rosters as `(id, short_name)` pairs via `config/roster.json` + `config/agents/*.md` and split v0.2 into 3 sequential specs (`005` ledger/roles/decay → `006` scheduler/prompts → `007` engine/CLI/demo) | Gives LLMs and humans readable names (`Alice (agent_1)`) with immutable machine IDs, uses stdlib `json` + Pydantic with zero extra deps, and maintains atomic TDD PRs. | v0.2 design / `specs/005` |
 
 ## 6. Open Strategic Questions
 
-- **v0.2 Game Mechanics Calibration**: Exact idle-decay formula (flat % vs. progressive) and hidden role payout rules (e.g., whether *Doubler* applies to `received` immediately and how roles are distributed across 6–10 agents).
+- **v0.3 Belief Graph Schema**: Compact JSON/edge representation for separating verified ledger facts from unverified dialogue claims without bloating Flash-Lite context windows.
 - **v0.4 Persistence & Stack**: Choice of database (SQLite vs. PostgreSQL) and async job queue when transitioning from CLI file-backed state to multi-user web tournaments.
