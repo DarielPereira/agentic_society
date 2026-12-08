@@ -3,8 +3,10 @@ from collections import Counter
 
 import pytest
 
+from agentic_society.models import AgentRole
 from agentic_society.scheduler import (
     ScheduledEncounter,
+    assign_roles,
     generate_round_robin_schedule,
 )
 
@@ -131,3 +133,56 @@ class TestRoundRobinScheduler:
     ) -> None:
         with pytest.raises(ValueError):
             generate_round_robin_schedule(agents, num_rounds=num_rounds)
+
+
+class TestAssignRoles:
+    @pytest.mark.parametrize("num_doublers", [0, 1, 2, 6])
+    def test_assign_roles_exact_counts_and_roster_order(self, num_doublers: int) -> None:
+        agents = [f"agent_{i}" for i in range(1, 7)]
+        roles = assign_roles(agents, num_doublers=num_doublers, seed=123)
+
+        assert list(roles.keys()) == agents
+        assert sum(1 for r in roles.values() if r == AgentRole.DOUBLER) == num_doublers
+        assert sum(1 for r in roles.values() if r == AgentRole.REGULAR) == 6 - num_doublers
+
+    def test_assign_roles_deterministic_with_seed_and_isolated_from_global_rng(self) -> None:
+        agents = [f"agent_{i}" for i in range(1, 7)]
+        random.seed(555)
+        expected_next = random.random()
+
+        random.seed(555)
+        r1 = assign_roles(agents, num_doublers=1, seed=42)
+        r2 = assign_roles(agents, num_doublers=1, seed=42)
+        after_next = random.random()
+
+        assert r1 == r2
+        assert after_next == expected_next
+
+        # Different seeds across a small range should not always pick the same agent
+        picked = {
+            next(
+                aid
+                for aid, role in assign_roles(agents, num_doublers=1, seed=s).items()
+                if role == AgentRole.DOUBLER
+            )
+            for s in range(20)
+        }
+        assert len(picked) > 1
+
+    @pytest.mark.parametrize(
+        ("agents", "num_doublers"),
+        [
+            (["agent_1"], 1),
+            ([f"agent_{i}" for i in range(1, 12)], 1),
+            (["agent_1", "agent_1"], 1),
+            (["agent_1", "agent_2"], -1),
+            (["agent_1", "agent_2"], 3),
+        ],
+    )
+    def test_assign_roles_rejects_invalid_inputs(
+        self,
+        agents: list[str],
+        num_doublers: int,
+    ) -> None:
+        with pytest.raises(ValueError):
+            assign_roles(agents, num_doublers=num_doublers, seed=1)
