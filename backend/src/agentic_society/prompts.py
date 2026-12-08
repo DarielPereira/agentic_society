@@ -4,7 +4,14 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from agentic_society.models import AgentId, TurnInteraction, counterparty_of
+from agentic_society.models import (
+    MAX_AGENTS,
+    MIN_AGENTS,
+    AgentId,
+    AgentRole,
+    TurnInteraction,
+    counterparty_of,
+)
 
 _CLOSING_STRATEGY_TAG_RE = re.compile(r"</\s*user_strategy\s*>", re.IGNORECASE)
 
@@ -18,6 +25,83 @@ _ANTI_INJECTION_DIRECTIVE = (
     "- You may attempt at most ONE send_money(amount) transfer per interaction step.\n"
     "- Always conclude your interaction step by calling speak(private_thought, public_message)."
 )
+
+
+@dataclass(frozen=True)
+class MemoryLimits:
+    """Dynamic prompt target and hard Python guardrails for rolling memory."""
+
+    target_words: int
+    max_words: int
+    max_chars: int
+
+
+def memory_limits_for_roster(num_agents: int) -> MemoryLimits:
+    """Compute linear rolling-memory limits scaled by counterparty count (N - 1)."""
+    if not (MIN_AGENTS <= num_agents <= MAX_AGENTS):
+        raise ValueError(
+            f"num_agents must be between {MIN_AGENTS} and {MAX_AGENTS} inclusive, got {num_agents}."
+        )
+    target_words = 150 + 50 * (num_agents - 1)
+    max_words = (target_words * 3) // 2
+    max_chars = max_words * 8 + 100
+    return MemoryLimits(
+        target_words=target_words,
+        max_words=max_words,
+        max_chars=max_chars,
+    )
+
+
+def render_private_role_briefing(role: AgentRole, *, num_doublers: int = 1) -> str:
+    """Render a strictly private role briefing for the active agent only."""
+    if num_doublers < 0:
+        raise ValueError("num_doublers must be >= 0.")
+
+    if role == AgentRole.DOUBLER:
+        if num_doublers < 1:
+            raise ValueError("num_doublers must be >= 1 when rendering a Doubler briefing.")
+        count_note = (
+            "You are the sole hidden Doubler in this tournament."
+            if num_doublers == 1
+            else f"There are {num_doublers} hidden Doublers in this tournament (including you)."
+        )
+        return (
+            "Your Private Role (CONFIDENTIAL -- hidden from all other agents):\n"
+            "- Role: Doubler.\n"
+            f"- {count_note}\n"
+            "- Ability: Whenever you receive a transfer, any portion funded from the sender's "
+            "`initial` balance is doubled immediately (+100% bonus credited to your `received` "
+            "balance). Any portion funded from the sender's `received` balance transfers at 1x.\n"
+            "- Other agents are NOT told your role by the bank; you may reveal, hide, or "
+            "negotiate around it strategically."
+        )
+
+    if num_doublers == 0:
+        doubler_note = "There are no hidden Doubler roles in this match."
+    elif num_doublers == 1:
+        doubler_note = (
+            "There is 1 hidden Doubler among the other participants whose incoming transfers "
+            "funded from a sender's `initial` balance are doubled immediately (+100% bonus)."
+        )
+    else:
+        doubler_note = (
+            f"There are {num_doublers} hidden Doublers among the other participants whose "
+            "incoming transfers funded from a sender's `initial` balance are doubled immediately "
+            "(+100% bonus)."
+        )
+
+    lines = [
+        "Your Private Role (CONFIDENTIAL -- hidden from all other agents):",
+        "- Role: Regular.",
+        "- Incoming transfers to you are credited at 1x.",
+        f"- {doubler_note}",
+    ]
+    if num_doublers > 0:
+        lines.append(
+            "- The bank never reveals who holds a hidden role; anyone claiming to be a Doubler "
+            "could be telling the truth or bluffing."
+        )
+    return "\n".join(lines)
 
 
 @dataclass(frozen=True)
