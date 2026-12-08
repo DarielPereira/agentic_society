@@ -568,7 +568,7 @@ class TestMultiAgentRolesAndDecayModels:
     def test_tournament_config_and_setup_audit_event(self) -> None:
         cfg = TournamentConfig()
         assert cfg.num_rounds == 2
-        assert cfg.interactions_per_turn == 4
+        assert cfg.interactions_per_encounter == 4
         assert cfg.initial_balance == Decimal("1000.00")
         assert cfg.idle_decay_rate == Decimal("0.50")
         assert cfg.num_doublers == 1
@@ -598,7 +598,7 @@ class TestMultiAgentRolesAndDecayModels:
             ],
             roles={"agent_1": AgentRole.REGULAR, "agent_2": AgentRole.DOUBLER},
             num_rounds=2,
-            interactions_per_turn=4,
+            interactions_per_encounter=4,
             initial_balance=Decimal("1000.00"),
             idle_decay_rate=Decimal("0.50"),
             num_doublers=1,

@@ -10,7 +10,7 @@ Spec 007 completes **v0.2 (Multi-Agent Tournament Mechanics)** by wiring the mul
 ### Key Design Choices & Trade-offs
 
 1. **Dedicated `TournamentConfig`, `TournamentSetupAuditEvent` & Dynamic-Cap `reflect_memory`**:
-   - Add `TournamentConfig` (`num_rounds=2`, `interactions_per_turn=4`, `initial_balance=1000.00`, `idle_decay_rate=0.50`, `num_doublers=1`, `seed: int | None`, `num_agents: int | None`, `agent_ids: list[AgentId] | None`, `interaction_delay_sec=3.0`, `gemini_model`, `config_dir`, `state_dir`), rejecting mutually exclusive `num_agents` + `agent_ids` in a Pydantic model validator.
+   - Add `TournamentConfig` (`num_rounds=2`, `interactions_per_encounter=4`, `initial_balance=1000.00`, `idle_decay_rate=0.50`, `num_doublers=1`, `seed: int | None`, `num_agents: int | None`, `agent_ids: list[AgentId] | None`, `interaction_delay_sec=3.0`, `gemini_model`, `config_dir`, `state_dir`), rejecting mutually exclusive `num_agents` + `agent_ids` in a Pydantic model validator.
    - Add `encounter: int = Field(default=1, ge=1)` on `TurnInteraction` and `MemoryAuditEvent`, `minted_bonus: str | None = None` on `ToolEvent` (for omniscient spectator display only — `prompts.py` never reads `minted_bonus`), `TournamentSetupAuditEvent` to `AuditEvent`, and optional `seed: int | None = None` on `MatchSummaryAuditEvent`.
    - Extend `LLMClient.reflect_memory` (`MockLLMClient` & `GeminiLLMClient`) with optional `max_words` / `max_chars` so `run_tournament` enforces `memory_limits_for_roster(N)` end-to-end without breaking existing 2-agent callers.
 

@@ -576,7 +576,7 @@ def test_run_tournament_six_agents_end_to_end_settlement_pacing_and_fog_of_war(
 
     config = TournamentConfig(
         num_rounds=2,
-        interactions_per_turn=2,
+        interactions_per_encounter=2,
         initial_balance=Decimal("1000.00"),
         idle_decay_rate=Decimal("0.50"),
         num_doublers=1,
@@ -670,7 +670,7 @@ def test_run_tournament_seed_reproducibility_and_odd_agent_count(tmp_path: Path)
 
     cfg1 = TournamentConfig(
         num_rounds=2,
-        interactions_per_turn=2,
+        interactions_per_encounter=2,
         num_agents=3,
         num_doublers=1,
         seed=99,

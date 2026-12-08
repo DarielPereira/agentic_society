@@ -30,8 +30,14 @@ uv sync --frozen --directory backend
 # Compact 6-agent, 2-round demo (instant, $0 API cost)
 uv run --directory backend agentic-society --mock --compact --seed 42
 
-# Verbose 4-agent, 1-round demo showing all thoughts & dialogue
-uv run --directory backend agentic-society --mock --num-agents 4 --rounds 1 --interactions 2
+# Verbose 3-agent, 1-round demo showing all thoughts & dialogue
+uv run --directory backend agentic-society --mock --num-agents 3 --rounds 1 --interactions 2 --seed 42
+
+# Classic 2-agent zero-decay match using an explicit agent subset
+uv run --directory backend agentic-society --mock --agents agent_1,agent_2 --doublers 0 --decay-rate 0.00
+
+# View all CLI flags and defaults
+uv run --directory backend agentic-society --help
 ```
 
 ### 3. Run a Live Gemini Tournament
@@ -60,7 +66,7 @@ Precedence is strictly **CLI flags > OS environment variables > `.env` file > bu
 | CLI Flag | `.env` Variable | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `--rounds R` | `NUM_ROUNDS` | `2` | Number of round-robin rounds (`R`). |
-| `--interactions K` | `INTERACTIONS_PER_TURN` | `4` | Alternating interaction steps per 1-on-1 encounter (`K`). |
+| `--interactions K` | `INTERACTIONS_PER_ENCOUNTER` | `4` | Alternating interaction steps per 1-on-1 encounter (`K`). |
 | `--initial-balance AMT` | `INITIAL_BALANCE` | `1000.00` | Starting `initial` balance per agent (`Decimal`, 2dp, min `0.01`). |
 | `--decay-rate RATE` | `IDLE_DECAY_RATE` | `0.50` | End-of-match flat decay on unspent `initial` funds (`0.00`–`1.00`). |
 | `--doublers D` | `NUM_DOUBLERS` | `1` | Number of hidden `Doubler` roles assigned (`0..N`). |

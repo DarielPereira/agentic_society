@@ -73,7 +73,7 @@ def test_resolve_runtime_settings_precedence_and_mock_delay_default(tmp_path: Pa
         "GEMINI_API_KEY=from_dotenv\n"
         "GEMINI_MODEL=from-dotenv-model\n"
         "NUM_ROUNDS=3\n"
-        "INTERACTIONS_PER_TURN=6\n"
+        "INTERACTIONS_PER_ENCOUNTER=6\n"
         "INITIAL_BALANCE=500.00\n"
         "IDLE_DECAY_RATE=0.40\n"
         "NUM_DOUBLERS=2\n"
@@ -91,7 +91,7 @@ def test_resolve_runtime_settings_precedence_and_mock_delay_default(tmp_path: Pa
     assert live_settings.api_key == "from_os_env"
     assert live_settings.config.gemini_model == "from-dotenv-model"
     assert live_settings.config.num_rounds == 4
-    assert live_settings.config.interactions_per_turn == 6
+    assert live_settings.config.interactions_per_encounter == 6
     assert live_settings.config.initial_balance == Decimal("500.00")
     assert live_settings.config.idle_decay_rate == Decimal("0.40")
     assert live_settings.config.num_doublers == 2
@@ -132,7 +132,7 @@ def test_resolve_runtime_settings_precedence_and_mock_delay_default(tmp_path: Pa
     assert mock_settings.mock is True
     assert mock_settings.compact is True
     assert mock_settings.config.num_rounds == 2
-    assert mock_settings.config.interactions_per_turn == 2
+    assert mock_settings.config.interactions_per_encounter == 2
     assert mock_settings.config.initial_balance == Decimal("750.25")
     assert mock_settings.config.idle_decay_rate == Decimal("0.60")
     assert mock_settings.config.num_doublers == 1
@@ -294,7 +294,7 @@ def test_repo_default_six_agent_config_and_env_example_smoke_run(tmp_path: Path)
         "GEMINI_API_KEY",
         "GEMINI_MODEL",
         "NUM_ROUNDS",
-        "INTERACTIONS_PER_TURN",
+        "INTERACTIONS_PER_ENCOUNTER",
         "INITIAL_BALANCE",
         "IDLE_DECAY_RATE",
         "NUM_DOUBLERS",

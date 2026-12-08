@@ -155,7 +155,7 @@ def test_rich_tournament_observer_verbose_omniscient_banner_and_leaderboard() ->
 
     config = TournamentConfig(
         num_rounds=2,
-        interactions_per_turn=4,
+        interactions_per_encounter=4,
         initial_balance=Decimal("1000.00"),
         idle_decay_rate=Decimal("0.50"),
         num_doublers=1,
