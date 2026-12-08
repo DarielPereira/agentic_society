@@ -11,21 +11,30 @@ from agentic_society.engine import (
     MatchPrompts,
     MatchResult,
     NullMatchObserver,
+    NullTournamentObserver,
+    TournamentObserver,
+    TournamentPrompts,
+    TournamentResult,
     load_match_prompts,
+    load_tournament_prompts,
     opening_speaker_for_turn,
     run_match,
+    run_tournament,
     speaker_for_step,
 )
 from agentic_society.llm import FALLBACK_PUBLIC_MESSAGE, MockLLMClient, MockTurnScript
 from agentic_society.models import (
     AccountBalance,
     AgentId,
+    AgentRole,
     AuditEvent,
     BankState,
     InteractionAuditEvent,
     MatchConfig,
     MatchSummaryAuditEvent,
     MemoryAuditEvent,
+    TournamentConfig,
+    TournamentSetupAuditEvent,
     TurnInteraction,
 )
 from agentic_society.state import StatePaths
@@ -513,3 +522,174 @@ def test_end_to_end_mvp_acceptance_criteria_and_fallback_resilience(tmp_path: Pa
     assert (state_dir / "memory_b.md").read_text(encoding="utf-8") == (
         "MEM_B_T3: Finished ahead by $60."
     )
+
+
+def _write_tournament_config_dir(config_dir: Path, num_agents: int = 6) -> Path:
+    names = ["Alice", "Bob", "Carol", "Dave", "Eve", "Frank", "Grace", "Heidi", "Ivan", "Judy"]
+    config_dir.mkdir(parents=True, exist_ok=True)
+    agents_dir = config_dir / "agents"
+    agents_dir.mkdir(parents=True, exist_ok=True)
+    (config_dir / "goal.md").write_text(
+        "Maximize your final balance after end-of-match idle decay.",
+        encoding="utf-8",
+    )
+    roster = [{"id": f"agent_{i}", "short_name": names[i - 1]} for i in range(1, num_agents + 1)]
+    (config_dir / "roster.json").write_text(json.dumps(roster, indent=2), encoding="utf-8")
+    for entry in roster:
+        (agents_dir / f"{entry['id']}.md").write_text(
+            f"Strategy for {entry['short_name']}: negotiate shrewdly.",
+            encoding="utf-8",
+        )
+    return config_dir
+
+
+def test_load_tournament_prompts_subsetting_and_validation(tmp_path: Path) -> None:
+    cfg_dir = _write_tournament_config_dir(tmp_path / "config", num_agents=6)
+
+    full = load_tournament_prompts(cfg_dir)
+    assert isinstance(full, TournamentPrompts)
+    assert len(full.roster) == 6
+    assert full.strategy_for("agent_1") == "Strategy for Alice: negotiate shrewdly."
+
+    sub_count = load_tournament_prompts(cfg_dir, num_agents=3)
+    assert [p.id for p in sub_count.roster] == ["agent_1", "agent_2", "agent_3"]
+
+    sub_ids = load_tournament_prompts(cfg_dir, agent_ids=["agent_5", "agent_2"])
+    assert [p.id for p in sub_ids.roster] == ["agent_5", "agent_2"]
+
+    with pytest.raises(ValueError, match="exceeds"):
+        load_tournament_prompts(cfg_dir, num_agents=8)
+
+    with pytest.raises(ValueError, match="Unknown agent ID"):
+        load_tournament_prompts(cfg_dir, agent_ids=["agent_1", "agent_99"])
+
+    (cfg_dir / "agents" / "agent_2.md").write_text("   ", encoding="utf-8")
+    with pytest.raises(ValueError, match="empty"):
+        load_tournament_prompts(cfg_dir)
+
+
+def test_run_tournament_six_agents_end_to_end_settlement_pacing_and_fog_of_war(
+    tmp_path: Path,
+) -> None:
+    cfg_dir = _write_tournament_config_dir(tmp_path / "config", num_agents=6)
+    state_dir = tmp_path / "state"
+
+    config = TournamentConfig(
+        num_rounds=2,
+        interactions_per_turn=2,
+        initial_balance=Decimal("1000.00"),
+        idle_decay_rate=Decimal("0.50"),
+        num_doublers=1,
+        seed=42,
+        interaction_delay_sec=0.5,
+        config_dir=cfg_dir,
+        state_dir=state_dir,
+    )
+
+    # First reflection is 450 words (exceeds v0.1 300-word cap, fits within N=6 600-word cap!)
+    reflection_450 = " ".join(f"note{i}" for i in range(450))
+    scripts = [
+        MockTurnScript(
+            transfer_amount="100.00" if idx % 2 == 0 else "99999.00",
+            private_thought=f"PRIVATE_THOUGHT_STEP_{idx}",
+            public_message=f"Public pitch #{idx}",
+        )
+        for idx in range(60)
+    ]
+    llm = MockLLMClient(interaction_scripts=scripts, reflection_scripts=[reflection_450])
+
+    sleeps: list[float] = []
+    observer = NullTournamentObserver()
+    assert isinstance(observer, TournamentObserver)
+
+    result = run_tournament(
+        config,
+        llm,
+        observer=observer,
+        audit_prompts=True,
+        sleep_fn=sleeps.append,
+    )
+
+    assert isinstance(result, TournamentResult)
+    assert result.seed == 42
+    assert result.total_encounters == 30  # 2 rounds * 15 encounters/round
+    assert result.total_interactions == 60  # 30 encounters * 2 steps
+    assert len(sleeps) == 30 * (2 + 2) - 1  # 119 sleeps
+    assert all(s == 0.5 for s in sleeps)
+
+    # Settlement applied & exact conservation on disk
+    assert result.bank_state.settlement is not None
+    assert result.bank_state.settlement.decay_rate == Decimal("0.50")
+    reloaded = BankEngine.load(state_dir / "bank.json").state
+    assert reloaded == result.bank_state
+    assert json.loads((state_dir / "current_encounter.json").read_text(encoding="utf-8")) == []
+
+    # Dynamic N=6 memory cap allowed 450-word reflection without truncation
+    adapter: TypeAdapter[AuditEvent] = TypeAdapter(AuditEvent)
+    events = [
+        adapter.validate_json(line)
+        for line in (state_dir / "match_audit.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    assert len(events) == 1 + 60 + 60 + 1  # setup + interactions + reflections + summary
+    assert isinstance(events[0], TournamentSetupAuditEvent)
+    assert events[0].seed == 42
+    assert isinstance(events[-1], MatchSummaryAuditEvent)
+    assert events[-1].seed == 42
+    assert events[-1].settlement == result.bank_state.settlement
+
+    memory_events = [ev for ev in events if isinstance(ev, MemoryAuditEvent)]
+    assert memory_events[0].truncated is False
+    assert len(memory_events[0].memory_text.split()) == 450
+
+    # Exhaustive Multi-Agent + Role Fog of War verification across every single prompt
+    doubler_id = next(aid for aid, role in result.roles.items() if role == AgentRole.DOUBLER)
+    for ev in events:
+        if isinstance(ev, InteractionAuditEvent):
+            assert ev.prompt_sent is not None
+            speaker = ev.interaction.speaker
+            assert "99999.00" not in ev.prompt_sent
+            assert "Insufficient funds" not in ev.prompt_sent
+            if speaker != doubler_id:
+                assert "Role: Doubler." not in ev.prompt_sent
+                assert "sole hidden Doubler" not in ev.prompt_sent
+                assert "Doubler bonus" not in ev.prompt_sent
+            else:
+                assert "Role: Doubler." in ev.prompt_sent
+            # Interaction prompts never contain ANY private_thought
+            assert "PRIVATE_THOUGHT_STEP_" not in ev.prompt_sent
+        elif isinstance(ev, MemoryAuditEvent):
+            assert ev.prompt_sent is not None
+            assert "99999.00" not in ev.prompt_sent
+            if ev.agent != doubler_id:
+                assert "Role: Doubler." not in ev.prompt_sent
+                assert "Doubler bonus" not in ev.prompt_sent
+
+
+def test_run_tournament_seed_reproducibility_and_odd_agent_count(tmp_path: Path) -> None:
+    cfg_dir = _write_tournament_config_dir(tmp_path / "config", num_agents=5)
+
+    cfg1 = TournamentConfig(
+        num_rounds=2,
+        interactions_per_turn=2,
+        num_agents=3,
+        num_doublers=1,
+        seed=99,
+        interaction_delay_sec=0.0,
+        config_dir=cfg_dir,
+        state_dir=tmp_path / "state1",
+    )
+    cfg2 = cfg1.model_copy(update={"state_dir": tmp_path / "state2"})
+
+    r1 = run_tournament(cfg1, MockLLMClient())
+    r2 = run_tournament(cfg2, MockLLMClient())
+
+    assert r1.total_encounters == 6  # 2 rounds * 3 encounters (N=3)
+    assert r1.roles == r2.roles
+    assert r1.bank_state == r2.bank_state
+    assert r1.final_memories == r2.final_memories
+
+    # Auto-generated seed when seed=None
+    cfg_auto = cfg1.model_copy(update={"seed": None, "state_dir": tmp_path / "state_auto"})
+    r_auto = run_tournament(cfg_auto, MockLLMClient())
+    assert isinstance(r_auto.seed, int)
+    assert r_auto.seed >= 0
