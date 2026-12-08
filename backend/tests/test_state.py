@@ -5,8 +5,13 @@ from pathlib import Path
 
 import pytest
 
-from agentic_society.models import BankState
-from agentic_society.state import StatePaths, atomic_write_text, initialize_match_state
+from agentic_society.models import AgentProfile, AgentRole, BankState
+from agentic_society.state import (
+    StatePaths,
+    atomic_write_text,
+    initialize_match_state,
+    load_roster,
+)
 
 
 def test_state_paths_resolution(tmp_path: Path) -> None:
@@ -89,3 +94,144 @@ def test_atomic_write_text_preserves_original_and_cleans_temp_on_replace_error(
 
     assert target.read_text(encoding="utf-8") == "ORIGINAL"
     assert [p.name for p in tmp_path.iterdir()] == ["bank.json"]
+
+
+def test_load_roster_valid_manifest(tmp_path: Path) -> None:
+    roster_path = tmp_path / "roster.json"
+    entries = [
+        {"id": "agent_1", "short_name": "Alice"},
+        {"id": "agent_2", "short_name": "Bob", "prompt_file": "custom/bob.md"},
+        {"id": "agent_3", "short_name": "Carol"},
+        {"id": "agent_4", "short_name": "Dave"},
+        {"id": "agent_5", "short_name": "Eve"},
+        {"id": "agent_6", "short_name": "Frank"},
+    ]
+    roster_path.write_text(json.dumps(entries), encoding="utf-8")
+
+    roster = load_roster(roster_path)
+    assert len(roster) == 6
+    assert roster[0] == AgentProfile(id="agent_1", short_name="Alice")
+    assert roster[0].resolved_prompt_file == "agents/agent_1.md"
+    assert roster[1].resolved_prompt_file == "custom/bob.md"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        "{not json",
+        '{"id": "agent_1"}',
+        json.dumps([{"id": "agent_1", "short_name": "Alice"}]),
+        json.dumps([{"id": f"agent_{i}", "short_name": f"Agent{i}"} for i in range(1, 12)]),
+        json.dumps(
+            [
+                {"id": "agent_1", "short_name": "Alice"},
+                {"id": "agent_1", "short_name": "Bob"},
+            ]
+        ),
+        json.dumps(
+            [
+                {"id": "agent_1", "short_name": "Alice"},
+                {"id": "agent_2", "short_name": "alice"},
+            ]
+        ),
+        json.dumps(
+            [
+                {"id": "../bad", "short_name": "Alice"},
+                {"id": "agent_2", "short_name": "Bob"},
+            ]
+        ),
+    ],
+)
+def test_load_roster_rejects_invalid_manifests(tmp_path: Path, payload: str) -> None:
+    roster_path = tmp_path / "roster.json"
+    roster_path.write_text(payload, encoding="utf-8")
+    with pytest.raises(ValueError):
+        load_roster(roster_path)
+
+
+def test_load_roster_missing_file(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError):
+        load_roster(tmp_path / "missing.json")
+
+
+def test_multi_agent_state_paths_and_initialize_with_stale_cleanup(tmp_path: Path) -> None:
+    state_dir = tmp_path / "state"
+    roster = [
+        AgentProfile(id="agent_1", short_name="Alice"),
+        AgentProfile(id="agent_2", short_name="Bob"),
+        AgentProfile(id="agent_3", short_name="Carol"),
+        AgentProfile(id="agent_4", short_name="Dave"),
+    ]
+    roles = {
+        "agent_1": AgentRole.REGULAR,
+        "agent_2": AgentRole.DOUBLER,
+        "agent_3": AgentRole.REGULAR,
+        "agent_4": AgentRole.REGULAR,
+    }
+    paths = initialize_match_state(
+        state_dir,
+        initial_balance=Decimal("1000.00"),
+        agents=roster,
+        roles=roles,
+    )
+
+    assert paths.memories_dir == state_dir / "memories"
+    assert paths.current_encounter_file == state_dir / "current_encounter.json"
+    assert json.loads(paths.current_encounter_file.read_text(encoding="utf-8")) == []
+    assert paths.audit_file.read_text(encoding="utf-8") == ""
+
+    bank = BankState.model_validate_json(paths.bank_file.read_text(encoding="utf-8"))
+    assert list(bank.accounts.keys()) == ["agent_1", "agent_2", "agent_3", "agent_4"]
+    assert bank.roles == roles
+    assert bank.agent_names == {
+        "agent_1": "Alice",
+        "agent_2": "Bob",
+        "agent_3": "Carol",
+        "agent_4": "Dave",
+    }
+    assert bank.starting_initial == {
+        "agent_1": Decimal("1000.00"),
+        "agent_2": Decimal("1000.00"),
+        "agent_3": Decimal("1000.00"),
+        "agent_4": Decimal("1000.00"),
+    }
+
+    for agent in roster:
+        mem_file = paths.memory_file_for(agent.id)
+        assert mem_file == state_dir / "memories" / f"{agent.id}.md"
+        assert mem_file.read_text(encoding="utf-8") == ""
+
+    with pytest.raises(KeyError):
+        paths.memory_file_for("unknown_agent")
+
+    # Populate old memories, then re-initialize with a smaller 2-agent roster
+    paths.memory_file_for("agent_1").write_text("stale 1", encoding="utf-8")
+    paths.memory_file_for("agent_4").write_text("stale 4", encoding="utf-8")
+
+    smaller_paths = initialize_match_state(
+        state_dir,
+        initial_balance=Decimal("500.00"),
+        agents=roster[:2],
+    )
+    assert smaller_paths.memory_file_for("agent_1").read_text(encoding="utf-8") == ""
+    assert smaller_paths.memory_file_for("agent_2").read_text(encoding="utf-8") == ""
+    assert sorted(p.name for p in smaller_paths.memories_dir.iterdir()) == [
+        "agent_1.md",
+        "agent_2.md",
+    ]
+
+
+def test_initialize_multi_agent_validates_before_creating_state_dir(tmp_path: Path) -> None:
+    state_dir = tmp_path / "never_created"
+    roster = [
+        AgentProfile(id="agent_1", short_name="Alice"),
+        AgentProfile(id="agent_2", short_name="Bob"),
+    ]
+    with pytest.raises(ValueError):
+        initialize_match_state(
+            state_dir,
+            initial_balance=Decimal("1000.00"),
+            agents=roster,
+            roles={"agent_1": AgentRole.DOUBLER},
+        )
+    assert not state_dir.exists()
