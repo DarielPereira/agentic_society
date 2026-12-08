@@ -7,9 +7,13 @@ from pydantic import TypeAdapter, ValidationError
 
 from agentic_society.models import (
     AccountBalance,
+    AgentProfile,
+    AgentRole,
+    AgentSettlement,
     AgentSpeech,
     AuditEvent,
     BankState,
+    IdleDecaySettlement,
     InteractionAuditEvent,
     MatchConfig,
     MatchSummaryAuditEvent,
@@ -19,6 +23,9 @@ from agentic_society.models import (
     TransferResult,
     TurnInteraction,
     counterparty_of,
+    format_agent_label,
+    parse_agent_id,
+    parse_decay_rate,
     parse_money,
     parse_non_negative_money,
     parse_positive_money,
@@ -180,7 +187,7 @@ class TestBankModels:
         )
         assert BankState.model_validate_json(numeric_json) == state
 
-    def test_bank_state_requires_exact_two_agents(self) -> None:
+    def test_bank_state_requires_between_two_and_ten_agents(self) -> None:
         with pytest.raises(ValidationError):
             BankState.model_validate(
                 {
@@ -188,17 +195,34 @@ class TestBankModels:
                     "transfers": [],
                 }
             )
+
+        three_agent_state = BankState.model_validate(
+            {
+                "accounts": {
+                    "agent_1": {"initial": "1000.00", "received": "0.00"},
+                    "agent_2": {"initial": "1000.00", "received": "0.00"},
+                    "agent_3": {"initial": "1000.00", "received": "0.00"},
+                },
+                "transfers": [],
+            }
+        )
+        assert len(three_agent_state.accounts) == 3
+        assert three_agent_state.roles == {
+            "agent_1": AgentRole.REGULAR,
+            "agent_2": AgentRole.REGULAR,
+            "agent_3": AgentRole.REGULAR,
+        }
+        assert three_agent_state.agent_names == {
+            "agent_1": "agent_1",
+            "agent_2": "agent_2",
+            "agent_3": "agent_3",
+        }
+
+        eleven_accounts = {
+            f"agent_{i}": {"initial": "1000.00", "received": "0.00"} for i in range(1, 12)
+        }
         with pytest.raises(ValidationError):
-            BankState.model_validate(
-                {
-                    "accounts": {
-                        "agent_a": {"initial": "1000.00", "received": "0.00"},
-                        "agent_b": {"initial": "1000.00", "received": "0.00"},
-                        "agent_c": {"initial": "1000.00", "received": "0.00"},
-                    },
-                    "transfers": [],
-                }
-            )
+            BankState.model_validate({"accounts": eleven_accounts, "transfers": []})
 
 
 class TestResultAndInteractionModels:
@@ -310,3 +334,231 @@ class TestResultAndInteractionModels:
         for event in (interaction_event, memory_event, summary_event):
             raw = adapter.dump_json(event)
             assert adapter.validate_json(raw) == event
+
+
+class TestMultiAgentRolesAndDecayModels:
+    @pytest.mark.parametrize("valid_id", ["a", "agent_a", "agent_1", "alice", "bot-2", "a0_b-9"])
+    def test_parse_agent_id_valid(self, valid_id: str) -> None:
+        assert parse_agent_id(valid_id) == valid_id
+
+    @pytest.mark.parametrize(
+        "invalid_id",
+        [
+            "",
+            "   ",
+            "Agent_1",
+            "agent 1",
+            "../evil",
+            "sub/agent",
+            "_leading",
+            "-leading",
+            "a" * 33,
+            123,
+            None,
+        ],
+    )
+    def test_parse_agent_id_invalid(self, invalid_id: object) -> None:
+        with pytest.raises(ValueError):
+            parse_agent_id(invalid_id)
+
+    def test_agent_profile_validation_and_labels(self) -> None:
+        profile = AgentProfile(id="agent_1", short_name="  Alice  ")
+        assert profile.short_name == "Alice"
+        assert profile.resolved_prompt_file == "agents/agent_1.md"
+        assert profile.display_label == "Alice (agent_1)"
+
+        assert format_agent_label("agent_1", {"agent_1": "Alice"}) == "Alice (agent_1)"
+        assert format_agent_label("agent_a", {"agent_a": "agent_a"}) == "agent_a"
+        assert format_agent_label("agent_a", {}) == "agent_a"
+
+        custom = AgentProfile(id="agent_2", short_name="Bob", prompt_file="custom/bob.md")
+        assert custom.resolved_prompt_file == "custom/bob.md"
+
+        with pytest.raises(ValidationError):
+            AgentProfile(id="agent_1", short_name="   ")
+        with pytest.raises(ValidationError):
+            AgentProfile(id="agent_1", short_name="Alice\nBob")
+        with pytest.raises(ValidationError):
+            AgentProfile(id="agent_1", short_name="A" * 33)
+        for bad_path in ("/etc/passwd", "../secret.md", "agents/../../secret.md", "C:\\x.md", "  "):
+            with pytest.raises(ValidationError):
+                AgentProfile(id="agent_1", short_name="Alice", prompt_file=bad_path)
+
+    @pytest.mark.parametrize(
+        ("raw", "expected"),
+        [
+            (0, Decimal("0.00")),
+            ("0.00", Decimal("0.00")),
+            (0.5, Decimal("0.50")),
+            ("0.50", Decimal("0.50")),
+            (1, Decimal("1.00")),
+            (Decimal("0.25"), Decimal("0.25")),
+        ],
+    )
+    def test_parse_decay_rate_valid(self, raw: object, expected: Decimal) -> None:
+        assert parse_decay_rate(raw) == expected
+
+    @pytest.mark.parametrize(
+        "raw",
+        [
+            -0.01,
+            "-0.01",
+            1.01,
+            "1.01",
+            0.125,
+            "0.333",
+            True,
+            False,
+            None,
+            float("nan"),
+            float("inf"),
+        ],
+    )
+    def test_parse_decay_rate_invalid(self, raw: object) -> None:
+        with pytest.raises(ValueError):
+            parse_decay_rate(raw)
+
+    def test_transfer_record_bucket_and_bonus_math(self) -> None:
+        tx = TransferRecord(
+            tx_id=1,
+            turn=1,
+            encounter=2,
+            step=3,
+            sender="agent_1",
+            recipient="agent_2",
+            amount=Decimal("100.00"),
+            from_initial=Decimal("60.00"),
+            from_received=Decimal("40.00"),
+            minted_bonus=Decimal("60.00"),
+            credited_amount=Decimal("160.00"),
+        )
+        dumped = json.loads(tx.model_dump_json())
+        assert dumped["from_initial"] == "60.00"
+        assert dumped["from_received"] == "40.00"
+        assert dumped["minted_bonus"] == "60.00"
+        assert dumped["credited_amount"] == "160.00"
+        assert TransferRecord.model_validate_json(tx.model_dump_json()) == tx
+
+        # Mismatched bucket split
+        with pytest.raises(ValidationError):
+            TransferRecord(
+                tx_id=1,
+                turn=1,
+                step=1,
+                sender="agent_1",
+                recipient="agent_2",
+                amount=Decimal("100.00"),
+                from_initial=Decimal("50.00"),
+                from_received=Decimal("40.00"),
+            )
+
+        # Partial bucket split (ambiguous)
+        with pytest.raises(ValidationError):
+            TransferRecord(
+                tx_id=1,
+                turn=1,
+                step=1,
+                sender="agent_1",
+                recipient="agent_2",
+                amount=Decimal("100.00"),
+                from_initial=Decimal("50.00"),
+            )
+
+        # Mismatched credited_amount
+        with pytest.raises(ValidationError):
+            TransferRecord(
+                tx_id=1,
+                turn=1,
+                step=1,
+                sender="agent_1",
+                recipient="agent_2",
+                amount=Decimal("100.00"),
+                from_initial=Decimal("100.00"),
+                from_received=Decimal("0.00"),
+                minted_bonus=Decimal("100.00"),
+                credited_amount=Decimal("150.00"),
+            )
+
+    def test_settlement_and_bank_state_generalized_conservation(self) -> None:
+        settlement = IdleDecaySettlement(
+            decay_rate=Decimal("0.50"),
+            total_decayed=Decimal("950.00"),
+            accounts={
+                "agent_1": AgentSettlement(
+                    initial_before=Decimal("900.00"),
+                    decayed_amount=Decimal("450.00"),
+                    initial_after=Decimal("450.00"),
+                    received=Decimal("0.00"),
+                    final_total=Decimal("450.00"),
+                ),
+                "agent_2": AgentSettlement(
+                    initial_before=Decimal("1000.00"),
+                    decayed_amount=Decimal("500.00"),
+                    initial_after=Decimal("500.00"),
+                    received=Decimal("200.00"),
+                    final_total=Decimal("700.00"),
+                ),
+            },
+        )
+        # Starting 2000 + minted 100 - decayed 950 = 1150 == 450 + 700
+        state = BankState(
+            accounts={
+                "agent_1": AccountBalance(initial=Decimal("450.00"), received=Decimal("0.00")),
+                "agent_2": AccountBalance(initial=Decimal("500.00"), received=Decimal("200.00")),
+            },
+            roles={"agent_1": AgentRole.REGULAR, "agent_2": AgentRole.DOUBLER},
+            agent_names={"agent_1": "Alice", "agent_2": "Bob"},
+            starting_initial={"agent_1": Decimal("1000.00"), "agent_2": Decimal("1000.00")},
+            transfers=[
+                TransferRecord(
+                    tx_id=1,
+                    turn=1,
+                    step=1,
+                    sender="agent_1",
+                    recipient="agent_2",
+                    amount=Decimal("100.00"),
+                    from_initial=Decimal("100.00"),
+                    from_received=Decimal("0.00"),
+                    minted_bonus=Decimal("100.00"),
+                    credited_amount=Decimal("200.00"),
+                )
+            ],
+            settlement=settlement,
+        )
+        assert state.total_money == Decimal("1150.00")
+        assert state.total_minted_bonus == Decimal("100.00")
+        assert state.total_decayed == Decimal("950.00")
+        assert BankState.model_validate_json(state.model_dump_json()) == state
+
+        # Conservation violation raises ValidationError
+        with pytest.raises(ValidationError, match="conservation"):
+            BankState(
+                accounts={
+                    "agent_1": AccountBalance(initial=Decimal("451.00"), received=Decimal("0.00")),
+                    "agent_2": AccountBalance(
+                        initial=Decimal("500.00"), received=Decimal("200.00")
+                    ),
+                },
+                roles={"agent_1": AgentRole.REGULAR, "agent_2": AgentRole.DOUBLER},
+                agent_names={"agent_1": "Alice", "agent_2": "Bob"},
+                starting_initial={"agent_1": Decimal("1000.00"), "agent_2": Decimal("1000.00")},
+                transfers=state.transfers,
+                settlement=settlement,
+            )
+
+        # Mismatched roles keys
+        with pytest.raises(ValidationError):
+            BankState(
+                accounts={
+                    "agent_1": AccountBalance(initial=Decimal("1000.00"), received=Decimal("0.00")),
+                    "agent_2": AccountBalance(initial=Decimal("1000.00"), received=Decimal("0.00")),
+                },
+                roles={"agent_1": AgentRole.REGULAR},
+            )
+
+    def test_match_config_idle_decay_rate_default_and_validation(self) -> None:
+        assert MatchConfig().idle_decay_rate == Decimal("0.50")
+        assert MatchConfig(idle_decay_rate=Decimal("0.00")).idle_decay_rate == Decimal("0.00")
+        assert MatchConfig(idle_decay_rate=Decimal("1.00")).idle_decay_rate == Decimal("1.00")
+        with pytest.raises(ValidationError):
+            MatchConfig(idle_decay_rate=Decimal("1.50"))
