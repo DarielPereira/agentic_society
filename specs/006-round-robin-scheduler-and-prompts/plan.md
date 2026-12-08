@@ -59,7 +59,7 @@ All tests run offline at $0 cost via `uv run --no-sync --directory backend pytes
 
 ## 4. Atomic Task Breakdown
 
-- [ ] **T1**: Create `scheduler.py` with `ScheduledEncounter` (`speaker_and_counterparty`) and `generate_round_robin_schedule` (Berger/circle algorithm for even & odd `2..10` agents, balanced openers, alternating round flips, optional seeded seating) with TDD tests in `test_scheduler.py` (covers AC-1, AC-2).
+- [x] **T1**: Create `scheduler.py` with `ScheduledEncounter` (`speaker_and_counterparty`) and `generate_round_robin_schedule` (Berger/circle algorithm for even & odd `2..10` agents, balanced openers, alternating round flips, optional seeded seating) with TDD tests in `test_scheduler.py` (covers AC-1, AC-2).
 - [ ] **T2**: Implement `assign_roles` (isolated seeded RNG, `0..N` Doublers, validation) in `scheduler.py` with TDD tests in `test_scheduler.py` (covers AC-3).
 - [ ] **T3**: Add `MemoryLimits`, `memory_limits_for_roster`, and `render_private_role_briefing` in `prompts.py` with TDD tests in `test_prompts.py` (covers AC-4, AC-6).
 - [ ] **T4**: Upgrade `render_turn_transcript`, `build_interaction_prompt`, and `build_reflection_prompt` in `prompts.py` for multi-agent counterparties, `short_name (id)` labels, tournament progress/roster/decay context, dynamic reflection word target, and strict multi-agent + role Fog of War, with TDD tests in `test_prompts.py` and full-suite regression verification (covers AC-5, AC-6, AC-7).
