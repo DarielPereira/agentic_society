@@ -1,8 +1,11 @@
 """Core domain schemas and exact monetary validation for Agentic Society."""
 
 import math
+import re
+from collections.abc import Mapping
 from decimal import Decimal, InvalidOperation
-from pathlib import Path
+from enum import StrEnum
+from pathlib import Path, PureWindowsPath
 from typing import Annotated, Literal
 
 from pydantic import (
@@ -15,16 +18,51 @@ from pydantic import (
     model_validator,
 )
 
-AgentId = Literal["agent_a", "agent_b"]
-ALL_AGENTS: tuple[AgentId, AgentId] = ("agent_a", "agent_b")
+MIN_AGENTS = 2
+MAX_AGENTS = 10
+AGENT_ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
+ONE = Decimal("1.00")
+DEFAULT_IDLE_DECAY_RATE = Decimal("0.50")
 
 
-def counterparty_of(agent: AgentId) -> AgentId:
-    """Return the opposing agent ID in a 2-agent match."""
+def parse_agent_id(raw: object) -> str:
+    """Validate an immutable, path-safe agent identifier slug."""
+    if not isinstance(raw, str):
+        raise ValueError(f"Agent ID must be a string, got {type(raw).__name__}.")
+    if not AGENT_ID_PATTERN.fullmatch(raw):
+        raise ValueError(
+            f"Invalid agent ID {raw!r}: must match {AGENT_ID_PATTERN.pattern!r} "
+            "(1-32 lowercase alphanumeric chars, '_' or '-', starting with alphanumeric)."
+        )
+    return raw
+
+
+AgentId = Annotated[str, BeforeValidator(parse_agent_id)]
+ALL_AGENTS: tuple[str, str] = ("agent_a", "agent_b")
+
+
+class AgentRole(StrEnum):
+    """Hidden role assigned to an agent for a tournament match."""
+
+    REGULAR = "regular"
+    DOUBLER = "doubler"
+
+
+def counterparty_of(agent: str) -> str:
+    """Return the opposing agent ID in a legacy 2-agent match."""
     return "agent_b" if agent == "agent_a" else "agent_a"
+
+
+def format_agent_label(agent_id: str, agent_names: Mapping[str, str] | None = None) -> str:
+    """Format an agent as 'ShortName (id)' when a distinct short name exists, else 'id'."""
+    if agent_names:
+        short_name = agent_names.get(agent_id, "").strip()
+        if short_name and short_name != agent_id:
+            return f"{short_name} ({agent_id})"
+    return agent_id
 
 
 def parse_money(raw: object) -> Decimal:
@@ -82,6 +120,14 @@ def parse_positive_money(raw: object) -> Decimal:
     return value
 
 
+def parse_decay_rate(raw: object) -> Decimal:
+    """Parse an exact 2-decimal idle decay rate in [0.00, 1.00]."""
+    value = parse_money(raw)
+    if value < ZERO or value > ONE:
+        raise ValueError("Decay rate must be between 0.00 and 1.00 inclusive.")
+    return value
+
+
 def _serialize_money(value: Decimal) -> str:
     return f"{value:.2f}"
 
@@ -98,9 +144,58 @@ PositiveMoney = Annotated[
     PlainSerializer(_serialize_money, return_type=str, when_used="json"),
 ]
 
+DecayRate = Annotated[
+    Decimal,
+    BeforeValidator(parse_decay_rate),
+    PlainSerializer(_serialize_money, return_type=str, when_used="json"),
+]
+
 
 class _StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+
+class AgentProfile(_StrictModel):
+    """Roster entry pairing an immutable agent ID with a readable short name."""
+
+    id: AgentId
+    short_name: str
+    prompt_file: str | None = None
+
+    @field_validator("short_name")
+    @classmethod
+    def _validate_short_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("short_name must not be empty.")
+        if len(cleaned) > 32:
+            raise ValueError("short_name must be at most 32 characters.")
+        if any(ord(ch) < 32 for ch in cleaned):
+            raise ValueError("short_name must not contain control characters or newlines.")
+        return cleaned
+
+    @field_validator("prompt_file")
+    @classmethod
+    def _validate_prompt_file(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("prompt_file must not be empty when provided.")
+        if cleaned.startswith(("/", "\\")) or PureWindowsPath(cleaned).drive:
+            raise ValueError("prompt_file must be a relative path within config_dir.")
+        segments = re.split(r"[/\\]", cleaned)
+        if any(part == ".." for part in segments):
+            raise ValueError("prompt_file must not contain parent-directory ('..') traversal.")
+        return cleaned
+
+    @property
+    def resolved_prompt_file(self) -> str:
+        return self.prompt_file if self.prompt_file is not None else f"agents/{self.id}.md"
+
+    @property
+    def display_label(self) -> str:
+        return format_agent_label(self.id, {self.id: self.short_name})
 
 
 class AccountBalance(_StrictModel):
@@ -115,19 +210,76 @@ class AccountBalance(_StrictModel):
 
 
 class TransferRecord(_StrictModel):
-    """Append-only record of a completed bank transfer."""
+    """Append-only record of a completed bank transfer with bucket & bonus accounting."""
 
     tx_id: int = Field(ge=1)
     turn: int = Field(ge=1)
+    encounter: int = Field(default=1, ge=1)
     step: int = Field(ge=1)
     sender: AgentId
     recipient: AgentId
     amount: PositiveMoney
+    from_initial: NonNegativeMoney | None = None
+    from_received: NonNegativeMoney | None = None
+    minted_bonus: NonNegativeMoney = Field(default=ZERO)
+    credited_amount: PositiveMoney | None = None
 
     @model_validator(mode="after")
-    def _validate_distinct_parties(self) -> "TransferRecord":
+    def _validate_transfer_invariants(self) -> "TransferRecord":
         if self.sender == self.recipient:
             raise ValueError("Sender and recipient must be different agents.")
+
+        if self.from_initial is None and self.from_received is None:
+            self.from_initial = self.amount
+            self.from_received = ZERO
+        elif self.from_initial is None or self.from_received is None:
+            raise ValueError("from_initial and from_received must both be provided together.")
+        elif (self.from_initial + self.from_received).quantize(CENT) != self.amount:
+            raise ValueError("from_initial + from_received must equal amount.")
+
+        expected_credited = (self.amount + self.minted_bonus).quantize(CENT)
+        if self.credited_amount is None:
+            self.credited_amount = expected_credited
+        elif self.credited_amount != expected_credited:
+            raise ValueError("credited_amount must equal amount + minted_bonus.")
+
+        return self
+
+
+class AgentSettlement(_StrictModel):
+    """Per-agent breakdown recorded during end-of-match idle decay settlement."""
+
+    initial_before: NonNegativeMoney
+    decayed_amount: NonNegativeMoney
+    initial_after: NonNegativeMoney
+    received: NonNegativeMoney
+    final_total: NonNegativeMoney
+
+    @model_validator(mode="after")
+    def _validate_settlement_math(self) -> "AgentSettlement":
+        if (self.initial_before - self.decayed_amount).quantize(CENT) != self.initial_after:
+            raise ValueError("initial_before - decayed_amount must equal initial_after.")
+        if (self.initial_after + self.received).quantize(CENT) != self.final_total:
+            raise ValueError("initial_after + received must equal final_total.")
+        return self
+
+
+class IdleDecaySettlement(_StrictModel):
+    """End-of-match flat idle decay settlement snapshot persisted in state/bank.json."""
+
+    decay_rate: DecayRate
+    total_decayed: NonNegativeMoney
+    accounts: dict[AgentId, AgentSettlement]
+
+    @model_validator(mode="after")
+    def _validate_totals(self) -> "IdleDecaySettlement":
+        if not (MIN_AGENTS <= len(self.accounts) <= MAX_AGENTS):
+            raise ValueError(
+                f"Settlement must include between {MIN_AGENTS} and {MAX_AGENTS} agents."
+            )
+        computed = sum((entry.decayed_amount for entry in self.accounts.values()), start=ZERO)
+        if computed.quantize(CENT) != self.total_decayed:
+            raise ValueError("total_decayed must equal sum of per-agent decayed_amount values.")
         return self
 
 
@@ -135,20 +287,90 @@ class BankState(_StrictModel):
     """Canonical schema persisted to state/bank.json."""
 
     accounts: dict[AgentId, AccountBalance]
+    roles: dict[AgentId, AgentRole] = Field(default_factory=dict)
+    agent_names: dict[AgentId, str] = Field(default_factory=dict)
+    starting_initial: dict[AgentId, NonNegativeMoney] | None = None
     transfers: list[TransferRecord] = Field(default_factory=list)
+    settlement: IdleDecaySettlement | None = None
 
     @model_validator(mode="after")
-    def _validate_exact_agents(self) -> "BankState":
-        expected = set(ALL_AGENTS)
-        actual = set(self.accounts.keys())
-        if actual != expected:
-            raise ValueError(f"BankState accounts must contain exactly {sorted(expected)}.")
+    def _validate_state_integrity(self) -> "BankState":
+        if not (MIN_AGENTS <= len(self.accounts) <= MAX_AGENTS):
+            raise ValueError(
+                f"BankState accounts must contain between {MIN_AGENTS} and {MAX_AGENTS} agents."
+            )
+
+        account_ids = set(self.accounts.keys())
+
+        if not self.roles:
+            self.roles = {aid: AgentRole.REGULAR for aid in self.accounts}
+        elif set(self.roles.keys()) != account_ids:
+            raise ValueError("BankState roles keys must match accounts keys exactly.")
+
+        if not self.agent_names:
+            self.agent_names = {aid: aid for aid in self.accounts}
+        else:
+            if set(self.agent_names.keys()) != account_ids:
+                raise ValueError("BankState agent_names keys must match accounts keys exactly.")
+            cleaned_names: dict[str, str] = {}
+            for aid, name in self.agent_names.items():
+                cleaned = name.strip()
+                if not cleaned:
+                    raise ValueError(f"Agent short_name for {aid!r} must not be empty.")
+                cleaned_names[aid] = cleaned
+            self.agent_names = cleaned_names
+
+        if self.starting_initial is not None and set(self.starting_initial.keys()) != account_ids:
+            raise ValueError("BankState starting_initial keys must match accounts keys exactly.")
+
+        for tx in self.transfers:
+            if tx.sender not in account_ids or tx.recipient not in account_ids:
+                raise ValueError(
+                    f"Transfer #{tx.tx_id} references unknown agent "
+                    f"({tx.sender} -> {tx.recipient})."
+                )
+
+        if self.settlement is not None and set(self.settlement.accounts.keys()) != account_ids:
+            raise ValueError("BankState settlement accounts must match accounts keys exactly.")
+
+        if self.starting_initial is not None:
+            self.verify_conservation()
+
         return self
 
     @property
     def total_money(self) -> Decimal:
         total = sum((acc.total for acc in self.accounts.values()), start=ZERO)
         return total.quantize(CENT)
+
+    @property
+    def total_minted_bonus(self) -> Decimal:
+        total = sum((tx.minted_bonus for tx in self.transfers), start=ZERO)
+        return total.quantize(CENT)
+
+    @property
+    def total_decayed(self) -> Decimal:
+        return self.settlement.total_decayed if self.settlement is not None else ZERO
+
+    @property
+    def total_starting_initial(self) -> Decimal | None:
+        if self.starting_initial is None:
+            return None
+        return sum(self.starting_initial.values(), start=ZERO).quantize(CENT)
+
+    def verify_conservation(self) -> None:
+        """Enforce exact Decimal ledger conservation across minting and idle decay."""
+        starting = self.total_starting_initial
+        if starting is None:
+            raise ValueError(
+                "Cannot verify bank conservation invariant without starting_initial balances."
+            )
+        expected = (starting + self.total_minted_bonus - self.total_decayed).quantize(CENT)
+        if self.total_money != expected:
+            raise ValueError(
+                f"Bank conservation invariant violated: expected ${expected:.2f}, "
+                f"got ${self.total_money:.2f}."
+            )
 
 
 class TransferResult(_StrictModel):
@@ -241,11 +463,12 @@ class TurnInteraction(_StrictModel):
 
 
 class MatchConfig(_StrictModel):
-    """Validated runtime configuration for a 2-agent persuasion match."""
+    """Validated runtime configuration for a persuasion match or tournament."""
 
     num_turns: int = Field(default=4, ge=1)
     interactions_per_turn: int = Field(default=4, ge=1)
     initial_balance: PositiveMoney = Field(default=Decimal("1000.00"))
+    idle_decay_rate: DecayRate = Field(default=DEFAULT_IDLE_DECAY_RATE)
     interaction_delay_sec: float = Field(default=3.0, ge=0.0)
     gemini_model: str = Field(default="gemini-3.5-flash-lite")
     config_dir: Path = Field(default=Path("config"))
@@ -287,6 +510,8 @@ class MatchSummaryAuditEvent(_StrictModel):
     event_type: Literal["match_summary"] = "match_summary"
     accounts: dict[AgentId, AccountBalance]
     total_transfers: int = Field(ge=0)
+    roles: dict[AgentId, AgentRole] | None = None
+    settlement: IdleDecaySettlement | None = None
 
 
 AuditEvent = Annotated[

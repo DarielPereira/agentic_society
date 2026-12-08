@@ -73,7 +73,7 @@ All tests run offline at $0 cost via `uv run --no-sync --directory backend pytes
 
 ## 4. Atomic Task Breakdown
 
-- [ ] **T1**: Add multi-agent domain schemas (`AgentId` slug validation, `AgentRole`, `AgentProfile`, `DecayRate`, `format_agent_label`, extended `TransferRecord`, `AgentSettlement`, `IdleDecaySettlement`, multi-agent `BankState` with generalized conservation, `MatchConfig.idle_decay_rate`) in `models.py` with TDD tests in `test_models.py` (covers AC-1, AC-2, AC-5, AC-7).
+- [x] **T1**: Add multi-agent domain schemas (`AgentId` slug validation, `AgentRole`, `AgentProfile`, `DecayRate`, `format_agent_label`, extended `TransferRecord`, `AgentSettlement`, `IdleDecaySettlement`, multi-agent `BankState` with generalized conservation, `MatchConfig.idle_decay_rate`) in `models.py` with TDD tests in `test_models.py` (covers AC-1, AC-2, AC-5, AC-7).
 - [ ] **T2**: Add `load_roster` and multi-agent `StatePaths` / `initialize_match_state` support (`state/memories/<id>.md`, `current_encounter.json`, stale memory cleanup, backward-compatible 2-agent default) in `state.py` with TDD tests in `test_state.py` (covers AC-1, AC-7).
 - [ ] **T3**: Upgrade `BankEngine.initialize`, `BankEngine.load`, and `BankEngine.send_money` in `bank.py` for 2–10 agents, `Doubler` immediate `initial`-only minting, relay anti-exploit, and generalized conservation verification with TDD tests in `test_bank.py` (covers AC-2, AC-3, AC-5, AC-7).
 - [ ] **T4**: Implement `BankEngine.apply_idle_decay` and post-settlement transfer rejection / double-settlement guard / atomic rollback in `bank.py` with TDD tests in `test_bank.py` (covers AC-4, AC-5).
