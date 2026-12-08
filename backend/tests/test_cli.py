@@ -285,3 +285,56 @@ def test_run_cli_error_paths_return_clean_non_zero_exit_codes(
     err5_text = err5.export_text()
     assert "Gemini API error:" in err5_text
     assert "Gemini API unreachable" in err5_text
+
+
+def test_repo_default_six_agent_config_and_env_example_smoke_run(tmp_path: Path) -> None:
+    repo_root = Path(__file__).resolve().parents[2]
+    env_example = (repo_root / ".env.example").read_text(encoding="utf-8")
+    for var_name in (
+        "GEMINI_API_KEY",
+        "GEMINI_MODEL",
+        "NUM_ROUNDS",
+        "INTERACTIONS_PER_TURN",
+        "INITIAL_BALANCE",
+        "IDLE_DECAY_RATE",
+        "NUM_DOUBLERS",
+        "TOURNAMENT_SEED",
+        "INTERACTION_DELAY_SEC",
+    ):
+        assert var_name in env_example
+
+    state_dir = tmp_path / "smoke_state"
+    out_console = Console(record=True, width=120, force_terminal=False)
+    err_console = Console(record=True, width=120, force_terminal=False)
+
+    code = run_cli(
+        [
+            "--mock",
+            "--rounds",
+            "2",
+            "--interactions",
+            "2",
+            "--seed",
+            "42",
+            "--compact",
+            "--state-dir",
+            str(state_dir),
+        ],
+        env={},
+        cwd=repo_root / "backend",
+        console=out_console,
+        err_console=err_console,
+    )
+    assert code == 0
+    assert err_console.export_text().strip() == ""
+    output = out_console.export_text()
+    assert "Tournament Leaderboard" in output
+    assert "Seed: 42" in output
+
+    bank = BankEngine.load(state_dir / "bank.json").state
+    assert len(bank.accounts) == 6
+    assert bank.settlement is not None
+    assert bank.settlement.decay_rate == Decimal("0.50")
+    assert bank.total_minted_bonus > Decimal("0.00")
+    assert bank.total_decayed > Decimal("0.00")
+    bank.verify_conservation()
