@@ -1,7 +1,7 @@
 # Plan 005: Multi-Agent Ledger, Roles & Idle Decay
 
 - **Spec**: [spec.md](./spec.md)
-- **Status**: Approved
+- **Status**: Done
 
 ## 1. Technical Design & Trade-offs
 
