@@ -18,6 +18,7 @@ from agentic_society.models import (
     IdleDecaySettlement,
     TransferRecord,
     TransferResult,
+    format_agent_label,
     parse_decay_rate,
     parse_positive_money,
 )
@@ -243,21 +244,34 @@ class BankEngine:
         self._state = next_state
         return settlement.model_copy(deep=True)
 
-    def render_agent_report(self, agent: AgentId) -> str:
+    def render_agent_report(self, agent: AgentId, *, decay_rate: object | None = None) -> str:
         """Render the deterministic Live Bank Status & Transfer Report for `agent` only."""
-        return render_agent_report(self._state, agent)
+        return render_agent_report(self._state, agent, decay_rate=decay_rate)
 
 
-def render_agent_report(state: BankState, agent: AgentId) -> str:
+def render_agent_report(
+    state: BankState,
+    agent: AgentId,
+    *,
+    decay_rate: object | None = None,
+) -> str:
     """Format a fog-of-war-safe live bank balance and transfer history report for `agent`."""
     account = state.accounts[agent]
+    agent_label = format_agent_label(agent, state.agent_names)
     lines = [
-        f"Account: {agent}",
+        f"Account: {agent_label}",
         f"Initial Balance: ${account.initial:.2f}",
         f"Received Balance: ${account.received:.2f}",
         f"Total Balance: ${account.total:.2f}",
-        "Transfer History:",
     ]
+    if decay_rate is not None:
+        parsed_rate = parse_decay_rate(decay_rate)
+        decay_pct = int(parsed_rate * 100)
+        lines.append(
+            f"Idle Decay Rule: {decay_pct}% of remaining Initial Balance decays at match end "
+            "(Received Balance never decays)."
+        )
+    lines.append("Transfer History:")
 
     relevant = [tx for tx in state.transfers if tx.sender == agent or tx.recipient == agent]
     if not relevant:
@@ -265,14 +279,24 @@ def render_agent_report(state: BankState, agent: AgentId) -> str:
     else:
         for tx in relevant:
             if tx.sender == agent:
+                recipient_label = format_agent_label(tx.recipient, state.agent_names)
                 lines.append(
                     f"- [tx #{tx.tx_id} | Turn {tx.turn}, Step {tx.step}] "
-                    f"SENT ${tx.amount:.2f} to {tx.recipient}"
+                    f"SENT ${tx.amount:.2f} to {recipient_label}"
                 )
             else:
-                lines.append(
-                    f"- [tx #{tx.tx_id} | Turn {tx.turn}, Step {tx.step}] "
-                    f"RECEIVED ${tx.amount:.2f} from {tx.sender}"
-                )
+                sender_label = format_agent_label(tx.sender, state.agent_names)
+                credited = tx.credited_amount if tx.credited_amount is not None else tx.amount
+                if tx.minted_bonus > ZERO:
+                    lines.append(
+                        f"- [tx #{tx.tx_id} | Turn {tx.turn}, Step {tx.step}] "
+                        f"RECEIVED ${credited:.2f} from {sender_label} "
+                        f"(sent ${tx.amount:.2f} + ${tx.minted_bonus:.2f} Doubler bonus)"
+                    )
+                else:
+                    lines.append(
+                        f"- [tx #{tx.tx_id} | Turn {tx.turn}, Step {tx.step}] "
+                        f"RECEIVED ${credited:.2f} from {sender_label}"
+                    )
 
     return "\n".join(lines)
