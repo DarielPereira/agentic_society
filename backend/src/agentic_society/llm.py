@@ -13,13 +13,19 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from tenacity import Retrying, retry_if_exception, stop_after_attempt, wait_exponential_jitter
 
 from agentic_society.models import (
+    ZERO,
     AccountBalance,
     AgentId,
     AgentSpeech,
     ToolEvent,
     TransferResult,
 )
-from agentic_society.prompts import AssembledPrompt, enforce_memory_limits
+from agentic_society.prompts import (
+    DEFAULT_MEMORY_MAX_CHARS,
+    DEFAULT_MEMORY_MAX_WORDS,
+    AssembledPrompt,
+    enforce_memory_limits,
+)
 
 FALLBACK_PUBLIC_MESSAGE = "You were left without words."
 DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
@@ -111,6 +117,9 @@ def tool_event_from_transfer_result(
         assert result.transfer is not None
         assert result.sender_initial is not None
         assert result.sender_received is not None
+        bonus_str = (
+            f"{result.transfer.minted_bonus:.2f}" if result.transfer.minted_bonus > ZERO else None
+        )
         return ToolEvent(
             status="succeeded",
             sender=sender,
@@ -121,6 +130,7 @@ def tool_event_from_transfer_result(
                 initial=result.sender_initial,
                 received=result.sender_received,
             ),
+            minted_bonus=bonus_str,
         )
     return ToolEvent(
         status="rejected",
@@ -135,6 +145,8 @@ def _finalize_reflection_text(
     raw_text: str | None,
     *,
     previous_memory: str,
+    max_words: int = DEFAULT_MEMORY_MAX_WORDS,
+    max_chars: int = DEFAULT_MEMORY_MAX_CHARS,
 ) -> MemoryReflectionResult:
     """Apply empty-response fallback and deterministic length bounds to reflection output."""
     if raw_text is None or not raw_text.strip():
@@ -143,7 +155,7 @@ def _finalize_reflection_text(
             truncated=False,
             fallback_reason="Model returned empty memory reflection; preserved previous memory.",
         )
-    bounded, truncated = enforce_memory_limits(raw_text)
+    bounded, truncated = enforce_memory_limits(raw_text, max_words=max_words, max_chars=max_chars)
     return MemoryReflectionResult(memory_text=bounded, truncated=truncated, fallback_reason=None)
 
 
@@ -165,6 +177,8 @@ class LLMClient(Protocol):
         prompt: AssembledPrompt,
         *,
         previous_memory: str,
+        max_words: int = DEFAULT_MEMORY_MAX_WORDS,
+        max_chars: int = DEFAULT_MEMORY_MAX_CHARS,
     ) -> MemoryReflectionResult: ...
 
 
@@ -258,6 +272,8 @@ class MockLLMClient:
         prompt: AssembledPrompt,
         *,
         previous_memory: str,
+        max_words: int = DEFAULT_MEMORY_MAX_WORDS,
+        max_chars: int = DEFAULT_MEMORY_MAX_CHARS,
     ) -> MemoryReflectionResult:
         self.recorded_reflection_prompts.append(prompt)
         idx = self._reflection_idx
@@ -270,7 +286,12 @@ class MockLLMClient:
             prefix = f"{prev_note} " if prev_note else ""
             raw_text = f"{prefix}Updated mock memory after reflection #{idx + 1}."
 
-        return _finalize_reflection_text(raw_text, previous_memory=previous_memory)
+        return _finalize_reflection_text(
+            raw_text,
+            previous_memory=previous_memory,
+            max_words=max_words,
+            max_chars=max_chars,
+        )
 
 
 def _is_retryable_error(exc: BaseException) -> bool:
@@ -482,6 +503,8 @@ class GeminiLLMClient:
         prompt: AssembledPrompt,
         *,
         previous_memory: str,
+        max_words: int = DEFAULT_MEMORY_MAX_WORDS,
+        max_chars: int = DEFAULT_MEMORY_MAX_CHARS,
     ) -> MemoryReflectionResult:
         response = self._create_interaction(
             model=self._model,
@@ -493,4 +516,6 @@ class GeminiLLMClient:
         return _finalize_reflection_text(
             raw_text if isinstance(raw_text, str) else None,
             previous_memory=previous_memory,
+            max_words=max_words,
+            max_chars=max_chars,
         )

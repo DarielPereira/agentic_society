@@ -53,7 +53,7 @@ All tests execute offline at $0 cost via `uv run --no-sync --directory backend p
 
 ## 4. Atomic Task Breakdown
 
-- [ ] **T1**: Extend `models.py` (`TournamentConfig`, `TournamentSetupAuditEvent`, `encounter`/`minted_bonus`/`seed` fields) and `llm.py` (dynamic `max_words`/`max_chars` on `reflect_memory` + `ToolEvent.minted_bonus`) with TDD tests in `test_models.py` and `test_llm.py` (covers AC-1, AC-2).
+- [x] **T1**: Extend `models.py` (`TournamentConfig`, `TournamentSetupAuditEvent`, `encounter`/`minted_bonus`/`seed` fields) and `llm.py` (dynamic `max_words`/`max_chars` on `reflect_memory` + `ToolEvent.minted_bonus`) with TDD tests in `test_models.py` and `test_llm.py` (covers AC-1, AC-2).
 - [ ] **T2**: Implement `load_tournament_prompts`, `TournamentObserver`, `NullTournamentObserver`, `TournamentResult`, and `run_tournament` in `engine.py` with full 6-agent Fog-of-War, settlement, pacing, and seed-reproducibility TDD tests in `test_engine.py` (covers AC-1, AC-2, AC-3).
 - [ ] **T3**: Implement `RichTournamentObserver` (`compact` mode, omniscient startup banner, encounter/bank banners, ranked leaderboard with tie-breaking) in `ui.py` with TDD tests in `test_ui.py` (covers AC-5).
 - [ ] **T4**: Upgrade `cli.py` for v0.2 tournament flags (`--rounds`, `--decay-rate`, `--doublers`, `--seed`, `--num-agents`, `--agents`, `--compact`), `.env` precedence, and `run_tournament` wiring with TDD tests in `test_cli.py` (covers AC-4).
