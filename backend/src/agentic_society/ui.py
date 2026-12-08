@@ -221,7 +221,8 @@ class RichTournamentObserver:
             f"Mode: {self._mode_label}  |  Model: {config.gemini_model}  |  Seed: {seed}",
             (
                 f"Structure: {num_agents} agents  |  {config.num_rounds} rounds x "
-                f"{encounters_per_round} encounters/round x {config.interactions_per_turn} steps"
+                f"{encounters_per_round} encounters/round x "
+                f"{config.interactions_per_encounter} steps"
             ),
             (
                 f"Starting Balance: ${config.initial_balance:.2f}/agent "

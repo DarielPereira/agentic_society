@@ -532,7 +532,7 @@ def run_tournament(
             roster=prompts.roster,
             roles=roles,
             num_rounds=config.num_rounds,
-            interactions_per_turn=config.interactions_per_turn,
+            interactions_per_encounter=config.interactions_per_encounter,
             initial_balance=config.initial_balance,
             idle_decay_rate=config.idle_decay_rate,
             num_doublers=config.num_doublers,
@@ -547,7 +547,7 @@ def run_tournament(
         active_observer.on_encounter_start(enc, encounters_per_round, agent_names)
         current_encounter: list[TurnInteraction] = []
 
-        for step in range(1, config.interactions_per_turn + 1):
+        for step in range(1, config.interactions_per_encounter + 1):
             active_agent, counterparty = enc.speaker_and_counterparty(step)
             memory_text = state_paths.memory_file_for(active_agent).read_text(encoding="utf-8")
 
@@ -560,7 +560,7 @@ def run_tournament(
                 encounter=enc.encounter_num,
                 encounters_per_round=encounters_per_round,
                 step=step,
-                interactions_per_turn=config.interactions_per_turn,
+                interactions_per_turn=config.interactions_per_encounter,
                 bank_report=bank.render_agent_report(
                     active_agent,
                     decay_rate=config.idle_decay_rate,

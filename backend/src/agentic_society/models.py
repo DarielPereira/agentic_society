@@ -489,7 +489,7 @@ class TournamentConfig(_StrictModel):
     """Validated runtime configuration for a 2-to-10-agent round-robin tournament."""
 
     num_rounds: int = Field(default=2, ge=1)
-    interactions_per_turn: int = Field(default=4, ge=1)
+    interactions_per_encounter: int = Field(default=4, ge=1)
     initial_balance: PositiveMoney = Field(default=Decimal("1000.00"))
     idle_decay_rate: DecayRate = Field(default=DEFAULT_IDLE_DECAY_RATE)
     num_doublers: int = Field(default=1, ge=0)
@@ -531,7 +531,7 @@ class TournamentSetupAuditEvent(_StrictModel):
     roster: list[AgentProfile]
     roles: dict[AgentId, AgentRole]
     num_rounds: int = Field(ge=1)
-    interactions_per_turn: int = Field(ge=1)
+    interactions_per_encounter: int = Field(ge=1)
     initial_balance: PositiveMoney
     idle_decay_rate: DecayRate
     num_doublers: int = Field(ge=0)

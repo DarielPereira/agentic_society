@@ -82,7 +82,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--interactions",
         type=int,
         default=None,
-        help="Interaction steps per 1-on-1 encounter (INTERACTIONS_PER_TURN, default: 4).",
+        help="Interaction steps per 1-on-1 encounter (INTERACTIONS_PER_ENCOUNTER, default: 4).",
     )
     parser.add_argument(
         "--initial-balance",
@@ -262,13 +262,13 @@ def resolve_runtime_settings(
         if args.rounds is not None
         else _parse_int_env("NUM_ROUNDS", merged_env.get("NUM_ROUNDS"), defaults.num_rounds)
     )
-    interactions_per_turn = (
+    interactions_per_encounter = (
         args.interactions
         if args.interactions is not None
         else _parse_int_env(
-            "INTERACTIONS_PER_TURN",
-            merged_env.get("INTERACTIONS_PER_TURN"),
-            defaults.interactions_per_turn,
+            "INTERACTIONS_PER_ENCOUNTER",
+            merged_env.get("INTERACTIONS_PER_ENCOUNTER"),
+            defaults.interactions_per_encounter,
         )
     )
     initial_balance = (
@@ -318,7 +318,7 @@ def resolve_runtime_settings(
 
     config = TournamentConfig(
         num_rounds=num_rounds,
-        interactions_per_turn=interactions_per_turn,
+        interactions_per_encounter=interactions_per_encounter,
         initial_balance=initial_balance,
         idle_decay_rate=idle_decay_rate,
         num_doublers=num_doublers,
