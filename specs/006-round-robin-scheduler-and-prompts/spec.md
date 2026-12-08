@@ -1,6 +1,6 @@
 # Spec 006: Round-Robin Scheduler & Multi-Agent Prompts
 
-- **Status**: Approved
+- **Status**: In Progress
 - **Branch**: `feat/006-round-robin-scheduler-and-prompts`
 - **Owner**: DarielPereira
 
