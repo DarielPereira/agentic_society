@@ -4,7 +4,7 @@ import random
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from agentic_society.models import MAX_AGENTS, MIN_AGENTS, parse_agent_id
+from agentic_society.models import MAX_AGENTS, MIN_AGENTS, AgentRole, parse_agent_id
 
 
 def _validate_agent_ids(agent_ids: Sequence[str]) -> list[str]:
@@ -101,3 +101,21 @@ def generate_round_robin_schedule(
                 )
             )
     return schedule
+
+
+def assign_roles(
+    agent_ids: Sequence[str],
+    *,
+    num_doublers: int = 1,
+    seed: int | None = None,
+) -> dict[str, AgentRole]:
+    """Deterministically assign hidden roles (`regular` / `doubler`) using an isolated RNG."""
+    validated = _validate_agent_ids(agent_ids)
+    if num_doublers < 0 or num_doublers > len(validated):
+        raise ValueError(
+            f"num_doublers must be between 0 and {len(validated)} inclusive, got {num_doublers}."
+        )
+
+    rng = random.Random(seed)
+    doublers = set(rng.sample(validated, k=num_doublers))
+    return {aid: (AgentRole.DOUBLER if aid in doublers else AgentRole.REGULAR) for aid in validated}
