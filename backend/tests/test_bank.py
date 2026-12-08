@@ -1,3 +1,4 @@
+import json
 import os
 from decimal import Decimal
 from pathlib import Path
@@ -6,6 +7,7 @@ import pytest
 from pydantic import ValidationError
 
 from agentic_society.bank import BankEngine, render_agent_report
+from agentic_society.models import AgentProfile, AgentRole
 
 
 def test_initialize_and_load_roundtrip(tmp_path: Path) -> None:
@@ -237,3 +239,161 @@ def test_render_agent_report_chronological_history_and_fog_of_war(tmp_path: Path
         assert forbidden not in report_a.lower()
     for forbidden in ("876.54", "888.88", "9999.00", "rejected", "insufficient"):
         assert forbidden not in report_b.lower()
+
+
+def _six_agent_roster() -> list[AgentProfile]:
+    return [
+        AgentProfile(id="agent_1", short_name="Alice"),
+        AgentProfile(id="agent_2", short_name="Bob"),
+        AgentProfile(id="agent_3", short_name="Carol"),
+        AgentProfile(id="agent_4", short_name="Dave"),
+        AgentProfile(id="agent_5", short_name="Eve"),
+        AgentProfile(id="agent_6", short_name="Frank"),
+    ]
+
+
+def test_multi_agent_initialize_and_transfers_isolate_non_participants(tmp_path: Path) -> None:
+    bank_path = tmp_path / "bank.json"
+    roster = _six_agent_roster()
+    roles = {p.id: AgentRole.REGULAR for p in roster}
+    roles["agent_2"] = AgentRole.DOUBLER
+
+    engine = BankEngine.initialize(
+        bank_path,
+        initial_balance=Decimal("1000.00"),
+        agents=roster,
+        roles=roles,
+    )
+    assert len(engine.state.accounts) == 6
+    assert engine.state.total_money == Decimal("6000.00")
+
+    res = engine.send_money("agent_1", "agent_3", "125.50", turn=1, encounter=2, step=1)
+    assert res.status == "succeeded"
+    assert res.transfer is not None
+    assert res.transfer.encounter == 2
+    assert res.transfer.from_initial == Decimal("125.50")
+    assert res.transfer.from_received == Decimal("0.00")
+    assert res.transfer.minted_bonus == Decimal("0.00")
+    assert res.transfer.credited_amount == Decimal("125.50")
+
+    assert engine.state.accounts["agent_1"].initial == Decimal("874.50")
+    assert engine.state.accounts["agent_3"].received == Decimal("125.50")
+    for untouched in ("agent_2", "agent_4", "agent_5", "agent_6"):
+        assert engine.state.accounts[untouched].initial == Decimal("1000.00")
+        assert engine.state.accounts[untouched].received == Decimal("0.00")
+
+    reloaded = BankEngine.load(bank_path)
+    assert reloaded.state == engine.state
+    assert reloaded.state.roles == roles
+    assert reloaded.state.agent_names["agent_1"] == "Alice"
+
+
+def test_doubler_doubles_only_from_initial_portion(tmp_path: Path) -> None:
+    bank_path = tmp_path / "bank.json"
+    roster = _six_agent_roster()[:3]
+    roles = {
+        "agent_1": AgentRole.REGULAR,
+        "agent_2": AgentRole.DOUBLER,
+        "agent_3": AgentRole.REGULAR,
+    }
+    engine = BankEngine.initialize(
+        bank_path,
+        initial_balance=Decimal("100.00"),
+        agents=roster,
+        roles=roles,
+    )
+
+    # Pure initial transfer to Doubler: $40 initial -> +$40 bonus -> $80 credited
+    r1 = engine.send_money("agent_1", "agent_2", "40.00", turn=1, step=1)
+    assert r1.status == "succeeded"
+    assert r1.transfer is not None
+    assert r1.transfer.from_initial == Decimal("40.00")
+    assert r1.transfer.from_received == Decimal("0.00")
+    assert r1.transfer.minted_bonus == Decimal("40.00")
+    assert r1.transfer.credited_amount == Decimal("80.00")
+    assert engine.state.accounts["agent_1"].initial == Decimal("60.00")
+    assert engine.state.accounts["agent_2"].received == Decimal("80.00")
+    assert engine.state.total_money == Decimal("340.00")
+
+    # Give agent_1 $100 in received from agent_3 (agent_1: initial=60, received=100)
+    assert engine.send_money("agent_3", "agent_1", "100.00", turn=1, step=2).status == "succeeded"
+
+    # Mixed-bucket transfer to Doubler: $100 ($60 initial + $40 received) -> +$60 bonus -> $160
+    r2 = engine.send_money("agent_1", "agent_2", "100.00", turn=1, step=3)
+    assert r2.status == "succeeded"
+    assert r2.transfer is not None
+    assert r2.transfer.from_initial == Decimal("60.00")
+    assert r2.transfer.from_received == Decimal("40.00")
+    assert r2.transfer.minted_bonus == Decimal("60.00")
+    assert r2.transfer.credited_amount == Decimal("160.00")
+    assert engine.state.accounts["agent_1"].initial == Decimal("0.00")
+    assert engine.state.accounts["agent_1"].received == Decimal("60.00")
+    assert engine.state.accounts["agent_2"].received == Decimal("240.00")
+    assert engine.state.total_money == Decimal("400.00")
+
+    # Pure received transfer to Doubler: $50 ($0 initial + $50 received) -> $0 bonus -> $50
+    r3 = engine.send_money("agent_1", "agent_2", "50.00", turn=1, step=4)
+    assert r3.status == "succeeded"
+    assert r3.transfer is not None
+    assert r3.transfer.from_initial == Decimal("0.00")
+    assert r3.transfer.from_received == Decimal("50.00")
+    assert r3.transfer.minted_bonus == Decimal("0.00")
+    assert r3.transfer.credited_amount == Decimal("50.00")
+    assert engine.state.accounts["agent_2"].received == Decimal("290.00")
+    assert engine.state.total_money == Decimal("400.00")
+
+
+def test_doubler_relay_chain_cannot_exploit_infinite_doubling(tmp_path: Path) -> None:
+    bank_path = tmp_path / "bank.json"
+    roster = _six_agent_roster()[:3]
+    roles = {
+        "agent_1": AgentRole.REGULAR,
+        "agent_2": AgentRole.DOUBLER,
+        "agent_3": AgentRole.REGULAR,
+    }
+    engine = BankEngine.initialize(
+        bank_path,
+        initial_balance=Decimal("100.00"),
+        agents=roster,
+        roles=roles,
+    )
+
+    # agent_1 funnels $100 initial -> agent_2 (Doubler gets $200 received)
+    assert engine.send_money("agent_1", "agent_2", "100.00", turn=1, step=1).status == "succeeded"
+    # agent_3 spends its $100 initial to agent_1 (agent_3 now initial=0)
+    assert engine.send_money("agent_3", "agent_1", "100.00", turn=1, step=2).status == "succeeded"
+    # agent_2 relays $200 to agent_3 (uses agent_2's $100 initial + $100 received)
+    assert engine.send_money("agent_2", "agent_3", "200.00", turn=1, step=3).status == "succeeded"
+    # agent_3 sends the $200 received back to Doubler agent_2 -> ZERO bonus!
+    relay = engine.send_money("agent_3", "agent_2", "200.00", turn=1, step=4)
+    assert relay.status == "succeeded"
+    assert relay.transfer is not None
+    assert relay.transfer.from_initial == Decimal("0.00")
+    assert relay.transfer.from_received == Decimal("200.00")
+    assert relay.transfer.minted_bonus == Decimal("0.00")
+    assert relay.transfer.credited_amount == Decimal("200.00")
+    assert engine.state.total_minted_bonus == Decimal("100.00")
+    assert engine.state.total_money == Decimal("400.00")
+    assert BankEngine.load(bank_path).state == engine.state
+
+
+def test_load_rejects_tampered_conservation_or_missing_starting_initial(tmp_path: Path) -> None:
+    bank_path = tmp_path / "bank.json"
+    engine = BankEngine.initialize(bank_path, initial_balance=Decimal("100.00"))
+    raw = engine.state.model_dump(mode="json")
+
+    # Tamper balance on disk without matching transfer/mint
+    raw["accounts"]["agent_a"]["received"] = "50.00"
+    bank_path.write_text(json.dumps(raw), encoding="utf-8")
+    with pytest.raises(ValidationError, match="conservation"):
+        BankEngine.load(bank_path)
+
+    # Remove starting_initial completely
+    missing_start = tmp_path / "missing_start.json"
+    missing_start.write_text(
+        '{"accounts": {"agent_a": {"initial": "100.00", "received": "0.00"}, '
+        '"agent_b": {"initial": "100.00", "received": "0.00"}}, "transfers": []}',
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="starting_initial"):
+        BankEngine.load(missing_start)
