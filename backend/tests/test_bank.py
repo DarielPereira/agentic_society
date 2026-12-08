@@ -512,3 +512,74 @@ def test_apply_idle_decay_atomic_rollback_on_disk_error(
     assert engine.state == before_state
     assert engine.state.settlement is None
     assert BankEngine.load(bank_path).state == before_state
+
+
+def test_render_agent_report_multi_agent_short_names_and_role_fog_of_war(tmp_path: Path) -> None:
+    bank_path = tmp_path / "bank.json"
+    roster = _six_agent_roster()[:4]
+    roles = {
+        "agent_1": AgentRole.REGULAR,
+        "agent_2": AgentRole.DOUBLER,
+        "agent_3": AgentRole.REGULAR,
+        "agent_4": AgentRole.REGULAR,
+    }
+    engine = BankEngine.initialize(
+        bank_path,
+        initial_balance=Decimal("1000.00"),
+        agents=roster,
+        roles=roles,
+    )
+
+    assert engine.send_money("agent_1", "agent_2", "100.00", turn=1, step=1).status == "succeeded"
+    assert engine.send_money("agent_3", "agent_4", "75.00", turn=1, step=2).status == "succeeded"
+
+    report_alice = engine.render_agent_report("agent_1", decay_rate=Decimal("0.50"))
+    assert "Account: Alice (agent_1)" in report_alice
+    assert "Idle Decay Rule: 50% of remaining Initial Balance decays at match end" in report_alice
+    assert "SENT $100.00 to Bob (agent_2)" in report_alice
+    # Strict Role & Multi-Agent Fog of War for sender
+    for forbidden in ("200.00", "bonus", "doubler", "carol", "dave", "agent_3", "agent_4", "75.00"):
+        assert forbidden not in report_alice.lower()
+
+    report_bob = engine.render_agent_report("agent_2", decay_rate=Decimal("0.50"))
+    assert "Account: Bob (agent_2)" in report_bob
+    assert "Received Balance: $200.00" in report_bob
+    assert (
+        "RECEIVED $200.00 from Alice (agent_1) (sent $100.00 + $100.00 Doubler bonus)" in report_bob
+    )
+    for forbidden in ("carol", "dave", "agent_3", "agent_4", "75.00"):
+        assert forbidden not in report_bob.lower()
+
+    report_carol = engine.render_agent_report("agent_3")
+    assert "Account: Carol (agent_3)" in report_carol
+    assert "Idle Decay Rule" not in report_carol
+    assert "SENT $75.00 to Dave (agent_4)" in report_carol
+    for forbidden in ("alice", "bob", "agent_1", "agent_2", "100.00", "200.00", "doubler"):
+        assert forbidden not in report_carol.lower()
+
+
+def test_render_agent_report_doubler_zero_bonus_has_no_bonus_suffix(tmp_path: Path) -> None:
+    bank_path = tmp_path / "bank.json"
+    roster = _six_agent_roster()[:3]
+    roles = {
+        "agent_1": AgentRole.REGULAR,
+        "agent_2": AgentRole.DOUBLER,
+        "agent_3": AgentRole.REGULAR,
+    }
+    engine = BankEngine.initialize(
+        bank_path,
+        initial_balance=Decimal("100.00"),
+        agents=roster,
+        roles=roles,
+    )
+    # Drain agent_1 initial to agent_3, receive $50 from agent_3, then send $50 received to Doubler
+    assert engine.send_money("agent_1", "agent_3", "100.00", turn=1, step=1).status == "succeeded"
+    assert engine.send_money("agent_3", "agent_1", "50.00", turn=1, step=2).status == "succeeded"
+    assert engine.send_money("agent_1", "agent_2", "50.00", turn=1, step=3).status == "succeeded"
+
+    report_bob = engine.render_agent_report("agent_2")
+    assert "RECEIVED $50.00 from Alice (agent_1)" in report_bob
+    assert "Doubler bonus" not in report_bob
+
+    with pytest.raises(KeyError):
+        engine.render_agent_report("agent_99")
