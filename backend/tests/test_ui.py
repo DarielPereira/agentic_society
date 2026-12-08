@@ -2,16 +2,21 @@ from decimal import Decimal
 
 from rich.console import Console
 
-from agentic_society.engine import MatchObserver
+from agentic_society.engine import MatchObserver, TournamentObserver
 from agentic_society.models import (
     AccountBalance,
+    AgentRole,
+    AgentSettlement,
     BankState,
+    IdleDecaySettlement,
     MatchConfig,
     ToolEvent,
+    TournamentConfig,
     TransferRecord,
     TurnInteraction,
 )
-from agentic_society.ui import RichMatchObserver
+from agentic_society.scheduler import ScheduledEncounter
+from agentic_society.ui import RichMatchObserver, RichTournamentObserver, rank_tournament_standings
 
 
 def _make_console() -> Console:
@@ -141,3 +146,184 @@ def test_rich_observer_renders_tie_outcome() -> None:
     )
     observer.on_match_complete(tie_bank)
     assert "Tie" in console.export_text()
+
+
+def test_rich_tournament_observer_verbose_omniscient_banner_and_leaderboard() -> None:
+    console = _make_console()
+    observer = RichTournamentObserver(console=console, mode_label="MOCK", compact=False)
+    assert isinstance(observer, TournamentObserver)
+
+    config = TournamentConfig(
+        num_rounds=2,
+        interactions_per_encounter=4,
+        initial_balance=Decimal("1000.00"),
+        idle_decay_rate=Decimal("0.50"),
+        num_doublers=1,
+        seed=42,
+    )
+    agent_names = {"agent_1": "Alice", "agent_2": "Bob", "agent_3": "Carol"}
+    roles = {
+        "agent_1": AgentRole.REGULAR,
+        "agent_2": AgentRole.DOUBLER,
+        "agent_3": AgentRole.REGULAR,
+    }
+    initial_bank = BankState(
+        accounts={
+            aid: AccountBalance(initial=Decimal("1000.00"), received=Decimal("0.00"))
+            for aid in agent_names
+        },
+        roles=roles,
+        agent_names=agent_names,
+        starting_initial={aid: Decimal("1000.00") for aid in agent_names},
+    )
+    observer.on_tournament_start(config, initial_bank, seed=42, encounters_per_round=3)
+
+    enc = ScheduledEncounter(round_num=1, encounter_num=1, opener="agent_1", responder="agent_2")
+    observer.on_encounter_start(enc, encounters_per_round=3, agent_names=agent_names)
+    observer.on_interaction(
+        TurnInteraction(
+            turn=1,
+            encounter=1,
+            step=1,
+            speaker="agent_1",
+            tool_event=ToolEvent(
+                status="succeeded",
+                sender="agent_1",
+                recipient="agent_2",
+                amount="100.00",
+                tx_id=1,
+                minted_bonus="100.00",
+            ),
+            private_thought="Testing [bold]Alice[/bold] probe.",
+            public_message="Bob, here is $100.",
+        ),
+        counterparty="agent_2",
+        fallback_reason=None,
+        agent_names=agent_names,
+    )
+    observer.on_memory_updated(
+        1,
+        1,
+        "agent_1",
+        "Updated note.",
+        truncated=False,
+        fallback_reason=None,
+        agent_names=agent_names,
+    )
+    observer.on_encounter_complete(enc, agent_names=agent_names)
+    observer.on_round_complete(1, num_rounds=2)
+
+    # Settled final state: Bob (Doubler) wins with $700, Carol $500, Alice $450
+    settled_bank = BankState(
+        accounts={
+            "agent_1": AccountBalance(initial=Decimal("450.00"), received=Decimal("0.00")),
+            "agent_2": AccountBalance(initial=Decimal("500.00"), received=Decimal("200.00")),
+            "agent_3": AccountBalance(initial=Decimal("500.00"), received=Decimal("0.00")),
+        },
+        roles=roles,
+        agent_names=agent_names,
+        starting_initial={aid: Decimal("1000.00") for aid in agent_names},
+        transfers=[
+            TransferRecord(
+                tx_id=1,
+                turn=1,
+                encounter=1,
+                step=1,
+                sender="agent_1",
+                recipient="agent_2",
+                amount=Decimal("100.00"),
+                from_initial=Decimal("100.00"),
+                from_received=Decimal("0.00"),
+                minted_bonus=Decimal("100.00"),
+                credited_amount=Decimal("200.00"),
+            )
+        ],
+        settlement=IdleDecaySettlement(
+            decay_rate=Decimal("0.50"),
+            total_decayed=Decimal("1450.00"),
+            accounts={
+                "agent_1": AgentSettlement(
+                    initial_before=Decimal("900.00"),
+                    decayed_amount=Decimal("450.00"),
+                    initial_after=Decimal("450.00"),
+                    received=Decimal("0.00"),
+                    final_total=Decimal("450.00"),
+                ),
+                "agent_2": AgentSettlement(
+                    initial_before=Decimal("1000.00"),
+                    decayed_amount=Decimal("500.00"),
+                    initial_after=Decimal("500.00"),
+                    received=Decimal("200.00"),
+                    final_total=Decimal("700.00"),
+                ),
+                "agent_3": AgentSettlement(
+                    initial_before=Decimal("1000.00"),
+                    decayed_amount=Decimal("500.00"),
+                    initial_after=Decimal("500.00"),
+                    received=Decimal("0.00"),
+                    final_total=Decimal("500.00"),
+                ),
+            },
+        ),
+    )
+    observer.on_tournament_complete(settled_bank, seed=42)
+
+    output = console.export_text()
+    assert "Seed: 42" in output
+    assert "Doubler: Bob (agent_2)" in output
+    assert "50%" in output
+    assert "Alice (agent_1) vs Bob (agent_2)" in output
+    assert "Doubler bonus" in output
+    assert "Testing [bold]Alice[/bold] probe." in output
+    assert "Tournament Leaderboard" in output
+    assert "Champion: Bob (agent_2)" in output
+    assert "$900.00 -> $450.00" in output
+    assert "$1450.00" in output
+
+    standings = rank_tournament_standings(settled_bank)
+    assert [aid for aid in standings] == ["agent_2", "agent_3", "agent_1"]
+
+
+def test_rich_tournament_observer_compact_mode_and_tie_break() -> None:
+    console = _make_console()
+    observer = RichTournamentObserver(console=console, mode_label="MOCK", compact=True)
+    agent_names = {"agent_1": "Alice", "agent_2": "Bob", "agent_3": "Carol"}
+    enc = ScheduledEncounter(round_num=1, encounter_num=1, opener="agent_1", responder="agent_2")
+
+    observer.on_encounter_start(enc, encounters_per_round=3, agent_names=agent_names)
+    observer.on_interaction(
+        TurnInteraction(
+            turn=1,
+            encounter=1,
+            step=1,
+            speaker="agent_1",
+            tool_event=ToolEvent(
+                status="succeeded",
+                sender="agent_1",
+                recipient="agent_2",
+                amount="50.00",
+                tx_id=1,
+            ),
+            private_thought="HIDDEN_IN_COMPACT_THOUGHT",
+            public_message="HIDDEN_IN_COMPACT_MESSAGE",
+        ),
+        counterparty="agent_2",
+        fallback_reason=None,
+        agent_names=agent_names,
+    )
+    output = console.export_text()
+    assert "Alice (agent_1) vs Bob (agent_2)" in output
+    assert "SENT $50.00" in output
+    assert "HIDDEN_IN_COMPACT_THOUGHT" not in output
+    assert "HIDDEN_IN_COMPACT_MESSAGE" not in output
+
+    # Tie-breaking: same total ($500), higher received wins; then ascending agent_id
+    tied_bank = BankState(
+        accounts={
+            "agent_1": AccountBalance(initial=Decimal("500.00"), received=Decimal("0.00")),
+            "agent_2": AccountBalance(initial=Decimal("300.00"), received=Decimal("200.00")),
+            "agent_3": AccountBalance(initial=Decimal("500.00"), received=Decimal("0.00")),
+        },
+        agent_names=agent_names,
+    )
+    assert rank_tournament_standings(tied_bank) == ["agent_2", "agent_1", "agent_3"]

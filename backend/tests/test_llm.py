@@ -579,3 +579,72 @@ def test_gemini_retries_interactions_api_connection_errors() -> None:
     res = client.reflect_memory(_sample_prompt("conn-retry"), previous_memory="")
     assert res.memory_text == "Recovered after connection blip."
     assert len(fake_sdk.interactions.calls) == 2
+
+
+def test_reflect_memory_supports_dynamic_limits_for_mock_and_gemini() -> None:
+    text_450 = " ".join(f"w{i}" for i in range(450))
+    text_650 = " ".join(f"w{i}" for i in range(650))
+
+    mock = MockLLMClient(reflection_scripts=[text_450, text_650])
+    r1 = mock.reflect_memory(
+        _sample_prompt("m1"),
+        previous_memory="",
+        max_words=600,
+        max_chars=4900,
+    )
+    assert r1.truncated is False
+    assert len(r1.memory_text.split()) == 450
+
+    r2 = mock.reflect_memory(
+        _sample_prompt("m2"),
+        previous_memory="",
+        max_words=600,
+        max_chars=4900,
+    )
+    assert r2.truncated is True
+    assert len(r2.memory_text.split()) == 600
+
+    fake_sdk = _FakeGenAIClient(responses=[_FakeInteraction(steps=[], output_text=text_450)])
+    gemini = GeminiLLMClient(client=fake_sdk, retry_min_wait=0.0, retry_max_wait=0.0)
+    rg = gemini.reflect_memory(
+        _sample_prompt("g1"),
+        previous_memory="",
+        max_words=600,
+        max_chars=4900,
+    )
+    assert rg.truncated is False
+    assert len(rg.memory_text.split()) == 450
+
+
+def test_tool_event_captures_doubler_minted_bonus_for_spectator_ui(tmp_path: Path) -> None:
+    from agentic_society.models import AgentProfile, AgentRole
+
+    roster = [
+        AgentProfile(id="agent_1", short_name="Alice"),
+        AgentProfile(id="agent_2", short_name="Bob"),
+    ]
+    bank = BankEngine.initialize(
+        tmp_path / "bank.json",
+        initial_balance=Decimal("1000.00"),
+        agents=roster,
+        roles={"agent_1": AgentRole.REGULAR, "agent_2": AgentRole.DOUBLER},
+    )
+    mock = MockLLMClient(
+        interaction_scripts=[
+            MockTurnScript(
+                transfer_amount="100.00",
+                private_thought="Testing Bob.",
+                public_message="Sent $100.",
+            )
+        ]
+    )
+    res = mock.run_interaction_step(
+        _sample_prompt("doubler"),
+        sender="agent_1",
+        recipient="agent_2",
+        transfer_executor=lambda amt: bank.send_money("agent_1", "agent_2", amt, turn=1, step=1),
+    )
+    assert res.tool_event is not None
+    assert res.tool_event.status == "succeeded"
+    assert res.tool_event.amount == "100.00"
+    assert res.tool_event.minted_bonus == "100.00"
