@@ -1,23 +1,26 @@
 """Deterministic bank ledger engine and per-agent report builder."""
 
+from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import cast
 
 from agentic_society.models import (
     ALL_AGENTS,
+    CENT,
     ZERO,
     AccountBalance,
     AgentId,
+    AgentProfile,
+    AgentRole,
     BankState,
     TransferRecord,
     TransferResult,
     parse_positive_money,
 )
-from agentic_society.state import atomic_write_text
+from agentic_society.state import atomic_write_text, normalize_agent_profiles
 
 
 class BankEngine:
-    """Enforces deterministic balances, transfer validation, and atomic persistence."""
+    """Enforces deterministic balances, role payouts, decay settlement, and atomic persistence."""
 
     def __init__(self, bank_path: Path, state: BankState) -> None:
         self._bank_path = bank_path
@@ -33,13 +36,29 @@ class BankEngine:
         return self._state.model_copy(deep=True)
 
     @classmethod
-    def initialize(cls, bank_path: Path, initial_balance: object) -> "BankEngine":
+    def initialize(
+        cls,
+        bank_path: Path,
+        initial_balance: object,
+        *,
+        agents: Sequence[AgentProfile | str] | None = None,
+        roles: Mapping[str, AgentRole] | None = None,
+    ) -> "BankEngine":
         """Create a fresh bank ledger on disk and return an initialized engine."""
         validated = parse_positive_money(initial_balance)
+        profiles = (
+            [AgentProfile(id=aid, short_name=aid) for aid in ALL_AGENTS]
+            if agents is None
+            else normalize_agent_profiles(agents)
+        )
+
         state = BankState(
             accounts={
-                agent: AccountBalance(initial=validated, received=ZERO) for agent in ALL_AGENTS
+                profile.id: AccountBalance(initial=validated, received=ZERO) for profile in profiles
             },
+            roles=dict(roles) if roles is not None else {},
+            agent_names={profile.id: profile.short_name for profile in profiles},
+            starting_initial={profile.id: validated for profile in profiles},
             transfers=[],
         )
         atomic_write_text(bank_path, state.model_dump_json(indent=2) + "\n")
@@ -47,9 +66,10 @@ class BankEngine:
 
     @classmethod
     def load(cls, bank_path: Path) -> "BankEngine":
-        """Load and strictly validate an existing state/bank.json file."""
+        """Load, validate, and verify exact conservation on an existing state/bank.json file."""
         raw_json = bank_path.read_text(encoding="utf-8")
         state = BankState.model_validate_json(raw_json)
+        state.verify_conservation()
         return cls(bank_path=bank_path, state=state)
 
     def send_money(
@@ -60,14 +80,21 @@ class BankEngine:
         *,
         turn: int,
         step: int,
+        encounter: int = 1,
     ) -> TransferResult:
         """Validate and execute a single transfer, persisting atomically before returning."""
-        if turn < 1 or step < 1:
-            raise ValueError("turn and step must both be >= 1.")
+        if turn < 1 or step < 1 or encounter < 1:
+            raise ValueError("turn, encounter, and step must all be >= 1.")
 
-        if sender not in ALL_AGENTS:
+        if self._state.settlement is not None:
+            return TransferResult(
+                status="rejected",
+                reason="Match has already been settled; no further transfers are allowed.",
+            )
+
+        if sender not in self._state.accounts:
             return TransferResult(status="rejected", reason=f"Unknown sender account: {sender!r}.")
-        if recipient not in ALL_AGENTS:
+        if recipient not in self._state.accounts:
             return TransferResult(
                 status="rejected",
                 reason=f"Unknown recipient account: {recipient!r}.",
@@ -80,10 +107,8 @@ class BankEngine:
         except ValueError as exc:
             return TransferResult(status="rejected", reason=str(exc))
 
-        sender_id = cast(AgentId, sender)
-        recipient_id = cast(AgentId, recipient)
-        sender_acc = self._state.accounts[sender_id]
-        recipient_acc = self._state.accounts[recipient_id]
+        sender_acc = self._state.accounts[sender]
+        recipient_acc = self._state.accounts[recipient]
 
         if parsed_amount > sender_acc.total:
             return TransferResult(
@@ -95,32 +120,54 @@ class BankEngine:
             )
 
         from_initial = min(sender_acc.initial, parsed_amount)
-        from_received = parsed_amount - from_initial
+        from_received = (parsed_amount - from_initial).quantize(CENT)
+        minted_bonus = from_initial if self._state.roles[recipient] == AgentRole.DOUBLER else ZERO
+        credited_amount = (parsed_amount + minted_bonus).quantize(CENT)
 
         new_sender = AccountBalance(
-            initial=sender_acc.initial - from_initial,
-            received=sender_acc.received - from_received,
+            initial=(sender_acc.initial - from_initial).quantize(CENT),
+            received=(sender_acc.received - from_received).quantize(CENT),
         )
         new_recipient = AccountBalance(
             initial=recipient_acc.initial,
-            received=recipient_acc.received + parsed_amount,
+            received=(recipient_acc.received + credited_amount).quantize(CENT),
         )
 
         record = TransferRecord(
             tx_id=len(self._state.transfers) + 1,
             turn=turn,
+            encounter=encounter,
             step=step,
-            sender=sender_id,
-            recipient=recipient_id,
+            sender=sender,
+            recipient=recipient,
             amount=parsed_amount,
-        )
-        next_state = BankState(
-            accounts={sender_id: new_sender, recipient_id: new_recipient},
-            transfers=[*self._state.transfers, record],
+            from_initial=from_initial,
+            from_received=from_received,
+            minted_bonus=minted_bonus,
+            credited_amount=credited_amount,
         )
 
-        if next_state.total_money != self._state.total_money:
+        next_accounts = dict(self._state.accounts)
+        next_accounts[sender] = new_sender
+        next_accounts[recipient] = new_recipient
+
+        next_state = BankState(
+            accounts=next_accounts,
+            roles=dict(self._state.roles),
+            agent_names=dict(self._state.agent_names),
+            starting_initial=(
+                dict(self._state.starting_initial)
+                if self._state.starting_initial is not None
+                else None
+            ),
+            transfers=[*self._state.transfers, record],
+            settlement=self._state.settlement,
+        )
+
+        if (next_state.total_money - self._state.total_money).quantize(CENT) != minted_bonus:
             raise RuntimeError("Bank conservation invariant violated.")
+        if next_state.starting_initial is not None:
+            next_state.verify_conservation()
 
         atomic_write_text(self._bank_path, next_state.model_dump_json(indent=2) + "\n")
         self._state = next_state
