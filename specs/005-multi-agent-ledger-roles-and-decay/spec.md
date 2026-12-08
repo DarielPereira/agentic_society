@@ -1,6 +1,6 @@
 # Spec 005: Multi-Agent Ledger, Roles & Idle Decay
 
-- **Status**: Approved
+- **Status**: In Progress
 - **Branch**: `feat/005-multi-agent-ledger-roles-and-decay`
 - **Owner**: DarielPereira
 
