@@ -327,3 +327,117 @@ def test_rich_tournament_observer_compact_mode_and_tie_break() -> None:
         agent_names=agent_names,
     )
     assert rank_tournament_standings(tied_bank) == ["agent_2", "agent_1", "agent_3"]
+
+
+def test_rich_tournament_observer_displays_v021_fees_uncertain_zero_and_elimination() -> None:
+    console = _make_console()
+    observer = RichTournamentObserver(console=console, mode_label="MOCK", compact=False)
+    config = TournamentConfig(
+        num_rounds=1,
+        interactions_per_encounter=2,
+        initial_balance=Decimal("1000.00"),
+        doubler_initial_balance=Decimal("400.00"),
+        transfer_fee_rate=Decimal("0.10"),
+        idle_decay_rate=Decimal("0.50"),
+        num_doublers=1,
+        uncertain_doubler=True,
+        loser_redistribution=True,
+        seed=7,
+    )
+    agent_names = {"agent_1": "Alice", "agent_2": "Bob"}
+    roles = {"agent_1": AgentRole.REGULAR, "agent_2": AgentRole.REGULAR}
+    init_bank = BankState(
+        accounts={
+            "agent_1": AccountBalance(initial=Decimal("1000.00"), received=Decimal("0.00")),
+            "agent_2": AccountBalance(initial=Decimal("1000.00"), received=Decimal("0.00")),
+        },
+        roles=roles,
+        agent_names=agent_names,
+        starting_initial={"agent_1": Decimal("1000.00"), "agent_2": Decimal("1000.00")},
+        transfer_fee_rate=Decimal("0.10"),
+    )
+    observer.on_tournament_start(config, init_bank, seed=7, encounters_per_round=1)
+    observer.on_interaction(
+        TurnInteraction(
+            turn=1,
+            encounter=1,
+            step=1,
+            speaker="agent_1",
+            tool_event=ToolEvent(
+                status="succeeded",
+                sender="agent_1",
+                recipient="agent_2",
+                amount="100.00",
+                tx_id=1,
+                fee_amount="10.00",
+            ),
+            private_thought="Testing fee display.",
+            public_message="Sent $100.",
+        ),
+        counterparty="agent_2",
+        fallback_reason=None,
+        agent_names=agent_names,
+    )
+
+    settled = BankState(
+        accounts={
+            "agent_1": AccountBalance(initial=Decimal("0.00"), received=Decimal("0.00")),
+            "agent_2": AccountBalance(initial=Decimal("500.00"), received=Decimal("540.00")),
+        },
+        roles=roles,
+        agent_names=agent_names,
+        starting_initial={"agent_1": Decimal("1000.00"), "agent_2": Decimal("1000.00")},
+        transfer_fee_rate=Decimal("0.10"),
+        transfers=[
+            TransferRecord(
+                tx_id=1,
+                turn=1,
+                encounter=1,
+                step=1,
+                sender="agent_1",
+                recipient="agent_2",
+                amount=Decimal("100.00"),
+                from_initial=Decimal("100.00"),
+                from_received=Decimal("0.00"),
+                fee_amount=Decimal("10.00"),
+                minted_bonus=Decimal("0.00"),
+                credited_amount=Decimal("90.00"),
+            )
+        ],
+        settlement=IdleDecaySettlement(
+            decay_rate=Decimal("0.50"),
+            total_decayed=Decimal("950.00"),
+            forfeited_pool=Decimal("450.00"),
+            loser_redistribution_applied=True,
+            accounts={
+                "agent_1": AgentSettlement(
+                    initial_before=Decimal("900.00"),
+                    decayed_amount=Decimal("450.00"),
+                    initial_after=Decimal("450.00"),
+                    received=Decimal("0.00"),
+                    eliminated=True,
+                    redistribution_delta=Decimal("-450.00"),
+                    final_total=Decimal("0.00"),
+                ),
+                "agent_2": AgentSettlement(
+                    initial_before=Decimal("1000.00"),
+                    decayed_amount=Decimal("500.00"),
+                    initial_after=Decimal("500.00"),
+                    received=Decimal("90.00"),
+                    eliminated=False,
+                    redistribution_delta=Decimal("450.00"),
+                    final_total=Decimal("1040.00"),
+                ),
+            },
+        ),
+    )
+    observer.on_tournament_complete(settled, seed=7)
+
+    out = console.export_text()
+    assert "Transfer Fee: 10%" in out
+    assert "None (uncertain draw)" in out
+    assert "fee $10.00" in out
+    assert "ELIMINATED" in out
+    assert "+$450.00" in out
+    assert "Fees Burned: $10.00" in out
+    assert "Forfeited Split: $450.00" in out
