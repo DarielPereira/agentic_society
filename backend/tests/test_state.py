@@ -235,3 +235,36 @@ def test_initialize_multi_agent_validates_before_creating_state_dir(tmp_path: Pa
             roles={"agent_1": AgentRole.DOUBLER},
         )
     assert not state_dir.exists()
+
+
+def test_initialize_match_state_role_based_doubler_capital_and_fee_rate(tmp_path: Path) -> None:
+    state_dir = tmp_path / "state_v021"
+    roster = [
+        AgentProfile(id="agent_1", short_name="Alice"),
+        AgentProfile(id="agent_2", short_name="Bob"),
+        AgentProfile(id="agent_3", short_name="Carol"),
+    ]
+    roles = {
+        "agent_1": AgentRole.REGULAR,
+        "agent_2": AgentRole.DOUBLER,
+        "agent_3": AgentRole.REGULAR,
+    }
+    paths = initialize_match_state(
+        state_dir,
+        initial_balance=Decimal("1000.00"),
+        agents=roster,
+        roles=roles,
+        doubler_initial_balance=Decimal("400.00"),
+        transfer_fee_rate=Decimal("0.10"),
+    )
+    bank = BankState.model_validate_json(paths.bank_file.read_text(encoding="utf-8"))
+    assert bank.accounts["agent_1"].initial == Decimal("1000.00")
+    assert bank.accounts["agent_2"].initial == Decimal("400.00")
+    assert bank.accounts["agent_3"].initial == Decimal("1000.00")
+    assert bank.starting_initial == {
+        "agent_1": Decimal("1000.00"),
+        "agent_2": Decimal("400.00"),
+        "agent_3": Decimal("1000.00"),
+    }
+    assert bank.transfer_fee_rate == Decimal("0.10")
+    assert bank.total_money == Decimal("2400.00")
