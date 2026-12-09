@@ -68,7 +68,7 @@ All unit and E2E tests run offline at `$0` cost via `uv run --no-sync --director
 - [x] **T3**: Add uncertain-Doubler Fog-of-War role briefing, public v0.2.1 rules, and explicit `FINAL STEP` warning in `prompts.py`, plus `ToolEvent.fee_amount` and fail-fast spending-cap/billing `429` in `llm.py` with TDD tests in `test_prompts.py` and `test_llm.py` (covers AC-4, AC-5).
 - [x] **T4**: Wire v0.2.1 economy & uncertain Doubler in `engine.py` and update `RichTournamentObserver` (startup banner, fee banners, `ELIMINATED` + redistribution leaderboard) in `ui.py` with TDD tests in `test_engine.py` and `test_ui.py` (covers AC-1, AC-2, AC-3, AC-6).
 - [x] **T5**: Add `--transfer-fee`, `--doubler-initial-balance`, `--guaranteed-doubler`, and `--no-loser-redistribution` in `cli.py` with TDD tests in `test_cli.py` (covers AC-6).
-- [ ] **T6**: Rewrite `config/goal.md` and the 6 aggressive personas (`config/agents/agent_1.md..agent_6.md`), update `.env.example` & `README.md`, and verify full 6-agent smoke run & test suite (covers AC-6).
+- [x] **T6**: Rewrite `config/goal.md` and the 6 aggressive personas (`config/agents/agent_1.md..agent_6.md`), update `.env.example` & `README.md`, and verify full 6-agent smoke run & test suite (covers AC-6).
 
 ## 5. Recommended MCP Servers (Optional)
 None needed.

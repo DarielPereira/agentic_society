@@ -296,8 +296,12 @@ def test_repo_default_six_agent_config_and_env_example_smoke_run(tmp_path: Path)
         "NUM_ROUNDS",
         "INTERACTIONS_PER_ENCOUNTER",
         "INITIAL_BALANCE",
+        "DOUBLER_INITIAL_BALANCE",
+        "TRANSFER_FEE_RATE",
         "IDLE_DECAY_RATE",
         "NUM_DOUBLERS",
+        "UNCERTAIN_DOUBLER",
+        "LOSER_REDISTRIBUTION",
         "TOURNAMENT_SEED",
         "INTERACTION_DELAY_SEC",
     ):
@@ -329,13 +333,18 @@ def test_repo_default_six_agent_config_and_env_example_smoke_run(tmp_path: Path)
     assert err_console.export_text().strip() == ""
     output = out_console.export_text()
     assert "Tournament Leaderboard" in output
+    assert "Transfer Fee: 10%" in output
     assert "Seed: 42" in output
+    assert "ELIMINATED" in output
 
     bank = BankEngine.load(state_dir / "bank.json").state
     assert len(bank.accounts) == 6
+    assert bank.transfer_fee_rate == Decimal("0.10")
+    assert bank.total_fees_burned > Decimal("0.00")
     assert bank.settlement is not None
     assert bank.settlement.decay_rate == Decimal("0.50")
-    assert bank.total_minted_bonus > Decimal("0.00")
+    assert bank.settlement.loser_redistribution_applied is True
+    assert bank.settlement.forfeited_pool > Decimal("0.00")
     assert bank.total_decayed > Decimal("0.00")
     bank.verify_conservation()
 
