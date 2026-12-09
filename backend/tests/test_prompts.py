@@ -505,3 +505,84 @@ def test_prompts_reject_self_as_counterparty() -> None:
             user_strategy="Win.",
             completed_turn=[],
         )
+
+
+def test_uncertain_doubler_briefing_is_identical_whether_zero_or_one_doubler() -> None:
+    reg_when_1 = render_private_role_briefing(
+        AgentRole.REGULAR,
+        num_doublers=1,
+        uncertain_doubler=True,
+        num_agents=6,
+        doubler_initial_balance=Decimal("400.00"),
+    )
+    reg_when_0 = render_private_role_briefing(
+        AgentRole.REGULAR,
+        num_doublers=0,
+        uncertain_doubler=True,
+        num_agents=6,
+        doubler_initial_balance=Decimal("400.00"),
+    )
+    # Critical Fog of War: Regular prompt MUST be byte-for-byte identical whether 0 or 1 drawn
+    assert reg_when_1 == reg_when_0
+    assert "AT MOST 1 hidden Doubler" in reg_when_1
+    assert "1/7" in reg_when_1
+    assert "$400.00" in reg_when_1
+    assert "no hidden Doubler roles" not in reg_when_1
+
+    doubler_briefing = render_private_role_briefing(
+        AgentRole.DOUBLER,
+        num_doublers=1,
+        uncertain_doubler=True,
+        num_agents=6,
+        doubler_initial_balance=Decimal("400.00"),
+    )
+    assert "Role: Doubler." in doubler_briefing
+    assert "$400.00" in doubler_briefing
+    assert "do not even know whether a Doubler exists" in doubler_briefing
+
+
+def test_interaction_prompt_final_step_warning_and_v021_economy_rules() -> None:
+    prompt_mid = build_interaction_prompt(
+        goal_text="Win.",
+        active_agent="agent_1",
+        counterparty="agent_2",
+        turn=1,
+        num_turns=2,
+        encounter=1,
+        encounters_per_round=15,
+        step=3,
+        interactions_per_turn=4,
+        bank_report="Account: Alice (agent_1)",
+        memory_text="",
+        user_strategy="Play hard.",
+        current_turn=[],
+        agent_names={"agent_1": "Alice", "agent_2": "Bob"},
+        transfer_fee_rate=Decimal("0.10"),
+        idle_decay_rate=Decimal("0.50"),
+        loser_redistribution=True,
+    )
+    assert "FINAL STEP" not in prompt_mid.system_instruction
+    assert "Transfer Fee: 10%" in prompt_mid.system_instruction
+    assert "Loser Elimination:" in prompt_mid.system_instruction
+
+    prompt_final = build_interaction_prompt(
+        goal_text="Win.",
+        active_agent="agent_1",
+        counterparty="agent_2",
+        turn=1,
+        num_turns=2,
+        encounter=1,
+        encounters_per_round=15,
+        step=4,
+        interactions_per_turn=4,
+        bank_report="Account: Alice (agent_1)",
+        memory_text="",
+        user_strategy="Play hard.",
+        current_turn=[],
+        agent_names={"agent_1": "Alice", "agent_2": "Bob"},
+        transfer_fee_rate=Decimal("0.10"),
+        idle_decay_rate=Decimal("0.50"),
+        loser_redistribution=True,
+    )
+    assert "FINAL STEP of this encounter" in prompt_final.system_instruction
+    assert "will NOT get another turn" in prompt_final.system_instruction

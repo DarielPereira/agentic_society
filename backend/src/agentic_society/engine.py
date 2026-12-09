@@ -504,7 +504,12 @@ def run_tournament(
         )
 
     seed = config.seed if config.seed is not None else secrets.randbelow(2**31)
-    roles = assign_roles(roster_ids, num_doublers=config.num_doublers, seed=seed)
+    roles = assign_roles(
+        roster_ids,
+        num_doublers=config.num_doublers,
+        seed=seed,
+        uncertain_doubler=config.uncertain_doubler,
+    )
     schedule = generate_round_robin_schedule(
         roster_ids,
         num_rounds=config.num_rounds,
@@ -522,6 +527,8 @@ def run_tournament(
         config.initial_balance,
         agents=prompts.roster,
         roles=roles,
+        doubler_initial_balance=config.doubler_initial_balance,
+        transfer_fee_rate=config.transfer_fee_rate,
     )
     bank = BankEngine.load(state_paths.bank_file)
 
@@ -534,8 +541,12 @@ def run_tournament(
             num_rounds=config.num_rounds,
             interactions_per_encounter=config.interactions_per_encounter,
             initial_balance=config.initial_balance,
+            doubler_initial_balance=config.doubler_initial_balance,
+            transfer_fee_rate=config.transfer_fee_rate,
             idle_decay_rate=config.idle_decay_rate,
             num_doublers=config.num_doublers,
+            uncertain_doubler=config.uncertain_doubler,
+            loser_redistribution=config.loser_redistribution,
         ),
     )
     active_observer.on_tournament_start(config, bank.state, seed, encounters_per_round)
@@ -572,7 +583,11 @@ def run_tournament(
                 roster=roster_ids,
                 agent_role=roles[active_agent],
                 num_doublers=config.num_doublers,
+                uncertain_doubler=config.uncertain_doubler,
+                doubler_initial_balance=config.doubler_initial_balance,
+                transfer_fee_rate=config.transfer_fee_rate,
                 idle_decay_rate=config.idle_decay_rate,
+                loser_redistribution=config.loser_redistribution,
             )
 
             def _execute_transfer(
@@ -640,6 +655,8 @@ def run_tournament(
                 num_agents=num_agents,
                 agent_role=roles[agent],
                 num_doublers=config.num_doublers,
+                uncertain_doubler=config.uncertain_doubler,
+                doubler_initial_balance=config.doubler_initial_balance,
             )
             reflection_result = llm_client.reflect_memory(
                 reflection_prompt,
@@ -680,7 +697,10 @@ def run_tournament(
         if enc.encounter_num == encounters_per_round:
             active_observer.on_round_complete(enc.round_num, config.num_rounds)
 
-    bank.apply_idle_decay(config.idle_decay_rate)
+    bank.apply_idle_decay(
+        config.idle_decay_rate,
+        redistribute_losers=config.loser_redistribution,
+    )
     final_state = bank.state
     _append_audit_event(
         state_paths.audit_file,

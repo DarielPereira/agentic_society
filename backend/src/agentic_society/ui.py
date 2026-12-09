@@ -212,11 +212,18 @@ class RichTournamentObserver:
             for aid, role in bank_state.roles.items()
             if role == AgentRole.DOUBLER
         ]
-        doubler_summary = ", ".join(doublers) if doublers else "None"
+        if doublers:
+            doubler_summary = ", ".join(doublers)
+        elif config.uncertain_doubler and config.num_doublers == 1:
+            doubler_summary = "None (uncertain draw)"
+        else:
+            doubler_summary = "None"
         roster_summary = ", ".join(
             format_agent_label(aid, bank_state.agent_names) for aid in bank_state.accounts
         )
         decay_pct = int(config.idle_decay_rate * 100)
+        fee_pct = int(config.transfer_fee_rate * 100)
+        elim_label = "ON (tied losers -> $0 split)" if config.loser_redistribution else "OFF"
         lines = [
             f"Mode: {self._mode_label}  |  Model: {config.gemini_model}  |  Seed: {seed}",
             (
@@ -225,8 +232,13 @@ class RichTournamentObserver:
                 f"{config.interactions_per_encounter} steps"
             ),
             (
-                f"Starting Balance: ${config.initial_balance:.2f}/agent "
-                f"(Pool: ${bank_state.total_money:.2f})  |  Idle Decay: {decay_pct}%"
+                f"Starting: ${config.initial_balance:.2f} Regular / "
+                f"${config.doubler_initial_balance:.2f} Doubler "
+                f"(Pool: ${bank_state.total_money:.2f})"
+            ),
+            (
+                f"Economy: Transfer Fee: {fee_pct}%  |  Idle Decay: {decay_pct}%  |  "
+                f"Loser Split: {elim_label}"
             ),
             f"Hidden Roles (Spectator View) -- Doubler: {doubler_summary}",
             f"Roster: {roster_summary}",
@@ -235,7 +247,7 @@ class RichTournamentObserver:
         self._console.print(
             Panel(
                 Text("\n".join(lines)),
-                title="Agentic Society - Multi-Agent Tournament (v0.2)",
+                title="Agentic Society - Multi-Agent Tournament (v0.2.1)",
                 border_style="bright_blue",
                 box=box.ASCII,
             )
@@ -269,19 +281,30 @@ class RichTournamentObserver:
         speaker_label = format_agent_label(interaction.speaker, agent_names)
         counterparty_label = format_agent_label(counterparty, agent_names)
 
+        def _format_sent_detail(ev_amount: str, fee_amount: str | None, minted: str | None) -> str:
+            parts: list[str] = []
+            amt = Decimal(ev_amount)
+            fee = Decimal(fee_amount) if fee_amount is not None else Decimal("0.00")
+            bonus = Decimal(minted) if minted is not None else Decimal("0.00")
+            if fee_amount is not None:
+                parts.append(f"-fee ${fee_amount}")
+            if minted is not None:
+                parts.append(f"+${minted} Doubler bonus")
+            if not parts:
+                return ""
+            credited = (amt - fee + bonus).quantize(CENT)
+            return f" ({', '.join(parts)} -> ${credited:.2f})"
+
         if self._compact:
             if interaction.tool_event is not None:
                 ev = interaction.tool_event
                 sender_label = format_agent_label(ev.sender, agent_names)
                 recipient_label = format_agent_label(ev.recipient, agent_names)
                 if ev.status == "succeeded":
-                    bonus_note = ""
-                    if ev.minted_bonus is not None:
-                        credited = (Decimal(ev.amount) + Decimal(ev.minted_bonus)).quantize(CENT)
-                        bonus_note = f" (+${ev.minted_bonus} Doubler bonus -> ${credited:.2f})"
+                    detail_note = _format_sent_detail(ev.amount, ev.fee_amount, ev.minted_bonus)
                     self._console.print(
                         Text(
-                            f"  [Step {interaction.step}] BANK SENT ${ev.amount}{bonus_note} "
+                            f"  [Step {interaction.step}] BANK SENT ${ev.amount}{detail_note} "
                             f"({sender_label} -> {recipient_label}, tx #{ev.tx_id})",
                             style="green",
                         )
@@ -319,12 +342,9 @@ class RichTournamentObserver:
             sender_label = format_agent_label(ev.sender, agent_names)
             recipient_label = format_agent_label(ev.recipient, agent_names)
             if ev.status == "succeeded":
-                bonus_note = ""
-                if ev.minted_bonus is not None:
-                    credited = (Decimal(ev.amount) + Decimal(ev.minted_bonus)).quantize(CENT)
-                    bonus_note = f" (+${ev.minted_bonus} Doubler bonus -> ${credited:.2f})"
+                detail_note = _format_sent_detail(ev.amount, ev.fee_amount, ev.minted_bonus)
                 banner_text = Text(
-                    f"BANK EVENT: SENT ${ev.amount}{bonus_note} "
+                    f"BANK EVENT: SENT ${ev.amount}{detail_note} "
                     f"({sender_label} -> {recipient_label}, tx #{ev.tx_id})",
                     style="bold green",
                 )
@@ -417,12 +437,15 @@ class RichTournamentObserver:
         standings = rank_tournament_standings(bank_state)
         settlement = bank_state.settlement
 
+        has_redistribution = settlement is not None and settlement.loser_redistribution_applied
         table = Table(title="Tournament Leaderboard", box=box.ASCII)
         table.add_column("Rank", justify="right", style="bold")
         table.add_column("Agent", style="bold")
         table.add_column("Role")
         table.add_column("Initial (Before -> After)" if settlement else "Initial", justify="right")
         table.add_column("Received", justify="right")
+        if has_redistribution:
+            table.add_column("Redist.", justify="right")
         table.add_column("Final Total", justify="right", style="bold green")
         table.add_column("Net", justify="right")
 
@@ -433,8 +456,17 @@ class RichTournamentObserver:
             if settlement is not None:
                 entry = settlement.accounts[aid]
                 initial_col = f"${entry.initial_before:.2f} -> ${entry.initial_after:.2f}"
+                if entry.eliminated:
+                    role = f"{role} [ELIMINATED]"
+                if entry.redistribution_delta > 0:
+                    redist_col = f"+${entry.redistribution_delta:.2f}"
+                elif entry.redistribution_delta < 0:
+                    redist_col = f"-${abs(entry.redistribution_delta):.2f}"
+                else:
+                    redist_col = "$0.00"
             else:
                 initial_col = f"${acc.initial:.2f}"
+                redist_col = "$0.00"
 
             if bank_state.starting_initial is not None:
                 net_delta = (acc.total - bank_state.starting_initial[aid]).quantize(CENT)
@@ -442,15 +474,17 @@ class RichTournamentObserver:
             else:
                 net_str = "-"
 
-            table.add_row(
+            row: list[str | Text] = [
                 str(rank),
-                label,
-                role,
+                Text(label),
+                Text(role),
                 initial_col,
                 f"${acc.received:.2f}",
-                f"${acc.total:.2f}",
-                net_str,
-            )
+            ]
+            if has_redistribution:
+                row.append(redist_col)
+            row.extend([f"${acc.total:.2f}", net_str])
+            table.add_row(*row)
 
         self._console.print(table)
 
@@ -465,12 +499,17 @@ class RichTournamentObserver:
         else:
             headline = f"Top Tie: {', '.join(top_agents)} (${top_total:.2f} each)"
 
-        self._console.print(
-            Text(
-                f"{headline} | Seed: {seed} | Transfers: {len(bank_state.transfers)} | "
-                f"Doubler Minted: ${bank_state.total_minted_bonus:.2f} | "
-                f"Idle Decayed: ${bank_state.total_decayed:.2f} | "
-                f"Final Pool: ${bank_state.total_money:.2f}",
-                style="bold",
-            )
-        )
+        summary_parts = [
+            headline,
+            f"Seed: {seed}",
+            f"Transfers: {len(bank_state.transfers)}",
+            f"Doubler Minted: ${bank_state.total_minted_bonus:.2f}",
+        ]
+        if bank_state.total_fees_burned > 0 or bank_state.transfer_fee_rate > 0:
+            summary_parts.append(f"Fees Burned: ${bank_state.total_fees_burned:.2f}")
+        summary_parts.append(f"Idle Decayed: ${bank_state.total_decayed:.2f}")
+        if settlement is not None and settlement.loser_redistribution_applied:
+            summary_parts.append(f"Forfeited Split: ${settlement.forfeited_pool:.2f}")
+        summary_parts.append(f"Final Pool: ${bank_state.total_money:.2f}")
+
+        self._console.print(Text(" | ".join(summary_parts), style="bold"))

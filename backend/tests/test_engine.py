@@ -693,3 +693,93 @@ def test_run_tournament_seed_reproducibility_and_odd_agent_count(tmp_path: Path)
     r_auto = run_tournament(cfg_auto, MockLLMClient())
     assert isinstance(r_auto.seed, int)
     assert r_auto.seed >= 0
+
+
+def test_run_tournament_v021_fees_doubler_capital_uncertain_draw_and_loser_split(
+    tmp_path: Path,
+) -> None:
+    from agentic_society.scheduler import assign_roles
+
+    cfg_dir = _write_tournament_config_dir(tmp_path / "config", num_agents=6)
+    roster_ids = [f"agent_{i}" for i in range(1, 7)]
+
+    # Find deterministic seeds for 0-Doubler and 1-Doubler under uncertain_doubler=True
+    zero_seed = next(
+        s
+        for s in range(100)
+        if all(
+            r == AgentRole.REGULAR
+            for r in assign_roles(
+                roster_ids, num_doublers=1, seed=s, uncertain_doubler=True
+            ).values()
+        )
+    )
+    one_seed = next(
+        s
+        for s in range(100)
+        if any(
+            r == AgentRole.DOUBLER
+            for r in assign_roles(
+                roster_ids, num_doublers=1, seed=s, uncertain_doubler=True
+            ).values()
+        )
+    )
+
+    # 1. Run with 1 Doubler drawn ($400 start, 10% fee, loser elimination)
+    cfg_one = TournamentConfig(
+        num_rounds=1,
+        interactions_per_encounter=2,
+        initial_balance=Decimal("1000.00"),
+        doubler_initial_balance=Decimal("400.00"),
+        transfer_fee_rate=Decimal("0.10"),
+        idle_decay_rate=Decimal("0.50"),
+        num_doublers=1,
+        uncertain_doubler=True,
+        loser_redistribution=True,
+        seed=one_seed,
+        interaction_delay_sec=0.0,
+        config_dir=cfg_dir,
+        state_dir=tmp_path / "state_one",
+    )
+    res_one = run_tournament(cfg_one, MockLLMClient())
+    doubler_id = next(aid for aid, r in res_one.roles.items() if r == AgentRole.DOUBLER)
+    assert res_one.bank_state.starting_initial is not None
+    assert res_one.bank_state.starting_initial[doubler_id] == Decimal("400.00")
+    for aid in roster_ids:
+        if aid != doubler_id:
+            assert res_one.bank_state.starting_initial[aid] == Decimal("1000.00")
+    assert res_one.bank_state.transfer_fee_rate == Decimal("0.10")
+    assert res_one.bank_state.total_fees_burned > Decimal("0.00")
+    assert res_one.bank_state.settlement is not None
+    assert res_one.bank_state.settlement.loser_redistribution_applied is True
+    assert any(entry.eliminated for entry in res_one.bank_state.settlement.accounts.values())
+    res_one.bank_state.verify_conservation()
+
+    # 2. Run with 0 Doublers drawn under uncertain_doubler=True:
+    # Regulars MUST NOT be told "no hidden Doubler"
+    cfg_zero = cfg_one.model_copy(update={"seed": zero_seed, "state_dir": tmp_path / "state_zero"})
+    res_zero = run_tournament(cfg_zero, MockLLMClient())
+    assert all(r == AgentRole.REGULAR for r in res_zero.roles.values())
+    assert res_zero.bank_state.starting_initial == {aid: Decimal("1000.00") for aid in roster_ids}
+    res_zero.bank_state.verify_conservation()
+
+    adapter: TypeAdapter[AuditEvent] = TypeAdapter(AuditEvent)
+    zero_events = [
+        adapter.validate_json(line)
+        for line in (tmp_path / "state_zero" / "match_audit.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    ]
+    setup_ev = zero_events[0]
+    assert isinstance(setup_ev, TournamentSetupAuditEvent)
+    assert setup_ev.uncertain_doubler is True
+    assert setup_ev.transfer_fee_rate == Decimal("0.10")
+    assert setup_ev.doubler_initial_balance == Decimal("400.00")
+    assert setup_ev.loser_redistribution is True
+
+    interaction_evs = [ev for ev in zero_events if isinstance(ev, InteractionAuditEvent)]
+    assert any("FINAL STEP of this encounter" in (ev.prompt_sent or "") for ev in interaction_evs)
+    for ev in interaction_evs:
+        assert ev.prompt_sent is not None
+        assert "AT MOST 1 hidden Doubler" in ev.prompt_sent
+        assert "no hidden Doubler roles" not in ev.prompt_sent
