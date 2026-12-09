@@ -338,3 +338,49 @@ def test_repo_default_six_agent_config_and_env_example_smoke_run(tmp_path: Path)
     assert bank.total_minted_bonus > Decimal("0.00")
     assert bank.total_decayed > Decimal("0.00")
     bank.verify_conservation()
+
+
+def test_resolve_runtime_settings_v021_economy_flags_and_env_precedence(tmp_path: Path) -> None:
+    repo = _create_sample_repo(tmp_path / "repo")
+    (repo / ".env").write_text(
+        "TRANSFER_FEE_RATE=0.15\n"
+        "DOUBLER_INITIAL_BALANCE=350.00\n"
+        "UNCERTAIN_DOUBLER=false\n"
+        "LOSER_REDISTRIBUTION=false\n",
+        encoding="utf-8",
+    )
+
+    from_dotenv = resolve_runtime_settings(["--mock"], env={}, cwd=repo)
+    assert from_dotenv.config.transfer_fee_rate == Decimal("0.15")
+    assert from_dotenv.config.doubler_initial_balance == Decimal("350.00")
+    assert from_dotenv.config.uncertain_doubler is False
+    assert from_dotenv.config.loser_redistribution is False
+
+    # CLI flags override .env / OS env
+    from_cli = resolve_runtime_settings(
+        [
+            "--mock",
+            "--transfer-fee",
+            "0.20",
+            "--doubler-initial-balance",
+            "300.00",
+            "--guaranteed-doubler",
+            "--no-loser-redistribution",
+        ],
+        env={
+            "TRANSFER_FEE_RATE": "0.05",
+            "UNCERTAIN_DOUBLER": "true",
+            "LOSER_REDISTRIBUTION": "true",
+        },
+        cwd=repo,
+    )
+    assert from_cli.config.transfer_fee_rate == Decimal("0.20")
+    assert from_cli.config.doubler_initial_balance == Decimal("300.00")
+    assert from_cli.config.uncertain_doubler is False
+    assert from_cli.config.loser_redistribution is False
+
+    # Invalid boolean env and out-of-range fee rejected cleanly
+    with pytest.raises(ValueError, match="LOSER_REDISTRIBUTION"):
+        resolve_runtime_settings([], env={"LOSER_REDISTRIBUTION": "maybe"}, cwd=repo)
+    with pytest.raises(ValueError, match="TRANSFER_FEE_RATE"):
+        resolve_runtime_settings([], env={"TRANSFER_FEE_RATE": "0.75"}, cwd=repo)

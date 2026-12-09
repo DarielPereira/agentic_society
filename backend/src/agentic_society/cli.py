@@ -19,6 +19,7 @@ from agentic_society.models import (
     TournamentConfig,
     parse_decay_rate,
     parse_positive_money,
+    parse_transfer_fee_rate,
 )
 from agentic_society.ui import RichTournamentObserver
 
@@ -88,7 +89,25 @@ def build_parser() -> argparse.ArgumentParser:
         "--initial-balance",
         type=str,
         default=None,
-        help="Starting initial balance per agent (INITIAL_BALANCE, default: 1000.00).",
+        help="Starting initial balance per Regular agent (INITIAL_BALANCE, default: 1000.00).",
+    )
+    parser.add_argument(
+        "--doubler-initial-balance",
+        type=str,
+        default=None,
+        help=(
+            "Starting initial balance for a hidden Doubler agent "
+            "(DOUBLER_INITIAL_BALANCE, default: 400.00)."
+        ),
+    )
+    parser.add_argument(
+        "--transfer-fee",
+        type=str,
+        default=None,
+        help=(
+            "Burned transfer fee rate on every transfer "
+            "(TRANSFER_FEE_RATE, 0.00-0.50, default: 0.10)."
+        ),
     )
     parser.add_argument(
         "--decay-rate",
@@ -104,6 +123,22 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=None,
         help="Number of hidden Doubler roles assigned (NUM_DOUBLERS, default: 1).",
+    )
+    parser.add_argument(
+        "--guaranteed-doubler",
+        action="store_true",
+        help=(
+            "Guarantee exact NUM_DOUBLERS count instead of uniform 1/(N+1) uncertain "
+            "Doubler existence (UNCERTAIN_DOUBLER=false)."
+        ),
+    )
+    parser.add_argument(
+        "--no-loser-redistribution",
+        action="store_true",
+        help=(
+            "Disable end-of-match tied-loser(s) elimination and survivor split "
+            "(LOSER_REDISTRIBUTION=false)."
+        ),
     )
     parser.add_argument(
         "--seed",
@@ -222,6 +257,26 @@ def _parse_decay_env(name: str, raw: str | None, default: Decimal) -> Decimal:
         raise ValueError(f"Invalid decay rate for {name}: {raw!r} ({exc}).") from exc
 
 
+def _parse_transfer_fee_env(name: str, raw: str | None, default: Decimal) -> Decimal:
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return parse_transfer_fee_rate(raw)
+    except ValueError as exc:
+        raise ValueError(f"Invalid transfer fee rate for {name}: {raw!r} ({exc}).") from exc
+
+
+def _parse_bool_env(name: str, raw: str | None, default: bool) -> bool:
+    if raw is None or not raw.strip():
+        return default
+    normalized = raw.strip().lower()
+    if normalized in ("1", "true", "yes", "on"):
+        return True
+    if normalized in ("0", "false", "no", "off"):
+        return False
+    raise ValueError(f"Invalid boolean for {name}: {raw!r} (expected true/false).")
+
+
 def _parse_agent_ids_flag(raw: str | None) -> list[str] | None:
     if raw is None:
         return None
@@ -278,6 +333,26 @@ def resolve_runtime_settings(
             "INITIAL_BALANCE", merged_env.get("INITIAL_BALANCE"), defaults.initial_balance
         )
     )
+    doubler_initial_balance = (
+        _parse_decimal_env(
+            "--doubler-initial-balance",
+            args.doubler_initial_balance,
+            defaults.doubler_initial_balance,
+        )
+        if args.doubler_initial_balance is not None
+        else _parse_decimal_env(
+            "DOUBLER_INITIAL_BALANCE",
+            merged_env.get("DOUBLER_INITIAL_BALANCE"),
+            defaults.doubler_initial_balance,
+        )
+    )
+    transfer_fee_rate = (
+        _parse_transfer_fee_env("--transfer-fee", args.transfer_fee, defaults.transfer_fee_rate)
+        if args.transfer_fee is not None
+        else _parse_transfer_fee_env(
+            "TRANSFER_FEE_RATE", merged_env.get("TRANSFER_FEE_RATE"), defaults.transfer_fee_rate
+        )
+    )
     idle_decay_rate = (
         _parse_decay_env("--decay-rate", args.decay_rate, defaults.idle_decay_rate)
         if args.decay_rate is not None
@@ -290,6 +365,22 @@ def resolve_runtime_settings(
         if args.doublers is not None
         else _parse_int_env("NUM_DOUBLERS", merged_env.get("NUM_DOUBLERS"), defaults.num_doublers)
     )
+    if args.guaranteed_doubler:
+        uncertain_doubler = False
+    else:
+        uncertain_doubler = _parse_bool_env(
+            "UNCERTAIN_DOUBLER",
+            merged_env.get("UNCERTAIN_DOUBLER"),
+            num_doublers == 1,
+        )
+    if args.no_loser_redistribution:
+        loser_redistribution = False
+    else:
+        loser_redistribution = _parse_bool_env(
+            "LOSER_REDISTRIBUTION",
+            merged_env.get("LOSER_REDISTRIBUTION"),
+            defaults.loser_redistribution,
+        )
     seed = (
         args.seed
         if args.seed is not None
@@ -320,9 +411,12 @@ def resolve_runtime_settings(
         num_rounds=num_rounds,
         interactions_per_encounter=interactions_per_encounter,
         initial_balance=initial_balance,
+        doubler_initial_balance=doubler_initial_balance,
+        transfer_fee_rate=transfer_fee_rate,
         idle_decay_rate=idle_decay_rate,
         num_doublers=num_doublers,
-        uncertain_doubler=(num_doublers == 1),
+        uncertain_doubler=uncertain_doubler,
+        loser_redistribution=loser_redistribution,
         seed=seed,
         num_agents=args.num_agents,
         agent_ids=agent_ids,
