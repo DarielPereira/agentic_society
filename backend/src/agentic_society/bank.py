@@ -350,10 +350,7 @@ def render_agent_report(
     ]
     if state.transfer_fee_rate > ZERO:
         fee_pct = int(state.transfer_fee_rate * 100)
-        lines.append(
-            f"Transfer Fee: {fee_pct}% burned on every transfer "
-            "(1:1 swaps of Received Balance lose money for both sides)."
-        )
+        lines.append(f"Transfer Fee: {fee_pct}% burned on every transfer.")
     if decay_rate is not None:
         parsed_rate = parse_decay_rate(decay_rate)
         decay_pct = int(parsed_rate * 100)

@@ -97,7 +97,7 @@ Precedence is strictly **CLI flags > OS environment variables > `.env` file > bu
 
 ### Tournament Roster & Strategy Prompts (`config/`)
 Edit these files before starting a tournament (or point `--config-dir` at a custom folder):
-- `config/goal.md` — Global tournament objective, competitive deception framing, fee/decay/Doubler/elimination rules, Fog of War, and tool instructions
+- `config/goal.md` — Global tournament objective, neutral economy/role/elimination rules, Fog of War, and tool instructions
 - `config/roster.json` — Ordered `(id, short_name, prompt_file)` roster manifest (2–10 agents)
 - `config/agents/agent_1.md` .. `agent_6.md` — Six sharply contrasting personas:
   - **Alice (`agent_1`)** — *The Ruthless Shark* (aggressive predator & bluffer)
