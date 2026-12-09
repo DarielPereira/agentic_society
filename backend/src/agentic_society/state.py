@@ -20,6 +20,7 @@ from agentic_society.models import (
     BankState,
     parse_agent_id,
     parse_positive_money,
+    parse_transfer_fee_rate,
 )
 
 
@@ -175,9 +176,17 @@ def initialize_match_state(
     *,
     agents: Sequence[AgentProfile | str] | None = None,
     roles: Mapping[str, AgentRole] | None = None,
+    doubler_initial_balance: object | None = None,
+    transfer_fee_rate: object = ZERO,
 ) -> StatePaths:
     """Create or reset all runtime match/tournament state files under `state_dir`."""
     validated_balance = parse_positive_money(initial_balance)
+    validated_doubler_balance = (
+        parse_positive_money(doubler_initial_balance)
+        if doubler_initial_balance is not None
+        else validated_balance
+    )
+    validated_fee_rate = parse_transfer_fee_rate(transfer_fee_rate)
 
     if agents is None:
         profiles = [AgentProfile(id=aid, short_name=aid) for aid in ALL_AGENTS]
@@ -188,14 +197,28 @@ def initialize_match_state(
         paths = StatePaths.for_agents(state_dir, [profile.id for profile in profiles])
         is_multi_agent = True
 
+    resolved_roles = (
+        dict(roles)
+        if roles is not None
+        else {profile.id: AgentRole.REGULAR for profile in profiles}
+    )
+
+    def _starting_for(agent_id: str) -> object:
+        if resolved_roles.get(agent_id) == AgentRole.DOUBLER:
+            return validated_doubler_balance
+        return validated_balance
+
+    starting_map = {profile.id: _starting_for(profile.id) for profile in profiles}
+
     initial_bank = BankState(
         accounts={
-            profile.id: AccountBalance(initial=validated_balance, received=ZERO)
+            profile.id: AccountBalance(initial=starting_map[profile.id], received=ZERO)
             for profile in profiles
         },
         roles=dict(roles) if roles is not None else {},
         agent_names={profile.id: profile.short_name for profile in profiles},
-        starting_initial={profile.id: validated_balance for profile in profiles},
+        starting_initial=starting_map,
+        transfer_fee_rate=validated_fee_rate,
         transfers=[],
     )
 
