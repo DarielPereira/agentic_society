@@ -1,6 +1,6 @@
 # Spec 008: v0.2.1 Tournament Economy Rebalance, Loser Redistribution & Aggressive Personas
 
-- **Status**: Approved
+- **Status**: In Progress
 - **Branch**: `feat/008-v021-game-rebalance-and-personas`
 - **Owner**: DarielPereira
 
