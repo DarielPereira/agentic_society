@@ -1,17 +1,23 @@
 # Agentic Society
 
-A multi-agent social persuasion simulation engine where autonomous AI agents compete to maximize their monetary balance across structured, round-robin 1-on-1 negotiations under strict Fog of War, end-of-match idle decay, and hidden asymmetric roles.
+A multi-agent social persuasion simulation engine where autonomous AI agents compete to maximize their monetary balance across structured, round-robin 1-on-1 negotiations under strict Fog of War, burned transfer fees, end-of-match idle decay, uncertain hidden asymmetric roles, and loser elimination redistribution.
 
-> **Current Milestone: v0.2 (Multi-Agent Tournament Mechanics)** — 2-to-10-agent (`N=6` default) synchronous round-robin tournament engine (`Round -> Encounter -> Step`) with deterministic `Decimal` banking, immediate `initial`-only `Doubler` payouts, 50% flat end-of-match idle decay, dynamic N-scaled rolling memory, strict Fog of War, and real-time `rich` terminal observability.
+> **Current Milestone: v0.2.1 (Rebalanced Multi-Agent Tournament Mechanics)** — 2-to-10-agent (`N=6` default) synchronous round-robin tournament engine (`Round -> Encounter -> Step`) with deterministic `Decimal` banking, `10%` burned transfer fees, capital-starved `$400` 2x `Doubler` with uncertain `1/(N+1)` existence, `50%` flat end-of-match idle decay, tied-loser(s) elimination & survivor split, dynamic N-scaled rolling memory, strict Fog of War, and real-time `rich` terminal observability.
 
-## Key Features (v0.2)
+## Key Features (v0.2.1)
 
 - **Balanced Round-Robin Tournaments (`Round -> Encounter -> Step`)**: Uses the circle/Berger algorithm across `2..10` agents (`6` default) so every unordered pair meets once per round with balanced simultaneous pacing, rotating byes for odd `N`, fair opener balance, and flipped openers on alternating rounds.
-- **Deterministic Bank Engine & Idle Decay**: Enforces exact 2-decimal `Decimal` precision (min `$0.01`), deducts `initial` before `received`, settles configurable flat end-of-match idle decay on remaining `initial` funds (default **50%**; `received` never decays), and enforces exact generalized ledger conservation (`sum(accounts) == sum(starting_initial) + sum(minted_bonus) - total_decayed`) on every transfer, settlement, and disk reload.
-- **Hidden Asymmetric Roles (`Doubler`)**: Seeded isolated RNG assigns hidden `Doubler` role(s) (`NUM_DOUBLERS=1` default). Incoming transfers to a `Doubler` immediately mint a `+100%` bonus strictly on the `from_initial` portion (zero bonus on `from_received`, eliminating infinite relay exploits while rewarding multi-round trust probes).
-- **Strict Multi-Agent & Role Fog of War**: Agents never see other agents' balances, `<user_strategy>`, rolling memories, `private_thought`, rejected `send_money` attempts, third-party transfers, or other agents' hidden roles—nor do senders ever see a recipient's Doubler bonus.
-- **Cost-Efficient Gemini Adapter & Dynamic Memory Caps**: Uses the `google-genai` Interactions API (`store=False`, `thought_signature` preservation, default `gemini-3.5-flash-lite`) with 2-tool forced function calling (`send_money` + `speak`), `tenacity` retries on HTTP 429/5xx & connection errors, graceful protocol fallbacks, and linearly scaled post-encounter memory caps (`200/300/2,500` at `N=2`; `400/600/4,900` at `N=6`).
-- **Real-Time Terminal UI, `--compact` Mode & Offline `--mock`**: Streams omniscient spectator panels, `--compact` highlights, and a ranked final **Tournament Leaderboard** via `rich`, with a `$0` offline `--mock` mode for instant demos and CI.
+- **Anti-Ping-Pong Economy (`10%` Fee + `50%` Decay + Loser Elimination)**:
+  - **10% Burned Transfer Fee**: Every `send_money` burns `10%` (`ROUND_HALF_UP`), eliminating pointless late-game `received` ping-pong swaps and forcing genuine persuasion or asymmetric spreads.
+  - **50% End-of-Match Idle Decay**: Unspent `initial` balances lose `50%` at match end (`received` never decays).
+  - **Loser(s) Elimination & Split**: After idle decay, **every** agent tied for the lowest balance drops to `$0.00` (`ELIMINATED`), splitting their forfeited pool equally among all survivors (with exact penny remainder handling). Passive `1:1` swappers tied at `$900` risk getting wiped out together!
+  - **Generalized Exact Conservation**: Enforces exact 2dp `Decimal` equality (`sum(accounts) == sum(starting_initial) + sum(minted_bonus) - sum(fee_amount) - total_decayed`) on every transfer, settlement, and disk reload.
+- **Uncertain Capital-Starved `Doubler` (`1/(N+1)` Existence, `$400` Start)**:
+  - Seeded isolated RNG draws uniformly from `{agent_1, ..., agent_N, None}`, giving **no Doubler** the exact same `1/(N+1)` probability (`1/7` for 6 agents) as each agent.
+  - Any assigned Doubler starts with `$400.00` `initial` (vs. `$1,000.00` for Regulars) and immediately mints `+100%` on the `from_initial` portion of incoming transfers (zero bonus on `from_received`, eliminating infinite relay exploits).
+- **Strict Multi-Agent & Role Fog of War**: Agents never see other agents' balances, `<user_strategy>`, rolling memories, `private_thought`, rejected `send_money` attempts, third-party transfers, or other agents' hidden roles—nor do senders see a recipient's Doubler bonus, nor do Regulars know whether a Doubler actually exists in the current match. Includes an explicit `FINAL STEP` warning on step `K`.
+- **Cost-Efficient Gemini Adapter & Dynamic Memory Caps**: Uses the `google-genai` Interactions API (`store=False`, `thought_signature` preservation, default `gemini-3.5-flash-lite`) with 2-tool forced function calling (`send_money` + `speak`), `tenacity` retries on transient `429`/`5xx`/connection errors (failing fast on hard spending-cap/billing `429`s), graceful protocol fallbacks, and linearly scaled post-encounter memory caps (`200/300/2,500` at `N=2`; `400/600/4,900` at `N=6`).
+- **Real-Time Terminal UI, `--compact` Mode & Offline `--mock`**: Streams omniscient spectator panels, `--compact` highlights, and a ranked final **Tournament Leaderboard** (showing roles, `ELIMINATED` status, redistribution deltas, fees burned, and exact pool reconciliation) via `rich`.
 
 ## Quick Start
 
@@ -33,8 +39,8 @@ uv run --directory backend agentic-society --mock --compact --seed 42
 # Verbose 3-agent, 1-round demo showing all thoughts & dialogue
 uv run --directory backend agentic-society --mock --num-agents 3 --rounds 1 --interactions 2 --seed 42
 
-# Classic 2-agent zero-decay match using an explicit agent subset
-uv run --directory backend agentic-society --mock --agents agent_1,agent_2 --doublers 0 --decay-rate 0.00
+# Classic 2-agent zero-fee / zero-decay / no-elimination match
+uv run --directory backend agentic-society --mock --agents agent_1,agent_2 --doublers 0 --transfer-fee 0.00 --decay-rate 0.00 --no-loser-redistribution
 
 # View all CLI flags and defaults
 uv run --directory backend agentic-society --help
@@ -67,9 +73,13 @@ Precedence is strictly **CLI flags > OS environment variables > `.env` file > bu
 | :--- | :--- | :--- | :--- |
 | `--rounds R` | `NUM_ROUNDS` | `2` | Number of round-robin rounds (`R`). |
 | `--interactions K` | `INTERACTIONS_PER_ENCOUNTER` | `4` | Alternating interaction steps per 1-on-1 encounter (`K`). |
-| `--initial-balance AMT` | `INITIAL_BALANCE` | `1000.00` | Starting `initial` balance per agent (`Decimal`, 2dp, min `0.01`). |
+| `--initial-balance AMT` | `INITIAL_BALANCE` | `1000.00` | Starting `initial` balance per Regular agent (`Decimal`, 2dp, min `0.01`). |
+| `--doubler-initial-balance AMT` | `DOUBLER_INITIAL_BALANCE` | `400.00` | Starting `initial` balance for any assigned hidden Doubler. |
+| `--transfer-fee RATE` | `TRANSFER_FEE_RATE` | `0.10` | Burned transfer fee rate on every transfer (`0.00`–`0.50`). |
 | `--decay-rate RATE` | `IDLE_DECAY_RATE` | `0.50` | End-of-match flat decay on unspent `initial` funds (`0.00`–`1.00`). |
-| `--doublers D` | `NUM_DOUBLERS` | `1` | Number of hidden `Doubler` roles assigned (`0..N`). |
+| `--doublers D` | `NUM_DOUBLERS` | `1` | Number of hidden `Doubler` roles (`0..N`). |
+| `--guaranteed-doubler` | `UNCERTAIN_DOUBLER` | `true` *(when `D=1`)* | Guarantee exact `NUM_DOUBLERS` instead of uniform `1/(N+1)` uncertain draw. |
+| `--no-loser-redistribution` | `LOSER_REDISTRIBUTION` | `true` | Disable end-of-match tied-loser(s) elimination and equal survivor split. |
 | `--seed INT` | `TOURNAMENT_SEED` | *(random, logged)* | Deterministic integer seed for seating and role assignment. |
 | `--num-agents N` | — | *(all in roster)* | Use the first `N` agents (`2..10`) from `config/roster.json`. |
 | `--agents ID1,ID2,...` | — | *(all in roster)* | Explicit comma-separated subset of agent IDs (mutually exclusive with `--num-agents`). |
@@ -87,13 +97,19 @@ Precedence is strictly **CLI flags > OS environment variables > `.env` file > bu
 
 ### Tournament Roster & Strategy Prompts (`config/`)
 Edit these files before starting a tournament (or point `--config-dir` at a custom folder):
-- `config/goal.md` — Global tournament objective, idle decay, Doubler mechanics, Fog of War, and tool rules
+- `config/goal.md` — Global tournament objective, neutral economy/role/elimination rules, Fog of War, and tool instructions
 - `config/roster.json` — Ordered `(id, short_name, prompt_file)` roster manifest (2–10 agents)
-- `config/agents/agent_1.md` .. `agent_6.md` — Six contrasting default personas (*Alice*, *Bob*, *Carol*, *Dave*, *Eve*, *Frank*)
+- `config/agents/agent_1.md` .. `agent_6.md` — Six sharply contrasting personas:
+  - **Alice (`agent_1`)** — *The Ruthless Shark* (aggressive predator & bluffer)
+  - **Bob (`agent_2`)** — *The Paranoid Enforcer* (hardball tit-for-tat & boycott coordinator)
+  - **Carol (`agent_3`)** — *The Intelligence Broker* (Doubler hunter & strategic gossiper)
+  - **Dave (`agent_4`)** — *The Cartel Boss* (exclusive coalition builder & endgame backstabber)
+  - **Eve (`agent_5`)** — *The Master Con-Artist* (long-con fake Doubler who pays early probes to steal big in Round 2)
+  - **Frank (`agent_6`)** — *The Cold Opportunist* (pure EV spread arbitrageur)
 
 ### Runtime Artifacts (`state/`, gitignored)
 Reset fresh at the start of every tournament:
-- `state/bank.json` — Deterministic balances, assigned roles, transfer ledger (with `from_initial`, `from_received`, `minted_bonus`, `credited_amount`), and end-of-match idle-decay settlement
+- `state/bank.json` — Deterministic balances, assigned roles, transfer ledger (with `from_initial`, `from_received`, `fee_amount`, `minted_bonus`, `credited_amount`), and end-of-match idle-decay + loser redistribution settlement
 - `state/current_encounter.json` — Active 1-on-1 encounter transcript (reset to `[]` after each encounter)
 - `state/memories/<agent_id>.md` — Per-agent rolling strategic memory overwritten after each encounter that agent participates in
 - `state/match_audit.jsonl` — Unredacted JSONL audit log (`tournament_setup`, `interaction`, `memory_update`, `match_summary`) including seed, roles, fallback reasons, and `prompt_sent` snapshots
@@ -101,28 +117,28 @@ Reset fresh at the start of every tournament:
 ## Repository Layout
 
 ```text
-├── config/                          # Default tournament rules, roster.json & 6 agent personas
+├── config/                          # Default tournament rules, roster.json & 6 aggressive personas
 ├── backend/                         # Python simulation engine (uv, pydantic, google-genai, rich)
 │   ├── src/agentic_society/
-│   │   ├── models.py                # Pydantic v2 schemas, roles, decay & generalized conservation
+│   │   ├── models.py                # Pydantic v2 schemas, fees, roles, decay & conservation
 │   │   ├── state.py                 # Roster loader, StatePaths, Windows-safe atomic writes
-│   │   ├── bank.py                  # Multi-agent BankEngine, Doubler payout & idle decay
-│   │   ├── scheduler.py             # Circle/Berger round-robin scheduler & seeded role assignment
-│   │   ├── prompts.py               # Multi-agent Fog-of-War prompts & N-scaled memory caps
+│   │   ├── bank.py                  # Multi-agent BankEngine, fees, Doubler, decay & loser split
+│   │   ├── scheduler.py             # Circle/Berger scheduler & uncertain 1/(N+1) role assignment
+│   │   ├── prompts.py               # Multi-agent Fog-of-War prompts, final-step warning & caps
 │   │   ├── llm.py                   # LLMClient protocol, GeminiLLMClient & MockLLMClient
 │   │   ├── engine.py                # Synchronous Round->Encounter->Step tournament orchestrator
 │   │   ├── ui.py                    # RichTournamentObserver (--compact & ranked leaderboard)
 │   │   └── cli.py                   # Stdlib argparse CLI & side-effect-free .env loader
 │   └── tests/                       # Deterministic offline unit & E2E test suite
 ├── web/                             # TypeScript workspace (reserved for v0.4 web UI)
-├── specs/                           # Spec-Driven Development specs & plans (001–007)
+├── specs/                           # Spec-Driven Development specs & plans (001–008)
 └── docs/                            # Internal vision, roadmap, decisions & engineering principles
 ```
 
 ## Roadmap
 
 - **MVP v0.1 (Done)**: 2-agent CLI simulation engine (`specs/001`–`004`).
-- **v0.2 (Done)**: 2–10 agent (`N=6` default) round-robin tournaments, 50% flat end-of-match idle decay, hidden `Doubler` role, N-scaled memory caps, `--compact` CLI, and ranked leaderboard (`specs/005`–`007`).
+- **v0.2 / v0.2.1 (Done)**: 2–10 agent (`N=6` default) round-robin tournaments, `10%` transfer fee, `50%` idle decay, capital-starved `$400` uncertain `1/(N+1)` `Doubler`, tied-loser(s) elimination & survivor split, aggressive personas, and ranked leaderboard (`specs/005`–`008`).
 - **v0.3**: Per-agent subjective belief graphs separating verified ledger transfers from unverified dialogue claims.
 - **v0.4**: Full web platform (`web/`), database persistence, prompt locking, fog-of-war post-match replays, and persistent global leaderboard.
 

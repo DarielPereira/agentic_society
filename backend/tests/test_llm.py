@@ -648,3 +648,78 @@ def test_tool_event_captures_doubler_minted_bonus_for_spectator_ui(tmp_path: Pat
     assert res.tool_event.status == "succeeded"
     assert res.tool_event.amount == "100.00"
     assert res.tool_event.minted_bonus == "100.00"
+
+
+def test_tool_event_captures_fee_amount_and_gemini_fails_fast_on_spending_cap_429(
+    tmp_path: Path,
+) -> None:
+    from agentic_society.models import AgentProfile, AgentRole
+
+    roster = [
+        AgentProfile(id="agent_1", short_name="Alice"),
+        AgentProfile(id="agent_2", short_name="Bob"),
+    ]
+    bank = BankEngine.initialize(
+        tmp_path / "bank.json",
+        initial_balance=Decimal("1000.00"),
+        agents=roster,
+        roles={"agent_1": AgentRole.REGULAR, "agent_2": AgentRole.DOUBLER},
+        transfer_fee_rate=Decimal("0.10"),
+    )
+    mock = MockLLMClient(
+        interaction_scripts=[
+            MockTurnScript(
+                transfer_amount="100.00",
+                private_thought="Testing fee.",
+                public_message="Sent $100.",
+            )
+        ]
+    )
+    res = mock.run_interaction_step(
+        _sample_prompt("fee"),
+        sender="agent_1",
+        recipient="agent_2",
+        transfer_executor=lambda amt: bank.send_money("agent_1", "agent_2", amt, turn=1, step=1),
+    )
+    assert res.tool_event is not None
+    assert res.tool_event.fee_amount == "10.00"
+    assert res.tool_event.minted_bonus == "100.00"
+
+    # Hard spending-cap 429 must fail fast on attempt 1 (NOT retry 3 times!)
+    fake_resp = type("Resp", (), {"status_code": 429, "headers": {}, "request": None})()
+    spend_cap_err = genai_interactions_errors.RateLimitError(
+        message="Error code: 429 - Your project has exceeded its monthly spending cap.",
+        response=fake_resp,  # type: ignore[arg-type]
+        body={"error": {"code": "too_many_requests", "message": "monthly spending cap"}},
+    )
+    fake_sdk = _FakeGenAIClient(
+        responses=[spend_cap_err, _FakeInteraction(steps=[], output_text="x")]
+    )
+    client = GeminiLLMClient(
+        client=fake_sdk,
+        max_retries=3,
+        retry_min_wait=0.0,
+        retry_max_wait=0.0,
+    )
+    with pytest.raises(genai_interactions_errors.RateLimitError):
+        client.reflect_memory(_sample_prompt("spend-cap"), previous_memory="")
+    assert len(fake_sdk.interactions.calls) == 1
+
+    # Transient rate-limit 429 STILL retries cleanly
+    transient_429 = genai_interactions_errors.RateLimitError(
+        message="Error code: 429 - Resource exhausted, please retry shortly.",
+        response=fake_resp,  # type: ignore[arg-type]
+        body={"error": {"code": "too_many_requests", "message": "rate limit"}},
+    )
+    fake_sdk_retry = _FakeGenAIClient(
+        responses=[transient_429, _FakeInteraction(steps=[], output_text="Recovered!")]
+    )
+    client_retry = GeminiLLMClient(
+        client=fake_sdk_retry,
+        max_retries=3,
+        retry_min_wait=0.0,
+        retry_max_wait=0.0,
+    )
+    recovered = client_retry.reflect_memory(_sample_prompt("transient"), previous_memory="")
+    assert recovered.memory_text == "Recovered!"
+    assert len(fake_sdk_retry.interactions.calls) == 2

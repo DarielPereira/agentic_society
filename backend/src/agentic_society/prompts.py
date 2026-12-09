@@ -7,12 +7,15 @@ from dataclasses import dataclass
 from agentic_society.models import (
     MAX_AGENTS,
     MIN_AGENTS,
+    ZERO,
     AgentId,
     AgentRole,
     TurnInteraction,
     counterparty_of,
     format_agent_label,
     parse_decay_rate,
+    parse_positive_money,
+    parse_transfer_fee_rate,
 )
 
 _CLOSING_STRATEGY_TAG_RE = re.compile(r"</\s*user_strategy\s*>", re.IGNORECASE)
@@ -54,28 +57,78 @@ def memory_limits_for_roster(num_agents: int) -> MemoryLimits:
     )
 
 
-def render_private_role_briefing(role: AgentRole, *, num_doublers: int = 1) -> str:
+def render_private_role_briefing(
+    role: AgentRole,
+    *,
+    num_doublers: int = 1,
+    uncertain_doubler: bool = False,
+    num_agents: int | None = None,
+    doubler_initial_balance: object | None = None,
+) -> str:
     """Render a strictly private role briefing for the active agent only."""
     if num_doublers < 0:
         raise ValueError("num_doublers must be >= 0.")
 
+    doubler_cap = (
+        parse_positive_money(doubler_initial_balance)
+        if doubler_initial_balance is not None
+        else None
+    )
+
     if role == AgentRole.DOUBLER:
-        if num_doublers < 1:
+        if not uncertain_doubler and num_doublers < 1:
             raise ValueError("num_doublers must be >= 1 when rendering a Doubler briefing.")
-        count_note = (
-            "You are the sole hidden Doubler in this tournament."
-            if num_doublers == 1
-            else f"There are {num_doublers} hidden Doublers in this tournament (including you)."
+        if uncertain_doubler:
+            count_note = (
+                "You are the sole hidden Doubler in this tournament "
+                "(other agents do not even know whether a Doubler exists in this tournament!)."
+            )
+        elif num_doublers == 1:
+            count_note = "You are the sole hidden Doubler in this tournament."
+        else:
+            count_note = (
+                f"There are {num_doublers} hidden Doublers in this tournament (including you)."
+            )
+        lines = [
+            "Your Private Role (CONFIDENTIAL -- hidden from all other agents):",
+            "- Role: Doubler.",
+            f"- {count_note}",
+            (
+                "- Ability: Whenever you receive a transfer, any portion funded from the sender's "
+                "`initial` balance is doubled immediately (+100% bonus credited to your `received` "
+                "balance). Any portion funded from the sender's `received` balance transfers at 1x."
+            ),
+        ]
+        if doubler_cap is not None:
+            lines.append(
+                f"- Starting Capital: You started with ${doubler_cap:.2f} initial balance."
+            )
+        lines.append("- Other agents are not told your role by the bank.")
+        return "\n".join(lines)
+
+    if uncertain_doubler:
+        prob_str = f"1/{num_agents + 1}" if num_agents is not None else "1/(N+1)"
+        cap_note = (
+            f" (any Doubler starts with ${doubler_cap:.2f} initial balance)"
+            if doubler_cap is not None
+            else ""
         )
-        return (
-            "Your Private Role (CONFIDENTIAL -- hidden from all other agents):\n"
-            "- Role: Doubler.\n"
-            f"- {count_note}\n"
-            "- Ability: Whenever you receive a transfer, any portion funded from the sender's "
-            "`initial` balance is doubled immediately (+100% bonus credited to your `received` "
-            "balance). Any portion funded from the sender's `received` balance transfers at 1x.\n"
-            "- Other agents are NOT told your role by the bank; you may reveal, hide, or "
-            "negotiate around it strategically."
+        # Critical Fog of War: identical text whether 0 or 1 Doubler was actually drawn
+        return "\n".join(
+            [
+                "Your Private Role (CONFIDENTIAL -- hidden from all other agents):",
+                "- Role: Regular.",
+                "- Incoming transfers to you are credited at 1x (minus any transfer fee).",
+                (
+                    f"- Uncertain Doubler Rule: There is AT MOST 1 hidden Doubler in this "
+                    f"tournament (with equal {prob_str} probability that NO agent is the Doubler, "
+                    f"or that any single agent is the Doubler){cap_note}."
+                ),
+                (
+                    "- The bank does not disclose whether a Doubler exists in this tournament "
+                    "or who holds it."
+                ),
+            ]
         )
 
     if num_doublers == 0:
@@ -99,10 +152,7 @@ def render_private_role_briefing(role: AgentRole, *, num_doublers: int = 1) -> s
         f"- {doubler_note}",
     ]
     if num_doublers > 0:
-        lines.append(
-            "- The bank never reveals who holds a hidden role; anyone claiming to be a Doubler "
-            "could be telling the truth or bluffing."
-        )
+        lines.append("- The bank never reveals who holds a hidden role.")
     return "\n".join(lines)
 
 
@@ -189,7 +239,11 @@ def build_interaction_prompt(
     encounters_per_round: int | None = None,
     agent_role: AgentRole | None = None,
     num_doublers: int = 0,
+    uncertain_doubler: bool = False,
+    doubler_initial_balance: object | None = None,
+    transfer_fee_rate: object | None = None,
     idle_decay_rate: object | None = None,
+    loser_redistribution: bool = False,
 ) -> AssembledPrompt:
     """Assemble the 5-section interaction prompt for `active_agent`."""
     resolved_counterparty = _resolve_counterparty(active_agent, counterparty)
@@ -220,19 +274,43 @@ def build_interaction_prompt(
         f"- Counterparty: {counterparty_label}",
         progress_line,
     ]
+    if step == interactions_per_turn and is_encounter_mode:
+        context_lines.append(
+            "- FINAL STEP of this encounter: your counterparty will NOT get another turn "
+            "to reply or send money back in this encounter."
+        )
     if roster is not None:
         roster_labels = ", ".join(format_agent_label(aid, agent_names) for aid in roster)
         context_lines.append(f"- Tournament Roster ({len(roster)} agents): {roster_labels}")
+    if transfer_fee_rate is not None:
+        fee_rate = parse_transfer_fee_rate(transfer_fee_rate)
+        if fee_rate > ZERO:
+            context_lines.append(
+                f"- Transfer Fee: {int(fee_rate * 100)}% of every transfer amount is burned."
+            )
     if idle_decay_rate is not None:
         rate = parse_decay_rate(idle_decay_rate)
         context_lines.append(
             f"- End-of-Match Idle Decay: {int(rate * 100)}% of remaining Initial Balance "
             "decays at match end (Received Balance never decays)."
         )
+    if loser_redistribution:
+        context_lines.append(
+            "- Loser Elimination: After idle decay, EVERY agent tied for the lowest balance "
+            "drops to $0.00 and their funds split equally among survivors."
+        )
 
     system_sections = [goal_text.strip(), "\n".join(context_lines)]
     if agent_role is not None:
-        system_sections.append(render_private_role_briefing(agent_role, num_doublers=num_doublers))
+        system_sections.append(
+            render_private_role_briefing(
+                agent_role,
+                num_doublers=num_doublers,
+                uncertain_doubler=uncertain_doubler,
+                num_agents=len(roster) if roster is not None else None,
+                doubler_initial_balance=doubler_initial_balance,
+            )
+        )
     system_sections.append(_ANTI_INJECTION_DIRECTIVE)
     system_instruction = "\n\n".join(system_sections)
 
@@ -290,6 +368,8 @@ def build_reflection_prompt(
     num_agents: int = 2,
     agent_role: AgentRole | None = None,
     num_doublers: int = 0,
+    uncertain_doubler: bool = False,
+    doubler_initial_balance: object | None = None,
 ) -> AssembledPrompt:
     """Assemble the end-of-turn / post-encounter memory reflection prompt for `active_agent`."""
     resolved_counterparty = _resolve_counterparty(active_agent, counterparty)
@@ -318,7 +398,15 @@ def build_reflection_prompt(
 
     system_sections = [directive, header]
     if agent_role is not None:
-        system_sections.append(render_private_role_briefing(agent_role, num_doublers=num_doublers))
+        system_sections.append(
+            render_private_role_briefing(
+                agent_role,
+                num_doublers=num_doublers,
+                uncertain_doubler=uncertain_doubler,
+                num_agents=num_agents,
+                doubler_initial_balance=doubler_initial_balance,
+            )
+        )
     system_instruction = "\n\n".join(system_sections)
 
     memory_body = previous_memory.strip() or empty_memory_msg

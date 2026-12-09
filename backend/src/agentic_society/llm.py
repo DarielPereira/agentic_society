@@ -117,6 +117,7 @@ def tool_event_from_transfer_result(
         assert result.transfer is not None
         assert result.sender_initial is not None
         assert result.sender_received is not None
+        fee_str = f"{result.transfer.fee_amount:.2f}" if result.transfer.fee_amount > ZERO else None
         bonus_str = (
             f"{result.transfer.minted_bonus:.2f}" if result.transfer.minted_bonus > ZERO else None
         )
@@ -130,6 +131,7 @@ def tool_event_from_transfer_result(
                 initial=result.sender_initial,
                 received=result.sender_received,
             ),
+            fee_amount=fee_str,
             minted_bonus=bonus_str,
         )
     return ToolEvent(
@@ -294,8 +296,24 @@ class MockLLMClient:
         )
 
 
+_NON_TRANSIENT_QUOTA_MARKERS = (
+    "spending cap",
+    "spend cap",
+    "billing",
+    "monthly",
+    "insufficient_quota",
+)
+
+
+def _is_non_transient_quota_error(exc: BaseException) -> bool:
+    detail = f"{exc} {getattr(exc, 'body', '')}".lower()
+    return any(marker in detail for marker in _NON_TRANSIENT_QUOTA_MARKERS)
+
+
 def _is_retryable_error(exc: BaseException) -> bool:
-    """Retry HTTP 429/5xx API errors and transient network errors; fail fast on 4xx."""
+    """Retry transient HTTP 429/5xx and network errors; fail fast on 4xx & hard spending caps."""
+    if _is_non_transient_quota_error(exc):
+        return False
     if isinstance(exc, genai_errors.APIError):
         return exc.code in _RETRYABLE_HTTP_CODES
     if isinstance(
@@ -314,7 +332,7 @@ def _format_transfer_tool_payload(result: TransferResult) -> dict[str, Any]:
         assert result.sender_initial is not None
         assert result.sender_received is not None
         assert result.sender_total is not None
-        return {
+        payload: dict[str, Any] = {
             "status": "succeeded",
             "tx_id": result.transfer.tx_id,
             "amount": f"{result.transfer.amount:.2f}",
@@ -322,6 +340,9 @@ def _format_transfer_tool_payload(result: TransferResult) -> dict[str, Any]:
             "sender_received": f"{result.sender_received:.2f}",
             "sender_total": f"{result.sender_total:.2f}",
         }
+        if result.transfer.fee_amount > ZERO:
+            payload["fee_burned"] = f"{result.transfer.fee_amount:.2f}"
+        return payload
     return {
         "status": "rejected",
         "reason": result.reason or "Transfer rejected.",

@@ -583,3 +583,121 @@ def test_render_agent_report_doubler_zero_bonus_has_no_bonus_suffix(tmp_path: Pa
 
     with pytest.raises(KeyError):
         engine.render_agent_report("agent_99")
+
+
+def test_transfer_fee_burned_for_regular_and_doubler_with_fog_of_war(tmp_path: Path) -> None:
+    bank_path = tmp_path / "bank.json"
+    roster = _six_agent_roster()[:3]
+    roles = {
+        "agent_1": AgentRole.REGULAR,
+        "agent_2": AgentRole.DOUBLER,
+        "agent_3": AgentRole.REGULAR,
+    }
+    engine = BankEngine.initialize(
+        bank_path,
+        initial_balance=Decimal("1000.00"),
+        agents=roster,
+        roles=roles,
+        doubler_initial_balance=Decimal("400.00"),
+        transfer_fee_rate=Decimal("0.10"),
+    )
+    assert engine.state.total_money == Decimal("2400.00")
+    assert engine.state.accounts["agent_2"].initial == Decimal("400.00")
+
+    # Alice -> Carol (Regular): $100 -> $10 fee burned, Carol receives $90
+    r1 = engine.send_money("agent_1", "agent_3", "100.00", turn=1, step=1)
+    assert r1.status == "succeeded"
+    assert r1.transfer is not None
+    assert r1.transfer.fee_amount == Decimal("10.00")
+    assert r1.transfer.minted_bonus == Decimal("0.00")
+    assert r1.transfer.credited_amount == Decimal("90.00")
+    assert engine.state.accounts["agent_3"].received == Decimal("90.00")
+    assert engine.state.total_fees_burned == Decimal("10.00")
+    assert engine.state.total_money == Decimal("2390.00")
+
+    # Alice -> Bob (Doubler): $100 initial -> $10 fee + $100 Doubler bonus = $190 credited!
+    r2 = engine.send_money("agent_1", "agent_2", "100.00", turn=1, step=2)
+    assert r2.status == "succeeded"
+    assert r2.transfer is not None
+    assert r2.transfer.fee_amount == Decimal("10.00")
+    assert r2.transfer.minted_bonus == Decimal("100.00")
+    assert r2.transfer.credited_amount == Decimal("190.00")
+    assert engine.state.accounts["agent_2"].received == Decimal("190.00")
+    assert engine.state.total_fees_burned == Decimal("20.00")
+    assert engine.state.total_minted_bonus == Decimal("100.00")
+    assert engine.state.total_money == Decimal("2480.00")  # 2400 + 100 - 20
+    assert BankEngine.load(bank_path).state == engine.state
+
+    # Fog of War on fee-aware reports
+    report_alice = engine.render_agent_report("agent_1", decay_rate=Decimal("0.50"))
+    assert "Transfer Fee: 10% burned on every transfer" in report_alice
+    assert "SENT $100.00 to Bob (agent_2) (fee $10.00)" in report_alice
+    for forbidden in ("190.00", "doubler bonus", "bonus"):
+        assert forbidden not in report_alice.lower()
+
+    report_bob = engine.render_agent_report("agent_2")
+    assert (
+        "RECEIVED $190.00 from Alice (agent_1) "
+        "(sent $100.00 - $10.00 fee + $100.00 Doubler bonus)" in report_bob
+    )
+
+    report_carol = engine.render_agent_report("agent_3")
+    assert "RECEIVED $90.00 from Alice (agent_1) (sent $100.00 - $10.00 fee)" in report_carol
+
+
+def test_loser_redistribution_single_loser_tied_losers_penny_remainder_and_all_tie(
+    tmp_path: Path,
+) -> None:
+    roster = _six_agent_roster()[:4]
+
+    # Case 1: Single loser with penny remainder ($100.00 / 3 survivors = $33.34, $33.33, $33.33)
+    p1 = tmp_path / "case1.json"
+    e1 = BankEngine.initialize(p1, initial_balance=Decimal("200.00"), agents=roster)
+    # agent_1=200 init, agent_2=200 init, agent_3=200 init, agent_4=200 init
+    # Have agent_1..3 swap $100 each so post-50%-decay:
+    # agent_4 has $200 init -> $100 post-decay (sole loser!)
+    # agent_1 sends $200 to agent_2, agent_2 sends $200 to agent_3, agent_3 sends $200 to agent_1
+    # -> agent_1..3 all have $0 init, $200 received ($200 total each)
+    assert e1.send_money("agent_1", "agent_2", "200.00", turn=1, step=1).status == "succeeded"
+    assert e1.send_money("agent_2", "agent_3", "200.00", turn=1, step=2).status == "succeeded"
+    assert e1.send_money("agent_3", "agent_1", "200.00", turn=1, step=3).status == "succeeded"
+    s1 = e1.apply_idle_decay(Decimal("0.50"), redistribute_losers=True)
+
+    assert s1.loser_redistribution_applied is True
+    assert s1.forfeited_pool == Decimal("100.00")
+    assert s1.accounts["agent_4"].eliminated is True
+    assert s1.accounts["agent_4"].redistribution_delta == Decimal("-100.00")
+    assert s1.accounts["agent_4"].final_total == Decimal("0.00")
+    assert e1.state.accounts["agent_4"].total == Decimal("0.00")
+    # Survivors split $100.00 -> agent_1 gets $33.34 (tie-break), agent_2/3 get $33.33
+    assert s1.accounts["agent_1"].redistribution_delta == Decimal("33.34")
+    assert s1.accounts["agent_2"].redistribution_delta == Decimal("33.33")
+    assert s1.accounts["agent_3"].redistribution_delta == Decimal("33.33")
+    assert e1.state.accounts["agent_1"].total == Decimal("233.34")
+    assert e1.state.accounts["agent_2"].total == Decimal("233.33")
+    assert e1.state.accounts["agent_3"].total == Decimal("233.33")
+    assert BankEngine.load(p1).state == e1.state
+
+    # Case 2: Multiple tied losers (agent_3 & agent_4 both tie at $100 -> BOTH eliminated)
+    p2 = tmp_path / "case2.json"
+    e2 = BankEngine.initialize(p2, initial_balance=Decimal("200.00"), agents=roster)
+    assert e2.send_money("agent_1", "agent_2", "200.00", turn=1, step=1).status == "succeeded"
+    assert e2.send_money("agent_2", "agent_1", "200.00", turn=1, step=2).status == "succeeded"
+    s2 = e2.apply_idle_decay(Decimal("0.50"), redistribute_losers=True)
+    assert s2.forfeited_pool == Decimal("200.00")
+    assert s2.accounts["agent_3"].eliminated is True
+    assert s2.accounts["agent_4"].eliminated is True
+    assert s2.accounts["agent_1"].redistribution_delta == Decimal("100.00")
+    assert s2.accounts["agent_2"].redistribution_delta == Decimal("100.00")
+    assert e2.state.accounts["agent_1"].total == Decimal("300.00")
+    assert e2.state.accounts["agent_2"].total == Decimal("300.00")
+    assert BankEngine.load(p2).state == e2.state
+
+    # Case 3: All-way tie -> nobody eliminated, forfeited_pool == 0.00
+    p3 = tmp_path / "case3.json"
+    e3 = BankEngine.initialize(p3, initial_balance=Decimal("200.00"), agents=roster)
+    s3 = e3.apply_idle_decay(Decimal("0.50"), redistribute_losers=True)
+    assert s3.forfeited_pool == Decimal("0.00")
+    assert all(not entry.eliminated for entry in s3.accounts.values())
+    assert all(e3.state.accounts[aid].total == Decimal("100.00") for aid in e3.state.accounts)
+    assert BankEngine.load(p3).state == e3.state

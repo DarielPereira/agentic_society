@@ -186,3 +186,27 @@ class TestAssignRoles:
     ) -> None:
         with pytest.raises(ValueError):
             assign_roles(agents, num_doublers=num_doublers, seed=1)
+
+    def test_assign_roles_uncertain_doubler_uniform_one_over_n_plus_one(self) -> None:
+        agents = [f"agent_{i}" for i in range(1, 7)]
+        outcomes: Counter[str | None] = Counter()
+        for seed in range(700):
+            roles = assign_roles(agents, num_doublers=1, seed=seed, uncertain_doubler=True)
+            doublers = [aid for aid, role in roles.items() if role == AgentRole.DOUBLER]
+            assert len(doublers) in (0, 1)
+            outcomes[doublers[0] if doublers else None] += 1
+
+        # All 7 slots (None + 6 agents) should appear with roughly ~100/700 frequency
+        assert None in outcomes
+        for aid in agents:
+            assert aid in outcomes
+        for slot, count in outcomes.items():
+            assert 65 <= count <= 145, f"Unexpected frequency for {slot}: {count}/700"
+
+        # num_doublers=0 with uncertain_doubler=True still produces 0 Doublers
+        zero_roles = assign_roles(agents, num_doublers=0, seed=1, uncertain_doubler=True)
+        assert all(r == AgentRole.REGULAR for r in zero_roles.values())
+
+        # num_doublers > 1 with uncertain_doubler=True rejected cleanly
+        with pytest.raises(ValueError, match="uncertain_doubler"):
+            assign_roles(agents, num_doublers=2, seed=1, uncertain_doubler=True)
