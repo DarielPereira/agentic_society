@@ -63,7 +63,7 @@ All unit and E2E tests run offline at `$0` cost via `uv run --no-sync --director
 
 ## 4. Atomic Task Breakdown
 
-- [ ] **T1**: Add v0.2.1 domain schemas (`TransferFeeRate`, `SignedMoney`, fee/redistribution/uncertain-doubler fields, updated `BankState.verify_conservation`) in `models.py` and `uncertain_doubler` (`1/(N+1)` uniform draw) in `scheduler.py` with TDD tests in `test_models.py` and `test_scheduler.py` (covers AC-1, AC-2).
+- [x] **T1**: Add v0.2.1 domain schemas (`TransferFeeRate`, `SignedMoney`, fee/redistribution/uncertain-doubler fields, updated `BankState.verify_conservation`) in `models.py` and `uncertain_doubler` (`1/(N+1)` uniform draw) in `scheduler.py` with TDD tests in `test_models.py` and `test_scheduler.py` (covers AC-1, AC-2).
 - [ ] **T2**: Implement role-based starting capital (`$400` Doubler), `10%` burned transfer fee, loser(s) elimination & equal split redistribution, and fee-aware fog-of-war `render_agent_report` in `state.py` and `bank.py` with TDD tests in `test_state.py` and `test_bank.py` (covers AC-1, AC-2, AC-3, AC-4).
 - [ ] **T3**: Add uncertain-Doubler Fog-of-War role briefing, public v0.2.1 rules, and explicit `FINAL STEP` warning in `prompts.py`, plus `ToolEvent.fee_amount` and fail-fast spending-cap/billing `429` in `llm.py` with TDD tests in `test_prompts.py` and `test_llm.py` (covers AC-4, AC-5).
 - [ ] **T4**: Wire v0.2.1 economy & uncertain Doubler in `engine.py` and update `RichTournamentObserver` (startup banner, fee banners, `ELIMINATED` + redistribution leaderboard) in `ui.py` with TDD tests in `test_engine.py` and `test_ui.py` (covers AC-1, AC-2, AC-3, AC-6).

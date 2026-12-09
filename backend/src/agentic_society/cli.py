@@ -322,6 +322,7 @@ def resolve_runtime_settings(
         initial_balance=initial_balance,
         idle_decay_rate=idle_decay_rate,
         num_doublers=num_doublers,
+        uncertain_doubler=(num_doublers == 1),
         seed=seed,
         num_agents=args.num_agents,
         agent_ids=agent_ids,

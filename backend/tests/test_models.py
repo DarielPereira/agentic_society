@@ -31,6 +31,7 @@ from agentic_society.models import (
     parse_money,
     parse_non_negative_money,
     parse_positive_money,
+    parse_transfer_fee_rate,
 )
 
 
@@ -606,3 +607,114 @@ class TestMultiAgentRolesAndDecayModels:
         adapter: TypeAdapter[AuditEvent] = TypeAdapter(AuditEvent)
         raw = adapter.dump_json(setup_event)
         assert adapter.validate_json(raw) == setup_event
+
+    @pytest.mark.parametrize(
+        ("raw", "expected"),
+        [
+            (0, Decimal("0.00")),
+            ("0.10", Decimal("0.10")),
+            (0.25, Decimal("0.25")),
+            (Decimal("0.50"), Decimal("0.50")),
+        ],
+    )
+    def test_parse_transfer_fee_rate_valid(self, raw: object, expected: Decimal) -> None:
+        assert parse_transfer_fee_rate(raw) == expected
+
+    @pytest.mark.parametrize(
+        "raw",
+        [-0.01, "0.51", 1.0, 0.125, True, None, float("nan")],
+    )
+    def test_parse_transfer_fee_rate_invalid(self, raw: object) -> None:
+        with pytest.raises(ValueError):
+            parse_transfer_fee_rate(raw)
+
+    def test_transfer_fee_redistribution_and_v021_conservation(self) -> None:
+        # Transfer with 10% fee to Doubler: $100 -> -$10 fee + $100 bonus = $190 credited
+        tx = TransferRecord(
+            tx_id=1,
+            turn=1,
+            step=1,
+            sender="agent_1",
+            recipient="agent_2",
+            amount=Decimal("100.00"),
+            from_initial=Decimal("100.00"),
+            from_received=Decimal("0.00"),
+            fee_amount=Decimal("10.00"),
+            minted_bonus=Decimal("100.00"),
+            credited_amount=Decimal("190.00"),
+        )
+        assert json.loads(tx.model_dump_json())["fee_amount"] == "10.00"
+        assert TransferRecord.model_validate_json(tx.model_dump_json()) == tx
+
+        # Extreme $0.01 with $0.01 fee -> $0.00 credited allowed
+        tiny_tx = TransferRecord(
+            tx_id=2,
+            turn=1,
+            step=2,
+            sender="agent_1",
+            recipient="agent_2",
+            amount=Decimal("0.01"),
+            from_initial=Decimal("0.01"),
+            from_received=Decimal("0.00"),
+            fee_amount=Decimal("0.01"),
+            minted_bonus=Decimal("0.00"),
+            credited_amount=Decimal("0.00"),
+        )
+        assert tiny_tx.credited_amount == Decimal("0.00")
+
+        # Settlement with loser elimination:
+        # starting 1400 (1000+400) + 100 minted - 10 fee - 650 decayed = 840
+        # Pre-redistribution: agent_1=450 (eliminated), agent_2=390 -> receives +450 = 840
+        settlement = IdleDecaySettlement(
+            decay_rate=Decimal("0.50"),
+            total_decayed=Decimal("650.00"),
+            forfeited_pool=Decimal("450.00"),
+            loser_redistribution_applied=True,
+            accounts={
+                "agent_1": AgentSettlement(
+                    initial_before=Decimal("900.00"),
+                    decayed_amount=Decimal("450.00"),
+                    initial_after=Decimal("450.00"),
+                    received=Decimal("0.00"),
+                    eliminated=True,
+                    redistribution_delta=Decimal("-450.00"),
+                    final_total=Decimal("0.00"),
+                ),
+                "agent_2": AgentSettlement(
+                    initial_before=Decimal("400.00"),
+                    decayed_amount=Decimal("200.00"),
+                    initial_after=Decimal("200.00"),
+                    received=Decimal("190.00"),
+                    eliminated=False,
+                    redistribution_delta=Decimal("450.00"),
+                    final_total=Decimal("840.00"),
+                ),
+            },
+        )
+        state = BankState(
+            accounts={
+                "agent_1": AccountBalance(initial=Decimal("0.00"), received=Decimal("0.00")),
+                "agent_2": AccountBalance(initial=Decimal("200.00"), received=Decimal("640.00")),
+            },
+            roles={"agent_1": AgentRole.REGULAR, "agent_2": AgentRole.DOUBLER},
+            agent_names={"agent_1": "Alice", "agent_2": "Bob"},
+            starting_initial={"agent_1": Decimal("1000.00"), "agent_2": Decimal("400.00")},
+            transfer_fee_rate=Decimal("0.10"),
+            transfers=[tx],
+            settlement=settlement,
+        )
+        assert state.total_fees_burned == Decimal("10.00")
+        assert state.total_money == Decimal("840.00")
+        assert BankState.model_validate_json(state.model_dump_json()) == state
+
+        # TournamentConfig v0.2.1 defaults and validation
+        cfg = TournamentConfig()
+        assert cfg.transfer_fee_rate == Decimal("0.10")
+        assert cfg.doubler_initial_balance == Decimal("400.00")
+        assert cfg.uncertain_doubler is True
+        assert cfg.loser_redistribution is True
+
+        # Cannot combine uncertain_doubler=True with num_doublers > 1
+        with pytest.raises(ValidationError, match="uncertain_doubler"):
+            TournamentConfig(num_doublers=2, uncertain_doubler=True)
+        assert TournamentConfig(num_doublers=2, uncertain_doubler=False).num_doublers == 2

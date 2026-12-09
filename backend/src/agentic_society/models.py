@@ -25,7 +25,10 @@ AGENT_ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
 ONE = Decimal("1.00")
+MAX_TRANSFER_FEE_RATE = Decimal("0.50")
 DEFAULT_IDLE_DECAY_RATE = Decimal("0.50")
+DEFAULT_TRANSFER_FEE_RATE = Decimal("0.10")
+DEFAULT_DOUBLER_INITIAL_BALANCE = Decimal("400.00")
 
 
 def parse_agent_id(raw: object) -> str:
@@ -128,9 +131,23 @@ def parse_decay_rate(raw: object) -> Decimal:
     return value
 
 
+def parse_transfer_fee_rate(raw: object) -> Decimal:
+    """Parse an exact 2-decimal transfer fee rate in [0.00, 0.50]."""
+    value = parse_money(raw)
+    if value < ZERO or value > MAX_TRANSFER_FEE_RATE:
+        raise ValueError("Transfer fee rate must be between 0.00 and 0.50 inclusive.")
+    return value
+
+
 def _serialize_money(value: Decimal) -> str:
     return f"{value:.2f}"
 
+
+SignedMoney = Annotated[
+    Decimal,
+    BeforeValidator(parse_money),
+    PlainSerializer(_serialize_money, return_type=str, when_used="json"),
+]
 
 NonNegativeMoney = Annotated[
     Decimal,
@@ -147,6 +164,12 @@ PositiveMoney = Annotated[
 DecayRate = Annotated[
     Decimal,
     BeforeValidator(parse_decay_rate),
+    PlainSerializer(_serialize_money, return_type=str, when_used="json"),
+]
+
+TransferFeeRate = Annotated[
+    Decimal,
+    BeforeValidator(parse_transfer_fee_rate),
     PlainSerializer(_serialize_money, return_type=str, when_used="json"),
 ]
 
@@ -221,8 +244,9 @@ class TransferRecord(_StrictModel):
     amount: PositiveMoney
     from_initial: NonNegativeMoney | None = None
     from_received: NonNegativeMoney | None = None
+    fee_amount: NonNegativeMoney = Field(default=ZERO)
     minted_bonus: NonNegativeMoney = Field(default=ZERO)
-    credited_amount: PositiveMoney | None = None
+    credited_amount: NonNegativeMoney | None = None
 
     @model_validator(mode="after")
     def _validate_transfer_invariants(self) -> "TransferRecord":
@@ -237,38 +261,54 @@ class TransferRecord(_StrictModel):
         elif (self.from_initial + self.from_received).quantize(CENT) != self.amount:
             raise ValueError("from_initial + from_received must equal amount.")
 
-        expected_credited = (self.amount + self.minted_bonus).quantize(CENT)
+        if self.fee_amount > self.amount:
+            raise ValueError("fee_amount cannot exceed transfer amount.")
+
+        expected_credited = (self.amount - self.fee_amount + self.minted_bonus).quantize(CENT)
         if self.credited_amount is None:
             self.credited_amount = expected_credited
         elif self.credited_amount != expected_credited:
-            raise ValueError("credited_amount must equal amount + minted_bonus.")
+            raise ValueError("credited_amount must equal amount - fee_amount + minted_bonus.")
 
         return self
 
 
 class AgentSettlement(_StrictModel):
-    """Per-agent breakdown recorded during end-of-match idle decay settlement."""
+    """Per-agent breakdown recorded during end-of-match decay and loser redistribution."""
 
     initial_before: NonNegativeMoney
     decayed_amount: NonNegativeMoney
     initial_after: NonNegativeMoney
     received: NonNegativeMoney
+    eliminated: bool = False
+    redistribution_delta: SignedMoney = Field(default=ZERO)
     final_total: NonNegativeMoney
+
+    @property
+    def post_decay_total(self) -> Decimal:
+        return (self.initial_after + self.received).quantize(CENT)
 
     @model_validator(mode="after")
     def _validate_settlement_math(self) -> "AgentSettlement":
         if (self.initial_before - self.decayed_amount).quantize(CENT) != self.initial_after:
             raise ValueError("initial_before - decayed_amount must equal initial_after.")
-        if (self.initial_after + self.received).quantize(CENT) != self.final_total:
-            raise ValueError("initial_after + received must equal final_total.")
+        expected_final = (self.initial_after + self.received + self.redistribution_delta).quantize(
+            CENT
+        )
+        if expected_final != self.final_total:
+            raise ValueError(
+                "initial_after + received + redistribution_delta must equal final_total."
+            )
         return self
 
 
 class IdleDecaySettlement(_StrictModel):
-    """End-of-match flat idle decay settlement snapshot persisted in state/bank.json."""
+    """End-of-match idle decay and loser redistribution snapshot in state/bank.json."""
 
     decay_rate: DecayRate
     total_decayed: NonNegativeMoney
+    forfeited_pool: NonNegativeMoney = Field(default=ZERO)
+    loser_redistribution_applied: bool = False
     accounts: dict[AgentId, AgentSettlement]
 
     @model_validator(mode="after")
@@ -280,6 +320,11 @@ class IdleDecaySettlement(_StrictModel):
         computed = sum((entry.decayed_amount for entry in self.accounts.values()), start=ZERO)
         if computed.quantize(CENT) != self.total_decayed:
             raise ValueError("total_decayed must equal sum of per-agent decayed_amount values.")
+        net_redistribution = sum(
+            (entry.redistribution_delta for entry in self.accounts.values()), start=ZERO
+        )
+        if net_redistribution.quantize(CENT) != ZERO:
+            raise ValueError("redistribution_delta values must sum to 0.00 (zero-sum split).")
         return self
 
 
@@ -290,6 +335,7 @@ class BankState(_StrictModel):
     roles: dict[AgentId, AgentRole] = Field(default_factory=dict)
     agent_names: dict[AgentId, str] = Field(default_factory=dict)
     starting_initial: dict[AgentId, NonNegativeMoney] | None = None
+    transfer_fee_rate: TransferFeeRate = Field(default=ZERO)
     transfers: list[TransferRecord] = Field(default_factory=list)
     settlement: IdleDecaySettlement | None = None
 
@@ -349,6 +395,11 @@ class BankState(_StrictModel):
         return total.quantize(CENT)
 
     @property
+    def total_fees_burned(self) -> Decimal:
+        total = sum((tx.fee_amount for tx in self.transfers), start=ZERO)
+        return total.quantize(CENT)
+
+    @property
     def total_decayed(self) -> Decimal:
         return self.settlement.total_decayed if self.settlement is not None else ZERO
 
@@ -359,13 +410,15 @@ class BankState(_StrictModel):
         return sum(self.starting_initial.values(), start=ZERO).quantize(CENT)
 
     def verify_conservation(self) -> None:
-        """Enforce exact Decimal ledger conservation across minting and idle decay."""
+        """Enforce exact Decimal ledger conservation across minting, fees, and idle decay."""
         starting = self.total_starting_initial
         if starting is None:
             raise ValueError(
                 "Cannot verify bank conservation invariant without starting_initial balances."
             )
-        expected = (starting + self.total_minted_bonus - self.total_decayed).quantize(CENT)
+        expected = (
+            starting + self.total_minted_bonus - self.total_fees_burned - self.total_decayed
+        ).quantize(CENT)
         if self.total_money != expected:
             raise ValueError(
                 f"Bank conservation invariant violated: expected ${expected:.2f}, "
@@ -418,6 +471,7 @@ class ToolEvent(_StrictModel):
     tx_id: int | None = Field(default=None, ge=1)
     reason: str | None = None
     sender_balance_after: AccountBalance | None = None
+    fee_amount: str | None = None
     minted_bonus: str | None = None
 
     @model_validator(mode="after")
@@ -491,8 +545,12 @@ class TournamentConfig(_StrictModel):
     num_rounds: int = Field(default=2, ge=1)
     interactions_per_encounter: int = Field(default=4, ge=1)
     initial_balance: PositiveMoney = Field(default=Decimal("1000.00"))
+    doubler_initial_balance: PositiveMoney = Field(default=DEFAULT_DOUBLER_INITIAL_BALANCE)
+    transfer_fee_rate: TransferFeeRate = Field(default=DEFAULT_TRANSFER_FEE_RATE)
     idle_decay_rate: DecayRate = Field(default=DEFAULT_IDLE_DECAY_RATE)
     num_doublers: int = Field(default=1, ge=0)
+    uncertain_doubler: bool = Field(default=True)
+    loser_redistribution: bool = Field(default=True)
     seed: int | None = None
     num_agents: int | None = Field(default=None, ge=MIN_AGENTS, le=MAX_AGENTS)
     agent_ids: list[AgentId] | None = None
@@ -513,6 +571,10 @@ class TournamentConfig(_StrictModel):
     def _validate_roster_selection(self) -> "TournamentConfig":
         if self.num_agents is not None and self.agent_ids is not None:
             raise ValueError("Cannot specify both num_agents and agent_ids.")
+        if self.uncertain_doubler and self.num_doublers > 1:
+            raise ValueError(
+                "uncertain_doubler=True is only supported when num_doublers is 0 or 1."
+            )
         if self.agent_ids is not None:
             if not (MIN_AGENTS <= len(self.agent_ids) <= MAX_AGENTS):
                 raise ValueError(
@@ -533,8 +595,12 @@ class TournamentSetupAuditEvent(_StrictModel):
     num_rounds: int = Field(ge=1)
     interactions_per_encounter: int = Field(ge=1)
     initial_balance: PositiveMoney
+    doubler_initial_balance: PositiveMoney | None = None
+    transfer_fee_rate: TransferFeeRate = Field(default=ZERO)
     idle_decay_rate: DecayRate
     num_doublers: int = Field(ge=0)
+    uncertain_doubler: bool = False
+    loser_redistribution: bool = False
 
 
 class InteractionAuditEvent(_StrictModel):
