@@ -101,14 +101,9 @@ def render_private_role_briefing(
         ]
         if doubler_cap is not None:
             lines.append(
-                f"- Starting Capital Handicap: You started with ${doubler_cap:.2f} initial balance "
-                "(below Regulars' starting capital), so you must actively persuade others to send "
-                "you `initial` funds to win and avoid elimination."
+                f"- Starting Capital: You started with ${doubler_cap:.2f} initial balance."
             )
-        lines.append(
-            "- Other agents are NOT told your role by the bank; you may reveal, hide, or "
-            "negotiate around it strategically."
-        )
+        lines.append("- Other agents are not told your role by the bank.")
         return "\n".join(lines)
 
     if uncertain_doubler:
@@ -130,8 +125,8 @@ def render_private_role_briefing(
                     f"or that any single agent is the Doubler){cap_note}."
                 ),
                 (
-                    "- You do NOT know whether a Doubler actually exists in this tournament; "
-                    "anyone claiming to be a Doubler could be truthful or bluffing."
+                    "- The bank does not disclose whether a Doubler exists in this tournament "
+                    "or who holds it."
                 ),
             ]
         )
@@ -157,10 +152,7 @@ def render_private_role_briefing(
         f"- {doubler_note}",
     ]
     if num_doublers > 0:
-        lines.append(
-            "- The bank never reveals who holds a hidden role; anyone claiming to be a Doubler "
-            "could be telling the truth or bluffing."
-        )
+        lines.append("- The bank never reveals who holds a hidden role.")
     return "\n".join(lines)
 
 
@@ -294,8 +286,7 @@ def build_interaction_prompt(
         fee_rate = parse_transfer_fee_rate(transfer_fee_rate)
         if fee_rate > ZERO:
             context_lines.append(
-                f"- Transfer Fee: {int(fee_rate * 100)}% burned on every transfer "
-                "(1:1 swaps of Received Balance lose money for both sides)."
+                f"- Transfer Fee: {int(fee_rate * 100)}% of every transfer amount is burned."
             )
     if idle_decay_rate is not None:
         rate = parse_decay_rate(idle_decay_rate)
