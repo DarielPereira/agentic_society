@@ -1,7 +1,7 @@
 # Plan 008: v0.2.1 Tournament Economy Rebalance, Loser Redistribution & Aggressive Personas
 
 - **Spec**: [spec.md](./spec.md)
-- **Status**: Approved
+- **Status**: Done
 
 ## 1. Technical Design & Trade-offs
 
