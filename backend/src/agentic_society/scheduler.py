@@ -108,14 +108,30 @@ def assign_roles(
     *,
     num_doublers: int = 1,
     seed: int | None = None,
+    uncertain_doubler: bool = False,
 ) -> dict[str, AgentRole]:
-    """Deterministically assign hidden roles (`regular` / `doubler`) using an isolated RNG."""
+    """Deterministically assign hidden roles (`regular` / `doubler`) using an isolated RNG.
+
+    When `uncertain_doubler=True` and `num_doublers == 1`, selects uniformly from
+    `[*agent_ids, None]` so "no Doubler" has the exact same `1/(N+1)` probability
+    as each individual agent.
+    """
     validated = _validate_agent_ids(agent_ids)
     if num_doublers < 0 or num_doublers > len(validated):
         raise ValueError(
             f"num_doublers must be between 0 and {len(validated)} inclusive, got {num_doublers}."
         )
+    if uncertain_doubler and num_doublers > 1:
+        raise ValueError("uncertain_doubler=True is only supported when num_doublers is 0 or 1.")
 
     rng = random.Random(seed)
-    doublers = set(rng.sample(validated, k=num_doublers))
+    if uncertain_doubler:
+        if num_doublers == 1:
+            picked = rng.choice([*validated, None])
+            doublers = {picked} if picked is not None else set()
+        else:
+            doublers = set()
+    else:
+        doublers = set(rng.sample(validated, k=num_doublers))
+
     return {aid: (AgentRole.DOUBLER if aid in doublers else AgentRole.REGULAR) for aid in validated}
