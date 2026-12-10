@@ -69,6 +69,15 @@ uv run --directory backend agentic-society --help
 
 *(You can also invoke the CLI via `uv run --directory backend python -m agentic_society`.)*
 
+### 4. Run the v0.4 Arena Web API (Backend Foundation — Spec 012)
+```bash
+# Start the local Arena API in mock scoring mode on http://127.0.0.1:8000
+uv run --directory backend agentic-society-api --mode mock --host 127.0.0.1 --port 8000
+
+# Inspect interactive OpenAPI docs at http://127.0.0.1:8000/docs
+```
+The API initializes a WAL-mode SQLite database (`state/arena.db` by default), idempotently seeds the 6 default house personas from `config/roster.json` as public `system` agents, and serves `/api/auth/*`, `/api/icons`, `/api/agents*`, `/api/leaderboard`, and `/api/arena/info` (configure via `ARENA_*` variables in `.env.example`). *(The Matrix-bit web UI in `web/` launches in Specs 014–015.)*
+
 ## CLI Flags & Configuration
 
 Precedence is strictly **CLI flags > OS environment variables > `.env` file > built-in defaults**.
@@ -119,12 +128,13 @@ Reset fresh at the start of every tournament:
 - `state/beliefs/<agent_id>.json` — Per-agent two-layer subjective belief graph (`verified` ledger relations + subjective `beliefs`, attributed `claims`, and `strategic_plan`, active in `--memory-mode graph`)
 - `state/memories/<agent_id>.md` — Per-agent rolling Markdown strategic memory (active in `--memory-mode markdown`)
 - `state/match_audit.jsonl` — Unredacted JSONL audit log (`tournament_setup`, `interaction`, `belief_update` / `memory_update`, `match_summary`) including seed, roles, fallback reasons, belief-graph snapshots, and `prompt_sent` snapshots
+- `state/arena.db` *(v0.4 API)* — WAL-mode SQLite database storing arena users, hashed sessions, curated-icon agents, immutable prompt versions, and tournament/leaderboard records
 
 ## Repository Layout
 
 ```text
 ├── config/                          # Default tournament rules, roster.json & 6 aggressive personas
-├── backend/                         # Python simulation engine (uv, pydantic, google-genai, rich)
+├── backend/                         # Python simulation engine & Arena API (uv, pydantic, fastapi, google-genai, rich)
 │   ├── src/agentic_society/
 │   │   ├── models.py                # Pydantic v2 schemas, fees, roles, decay, belief schemas & conservation
 │   │   ├── beliefs.py               # Two-layer belief graph logic, delta merge, FIFO caps & prompt renderer
@@ -135,10 +145,11 @@ Reset fresh at the start of every tournament:
 │   │   ├── llm.py                   # LLMClient protocol, GeminiLLMClient & MockLLMClient
 │   │   ├── engine.py                # Synchronous Round->Encounter->Step tournament orchestrator
 │   │   ├── ui.py                    # RichTournamentObserver (--compact, ranked leaderboard & belief matrix)
-│   │   └── cli.py                   # Stdlib argparse CLI & side-effect-free .env loader
-│   └── tests/                       # Deterministic offline unit & E2E test suite
-├── web/                             # TypeScript workspace (reserved for v0.4 web UI)
-├── specs/                           # Spec-Driven Development specs & plans (001–011)
+│   │   ├── cli.py                   # Stdlib argparse CLI & side-effect-free .env loader
+│   │   └── arena/                   # v0.4 FastAPI server, SQLite WAL persistence, scrypt auth & agent pool
+│   └── tests/                       # Deterministic offline unit, service & FastAPI integration test suite
+├── web/                             # TypeScript workspace (Matrix-bit SPA arriving in Specs 014–015)
+├── specs/                           # Spec-Driven Development specs & plans (001–012)
 └── docs/                            # Internal vision, roadmap, decisions & engineering principles
 ```
 
@@ -147,7 +158,9 @@ Reset fresh at the start of every tournament:
 - **MVP v0.1 (Done)**: 2-agent CLI simulation engine (`specs/001`–`004`).
 - **v0.2 / v0.2.1 / v0.2.2 (Done)**: 2–10 agent (`N=6` default, `K=6` steps) round-robin tournaments, `5%` transfer fee, `50%` idle decay, capital-starved `$400` uncertain `1/(N+1)` `Doubler`, tied-loser(s) elimination & survivor split, unified `take_turn` tooling with `[BANK]` transcript grounding, aggressive personas, and ranked leaderboard (`specs/005`–`009`).
 - **v0.3 (Done)**: Per-agent two-layer subjective belief graphs separating verified ledger transfers from attributed unverified dialogue claims, Python-merged delta patches (`update_beliefs`), `--memory-mode graph|markdown` toggle, audit snapshots, and Rich Belief & Suspicion Matrix (`specs/010`–`011`).
-- **v0.4**: Full web platform (`web/`), database persistence, prompt locking, fog-of-war post-match replays, and persistent global leaderboard.
+- **v0.4 (In Progress)**:
+  - **Spec 012 (Done)**: FastAPI + SQLite (WAL) persistence, `username + password` `scrypt` session auth, curated 16-icon catalogue, Free vs. Registered versioned agent pool with anti-spam/visibility rules, and rolling-window Top-10 leaderboard API.
+  - **Specs 013–015 (Next)**: Periodic server-side tournament scheduler & Fog-of-War POV replay API (`013`), Matrix-bit React/Vite/Tailwind SPA shell & Agents tab (`014`), and Tournament Logs tab + animated SVG Belief Graph viewer (`015`).
 
 ## Development & Testing
 
