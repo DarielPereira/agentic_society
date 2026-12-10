@@ -212,7 +212,11 @@ def test_run_cli_mock_tournament_end_to_end_and_compact_mode(tmp_path: Path) -> 
     assert bank.settlement.decay_rate == Decimal("0.50")
     assert json.loads((state_dir / "current_encounter.json").read_text(encoding="utf-8")) == []
     for i in range(1, 5):
-        assert (state_dir / "memories" / f"agent_{i}.md").read_text(encoding="utf-8").strip()
+        belief_payload = json.loads(
+            (state_dir / "beliefs" / f"agent_{i}.json").read_text(encoding="utf-8")
+        )
+        assert belief_payload["agent_id"] == f"agent_{i}"
+        assert belief_payload["strategic_plan"]
     # 1 setup + 6 encounters * (2 interactions + 2 reflections) + 1 summary = 26 lines
     assert len((state_dir / "match_audit.jsonl").read_text(encoding="utf-8").splitlines()) == 26
 

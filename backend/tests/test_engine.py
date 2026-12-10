@@ -29,12 +29,21 @@ from agentic_society.models import (
     AgentRole,
     AuditEvent,
     BankState,
+    BeliefGraphPatch,
+    BeliefUpdateAuditEvent,
+    ClaimKind,
+    ClaimStance,
     InteractionAuditEvent,
     MatchConfig,
     MatchSummaryAuditEvent,
     MemoryAuditEvent,
+    MemoryMode,
+    NewClaimInput,
+    OpponentBeliefUpdate,
+    SuspectedRole,
     TournamentConfig,
     TournamentSetupAuditEvent,
+    TrustLevel,
     TurnInteraction,
 )
 from agentic_society.state import StatePaths
@@ -580,6 +589,7 @@ def test_run_tournament_six_agents_end_to_end_settlement_pacing_and_fog_of_war(
         initial_balance=Decimal("1000.00"),
         idle_decay_rate=Decimal("0.50"),
         num_doublers=1,
+        memory_mode=MemoryMode.MARKDOWN,
         seed=42,
         interaction_delay_sec=0.5,
         config_dir=cfg_dir,
@@ -687,6 +697,8 @@ def test_run_tournament_seed_reproducibility_and_odd_agent_count(tmp_path: Path)
     assert r1.roles == r2.roles
     assert r1.bank_state == r2.bank_state
     assert r1.final_memories == r2.final_memories
+    assert r1.final_belief_graphs == r2.final_belief_graphs
+    assert r1.final_belief_graphs is not None
 
     # Auto-generated seed when seed=None
     cfg_auto = cfg1.model_copy(update={"seed": None, "state_dir": tmp_path / "state_auto"})
@@ -783,3 +795,124 @@ def test_run_tournament_v021_fees_doubler_capital_uncertain_draw_and_loser_split
         assert ev.prompt_sent is not None
         assert "AT MOST 1 hidden Doubler" in ev.prompt_sent
         assert "no hidden Doubler roles" not in ev.prompt_sent
+
+
+def test_run_tournament_graph_mode_persistence_fallback_and_fog_of_war(tmp_path: Path) -> None:
+    from agentic_society.state import load_belief_graph
+
+    cfg_dir = _write_tournament_config_dir(tmp_path / "config", num_agents=3)
+    state_dir = tmp_path / "state_graph"
+
+    config = TournamentConfig(
+        num_rounds=2,
+        interactions_per_encounter=2,
+        initial_balance=Decimal("1000.00"),
+        doubler_initial_balance=Decimal("400.00"),
+        transfer_fee_rate=Decimal("0.05"),
+        idle_decay_rate=Decimal("0.50"),
+        num_doublers=1,
+        uncertain_doubler=False,
+        memory_mode=MemoryMode.GRAPH,
+        seed=11,
+        interaction_delay_sec=0.0,
+        config_dir=cfg_dir,
+        state_dir=state_dir,
+    )
+
+    turn_scripts = [
+        MockTurnScript(
+            transfer_amount="100.00" if idx % 2 == 0 else "99999.00",
+            private_thought=f"SECRET_GRAPH_THOUGHT_{idx}",
+            public_message=f"Dialogue #{idx}",
+        )
+        for idx in range(12)
+    ]
+    patch_scripts: list[BeliefGraphPatch | None] = [
+        BeliefGraphPatch(
+            belief_updates=[
+                OpponentBeliefUpdate(
+                    agent_id="agent_2",
+                    trust=TrustLevel.HIGH,
+                    suspected_role=SuspectedRole.POSSIBLE_DOUBLER,
+                    note="Strong early signal.",
+                ),
+                OpponentBeliefUpdate(
+                    agent_id="agent_3",
+                    trust=TrustLevel.LOW,
+                    note="Cautious with Carol.",
+                ),
+            ],
+            new_claims=[
+                NewClaimInput(
+                    source="agent_2",
+                    subject="agent_3",
+                    kind=ClaimKind.ACCUSED_DEFECTOR,
+                    summary="Bob warned that Carol stiffed him.",
+                    stance=ClaimStance.UNVERIFIED,
+                )
+            ],
+            strategic_plan="Follow up with Bob in Round 2.",
+        ),
+        None,  # Simulated fallback preserves prior Layer 2 safely
+    ]
+    llm = MockLLMClient(interaction_scripts=turn_scripts, belief_patch_scripts=patch_scripts)
+
+    captured_complete: list[dict] = []
+
+    class _CapturingObserver(NullTournamentObserver):
+        def on_tournament_complete(
+            self,
+            bank_state: BankState,
+            seed: int,
+            belief_graphs: object = None,
+        ) -> None:
+            captured_complete.append({"seed": seed, "belief_graphs": belief_graphs})
+
+    result = run_tournament(config, llm, observer=_CapturingObserver(), audit_prompts=True)
+
+    assert result.final_belief_graphs is not None
+    assert set(result.final_belief_graphs.keys()) == {"agent_1", "agent_2", "agent_3"}
+    assert len(captured_complete) == 1
+    assert captured_complete[0]["belief_graphs"] == result.final_belief_graphs
+
+    for aid in ("agent_1", "agent_2", "agent_3"):
+        loaded = load_belief_graph(state_dir / "beliefs" / f"{aid}.json")
+        assert loaded == result.final_belief_graphs[aid]
+        for other, stats in loaded.verified.items():
+            assert other != aid
+            assert stats.encounters_met == 2
+            assert stats.last_round_met == 2
+
+    adapter: TypeAdapter[AuditEvent] = TypeAdapter(AuditEvent)
+    events = [
+        adapter.validate_json(line)
+        for line in (state_dir / "match_audit.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    setup_ev = events[0]
+    assert isinstance(setup_ev, TournamentSetupAuditEvent)
+    assert setup_ev.memory_mode == MemoryMode.GRAPH
+
+    belief_evs = [ev for ev in events if isinstance(ev, BeliefUpdateAuditEvent)]
+    memory_evs = [ev for ev in events if isinstance(ev, MemoryAuditEvent)]
+    assert len(belief_evs) == 12
+    assert len(memory_evs) == 0
+    assert belief_evs[1].fallback_reason is not None
+
+    doubler_id = next(aid for aid, role in result.roles.items() if role == AgentRole.DOUBLER)
+    for ev in events:
+        if isinstance(ev, InteractionAuditEvent):
+            assert ev.prompt_sent is not None
+            assert "### Verified Ledger Relations (Bank Ground Truth)" in ev.prompt_sent
+            assert "99999.00" not in ev.prompt_sent
+            assert "Insufficient funds" not in ev.prompt_sent
+            assert "SECRET_GRAPH_THOUGHT_" not in ev.prompt_sent
+            if ev.interaction.speaker != doubler_id:
+                assert "Role: Doubler." not in ev.prompt_sent
+                assert "Doubler bonus" not in ev.prompt_sent
+        elif isinstance(ev, BeliefUpdateAuditEvent):
+            assert ev.prompt_sent is not None
+            assert "## Current Belief Graph" in ev.prompt_sent
+            assert "99999.00" not in ev.prompt_sent
+            if ev.agent != doubler_id:
+                assert "Role: Doubler." not in ev.prompt_sent
+                assert "Doubler bonus" not in ev.prompt_sent

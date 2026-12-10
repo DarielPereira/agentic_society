@@ -13,6 +13,7 @@ from rich.text import Text
 from agentic_society.models import (
     ALL_AGENTS,
     CENT,
+    AgentBeliefGraph,
     AgentId,
     AgentRole,
     BankState,
@@ -432,7 +433,12 @@ class RichTournamentObserver:
             )
         )
 
-    def on_tournament_complete(self, bank_state: BankState, seed: int) -> None:
+    def on_tournament_complete(
+        self,
+        bank_state: BankState,
+        seed: int,
+        belief_graphs: Mapping[AgentId, AgentBeliefGraph] | None = None,
+    ) -> None:
         self._console.print()
         standings = rank_tournament_standings(bank_state)
         settlement = bank_state.settlement
