@@ -66,7 +66,7 @@ All tests run 100% offline with `$0` API cost:
 - [x] **T1**: Create `beliefs.py` with strict two-layer Pydantic models, `belief_limits_for_roster`, `initialize_belief_graph`, and Fog-of-War-safe `refresh_verified_layer` with TDD in `test_beliefs.py` (`AC-1`, `AC-2`).
 - [x] **T2**: Implement pure deterministic delta-patch merge (`apply_belief_patch`) with ID sanitization, deduplication, FIFO eviction, and word/char caps in `beliefs.py` with TDD in `test_beliefs.py` (`AC-3`).
 - [x] **T3**: Implement `render_belief_graph_for_prompt` in `beliefs.py` and Fog-of-War-safe `build_belief_reflection_prompt` in `prompts.py` with TDD in `test_beliefs.py` and `test_prompts.py` (`AC-4`).
-- [ ] **T4**: Extend `StatePaths`, `initialize_match_state`, `save_belief_graph`, and `load_belief_graph` in `state.py` with TDD in `test_state.py` (`AC-5`, `AC-6`).
+- [x] **T4**: Extend `StatePaths`, `initialize_match_state`, `save_belief_graph`, and `load_belief_graph` in `state.py` with TDD in `test_state.py` (`AC-5`, `AC-6`).
 
 ## 5. Recommended MCP Servers (Optional)
 
