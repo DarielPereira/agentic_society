@@ -89,7 +89,7 @@ All tests run 100% offline with `$0` API cost. `_FakeInteractionsResource` in `t
 
 ## 4. Atomic Task Breakdown
 
-- [ ] **T1**: Implement unified `take_turn` tool protocol + conditional post-rejection `speak` in `llm.py` with strict TDD in `test_llm.py` (`AC-1`).
+- [x] **T1**: Implement unified `take_turn` tool protocol + conditional post-rejection `speak` in `llm.py` with strict TDD in `test_llm.py` (`AC-1`).
 - [ ] **T2**: Add Fog-of-War-safe `[BANK] No transfer executed.` transcript grounding in `prompts.py` with strict TDD in `test_prompts.py` (`AC-2`).
 - [ ] **T3**: Calibrate v0.2.2 defaults (`5%` transfer fee, `K=6` encounter steps) in `models.py` and `cli.py` with unit tests in `test_models.py` and `test_cli.py` (`AC-3`).
 - [ ] **T4**: Update neutral `config/goal.md`, parameter-agnostic `config/agents/agent_1.md..agent_6.md`, `.env.example`, `README.md`, and repo config smoke tests (`AC-4`, `AC-5`, `AC-6`).
