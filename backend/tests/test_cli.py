@@ -294,11 +294,11 @@ def test_repo_default_six_agent_config_and_env_example_smoke_run(tmp_path: Path)
         "GEMINI_API_KEY",
         "GEMINI_MODEL",
         "NUM_ROUNDS",
-        "INTERACTIONS_PER_ENCOUNTER",
-        "INITIAL_BALANCE",
-        "DOUBLER_INITIAL_BALANCE",
-        "TRANSFER_FEE_RATE",
-        "IDLE_DECAY_RATE",
+        "INTERACTIONS_PER_ENCOUNTER=6",
+        "INITIAL_BALANCE=1000.00",
+        "DOUBLER_INITIAL_BALANCE=400.00",
+        "TRANSFER_FEE_RATE=0.05",
+        "IDLE_DECAY_RATE=0.50",
         "NUM_DOUBLERS",
         "UNCERTAIN_DOUBLER",
         "LOSER_REDISTRIBUTION",
@@ -306,6 +306,18 @@ def test_repo_default_six_agent_config_and_env_example_smoke_run(tmp_path: Path)
         "INTERACTION_DELAY_SEC",
     ):
         assert var_name in env_example
+
+    goal_text = (repo_root / "config" / "goal.md").read_text(encoding="utf-8")
+    assert "take_turn" in goal_text
+    assert "transfer_amount" in goal_text
+    assert "5%" in goal_text
+    assert "send_money" not in goal_text
+
+    for idx in range(1, 7):
+        persona = (repo_root / "config" / "agents" / f"agent_{idx}.md").read_text(encoding="utf-8")
+        assert "10%" not in persona, f"agent_{idx}.md should not hardcode 10% fee"
+        assert "Step 3" not in persona, f"agent_{idx}.md should not hardcode Step 3"
+        assert "Step 4" not in persona, f"agent_{idx}.md should not hardcode Step 4"
 
     state_dir = tmp_path / "smoke_state"
     empty_env = tmp_path / "empty.env"
