@@ -26,9 +26,10 @@ Verify end-to-end quality, push the validated feature branch, and prepare the pu
      - If `web/` exists: `npm run check` and `npm run build`
    - If any check fails, fix the issue, re-run full validation, and commit the fix locally before proceeding.
 
-3. **Mark Spec Complete & Update Project Overview**
+3. **Mark Spec Complete, Update Project Overview & README**
    - Update **Status** in `specs/NNN-<slug>/spec.md` and `specs/NNN-<slug>/plan.md` to `Done` (if not already).
    - Update [docs/project-overview.md](../../../docs/project-overview.md): mark the feature `Done` in the roadmap, refresh the high-level architecture summary if components changed, and append any significant decisions made during implementation to the **Key Decisions Log**.
+   - Review and update root [README.md](../../../README.md) whenever user-facing features, CLI flags, environment variables, runtime artifacts, repository layout, or roadmap status changed.
    - If modified, commit locally: `docs: mark spec NNN-<slug> done and update project overview`.
 
 4. **Auto-Push Feature Branch**
@@ -42,5 +43,6 @@ Verify end-to-end quality, push the validated feature branch, and prepare the pu
 
 ## Verification
 - Full `backend/` and `web/` checks exited with code `0`.
+- `docs/project-overview.md` and root `README.md` reflect the shipped changes.
 - Working tree is clean and branch is pushed to `origin` (when configured).
 - PR summary links directly to `specs/NNN-<slug>/spec.md`.
