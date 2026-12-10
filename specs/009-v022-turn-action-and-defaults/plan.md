@@ -1,7 +1,7 @@
 # Plan 009: v0.2.2 Unified Turn-Action Tooling, Phantom-Transfer Grounding, and Calibrated Defaults
 
 - **Spec**: [spec.md](./spec.md)
-- **Status**: Approved
+- **Status**: Done
 
 ## 1. Technical Design & Trade-offs
 

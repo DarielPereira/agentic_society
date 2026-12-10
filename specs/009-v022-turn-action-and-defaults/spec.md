@@ -1,6 +1,6 @@
 # Spec 009: v0.2.2 Unified Turn-Action Tooling, Phantom-Transfer Grounding, and Calibrated Defaults
 
-- **Status**: In Progress
+- **Status**: Done
 - **Branch**: `feat/009-v022-turn-action-and-defaults`
 - **Owner**: DarielPereira / Antigravity
 
@@ -15,28 +15,28 @@ This spec solves the phantom-transfer trap structurally with a unified `take_tur
 
 ## 2. User Stories & Acceptance Criteria
 
-- [ ] **AC-1 (Unified `take_turn` Tool Protocol)**: As a tournament operator, when `GeminiLLMClient.run_interaction_step` executes a step, it exposes a single forced tool `take_turn(private_thought, transfer_amount, public_message)` (with `private_thought` ordered first so the model always reasons before choosing `transfer_amount`, and `public_message` last):
+- [x] **AC-1 (Unified `take_turn` Tool Protocol)**: As a tournament operator, when `GeminiLLMClient.run_interaction_step` executes a step, it exposes a single forced tool `take_turn(private_thought, transfer_amount, public_message)` (with `private_thought` ordered first so the model always reasons before choosing `transfer_amount`, and `public_message` last):
   - When `transfer_amount` is `0`, `0.00`, or `null`/`None`, no bank transfer is attempted (`tool_event=None`) and `take_turn`'s `(private_thought, public_message)` completes the step in **1 API call**.
   - When `transfer_amount` is non-zero, the orchestrator executes `transfer_executor(transfer_amount)` deterministically on `BankEngine`. If the transfer **succeeds**, the bank mutation is persisted and `take_turn`'s `(private_thought, public_message)` completes the step in **1 API call** (cutting live transfer-step API calls by 50%, keeping `K=6` tournaments around `~240` calls/run).
   - If the transfer is **rejected** (e.g., overdraft, negative amount, >2 decimal places, non-numeric), `take_turn`'s premature `public_message` is discarded; the adapter sends a follow-up request preserving any `thought` steps (`thought_signature`) with the `function_result` (`status="rejected"`, `reason=...`, `is_error=True`) and forces `speak(private_thought, public_message)` so the agent reacts truthfully to the rejection without crashing.
   - Malformed, missing, or invalid `take_turn` / post-rejection `speak` arguments degrade gracefully to the existing `FALLBACK_PUBLIC_MESSAGE` (`"You were left without words."`) with an auditable `fallback_reason`.
 
-- [ ] **AC-2 (Fog-of-War-Safe Transcript Bank Grounding)**: As an agent reading `## Current Encounter Transcript` (`render_turn_transcript` in `prompts.py`), every completed step includes a neutral deterministic bank receipt line right above the step's spoken message:
+- [x] **AC-2 (Fog-of-War-Safe Transcript Bank Grounding)**: As an agent reading `## Current Encounter Transcript` (`render_turn_transcript` in `prompts.py`), every completed step includes a neutral deterministic bank receipt line right above the step's spoken message:
   - When a transfer succeeded on that step: `[BANK] <sender> transferred $<amount> to <recipient>.` (unchanged—never revealing balances, fees, or Doubler bonuses).
   - When no transfer succeeded on that step (`tool_event is None` **or** `tool_event.status == "rejected"`): `[BANK] No transfer executed.` — byte-identical whether no transfer was attempted or an attempt was rejected, strictly preserving Fog of War while preventing accidental phantom-transfer confusion.
 
-- [ ] **AC-3 (Calibrated v0.2.2 Economy & Encounter Defaults)**: As a user running `agentic-society` with default settings, the tournament defaults are updated across models, CLI, `.env.example`, and `README.md` to:
+- [x] **AC-3 (Calibrated v0.2.2 Economy & Encounter Defaults)**: As a user running `agentic-society` with default settings, the tournament defaults are updated across models, CLI, `.env.example`, and `README.md` to:
   - `DEFAULT_TRANSFER_FEE_RATE = Decimal("0.05")` (`TRANSFER_FEE_RATE=0.05`, `5%`)
   - `INTERACTIONS_PER_ENCOUNTER = 6` (`TournamentConfig.interactions_per_encounter = 6`)
   - `DOUBLER_INITIAL_BALANCE = Decimal("400.00")` (unchanged)
   - `IDLE_DECAY_RATE = Decimal("0.50")`, `UNCERTAIN_DOUBLER = True`, `LOSER_REDISTRIBUTION = True` (unchanged)
   - All CLI overrides (`--transfer-fee`, `--interactions`, `--doubler-initial-balance`, etc.) and `.env` / OS env precedence continue to work unchanged.
 
-- [ ] **AC-4 (Strictly Neutral `config/goal.md` Tool Contract)**: As a platform designer, `config/goal.md` documents the `take_turn(private_thought, transfer_amount, public_message)` tool contract (and `0` for no transfer, plus conditional `speak` on bank rejection) and the `5%` default transfer fee using **strictly neutral rules and mechanics only**—zero strategy coaching or personality nudging.
+- [x] **AC-4 (Strictly Neutral `config/goal.md` Tool Contract)**: As a platform designer, `config/goal.md` documents the `take_turn(private_thought, transfer_amount, public_message)` tool contract (and `0` for no transfer, plus conditional `speak` on bank rejection) and the `5%` default transfer fee using **strictly neutral rules and mechanics only**—zero strategy coaching or personality nudging.
 
-- [ ] **AC-5 (Parameter-Agnostic Default Personas)**: As a user testing custom `--transfer-fee` or `--interactions` values, the 6 default personas (`config/agents/agent_1.md..agent_6.md`) preserve their distinct aggressive/contrasting personalities while removing hardcoded `10%` fee numbers and hardcoded `Step 3`/`Step 4` step numbers (referring instead to the transfer fee, penultimate step, and FINAL STEP).
+- [x] **AC-5 (Parameter-Agnostic Default Personas)**: As a user testing custom `--transfer-fee` or `--interactions` values, the 6 default personas (`config/agents/agent_1.md..agent_6.md`) preserve their distinct aggressive/contrasting personalities while removing hardcoded `10%` fee numbers and hardcoded `Step 3`/`Step 4` step numbers (referring instead to the transfer fee, penultimate step, and FINAL STEP).
 
-- [ ] **AC-6 (Full Regression & Audit Compatibility)**: Existing `LLMClient` protocol, `MockLLMClient`, `BankEngine` conservation, `run_tournament`, `RichTournamentObserver`, and audit schemas (`match_audit.jsonl`, `bank.json`) remain compatible and pass all backend (`ruff`, `pytest`, `uv lock --check`) and web (`npm run check`, `npm run build`) quality gates.
+- [x] **AC-6 (Full Regression & Audit Compatibility)**: Existing `LLMClient` protocol, `MockLLMClient`, `BankEngine` conservation, `run_tournament`, `RichTournamentObserver`, and audit schemas (`match_audit.jsonl`, `bank.json`) remain compatible and pass all backend (`ruff`, `pytest`, `uv lock --check`) and web (`npm run check`, `npm run build`) quality gates.
 
 ## 3. Edge Cases & Error Handling
 
