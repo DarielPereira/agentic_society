@@ -9,6 +9,7 @@
 - [ ] All Acceptance Criteria in `spec.md` are satisfied
 - [ ] All tasks in `plan.md` are marked `[x]`
 - [ ] `docs/project-overview.md` updated (roadmap & key decisions, if applicable)
+- [ ] Root `README.md` updated (features, CLI/config, layout, or roadmap, if applicable)
 - [ ] Unit tests added/updated following TDD
 - [ ] Backend passes (`cd backend && uv run ruff check . && uv run ruff format --check . && uv run pytest`)
 - [ ] Web passes (`cd web && npm run check && npm run build`)

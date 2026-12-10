@@ -21,7 +21,7 @@ Read [docs/constitution.md](docs/constitution.md) for engineering standards and 
    - `web/`: `npm run check` (`eslint`, `tsc --noEmit`, `vitest run`)
 6. **Atomic Commits & Validated Push**: Use Conventional Commits (`feat:`, `fix:`, `test:`, `refactor:`, `docs:`, `chore:`). Auto-commit each validated task locally; auto-push only in `sdd-ship` after full validation passes.
 7. **Secrets Hygiene**: Never commit `.env` files, keys, or tokens. Document required env vars in `.env.example`.
-8. **Living Project Overview**: Keep `docs/project-overview.md` current whenever a meaningful product, scope, or architectural decision is made.
+8. **Living Docs (`project-overview.md` & `README.md`)**: Keep `docs/project-overview.md` current whenever a meaningful product, scope, or architectural decision is made, and keep root `README.md` updated whenever user-facing behavior, CLI/config, layout, or milestones change.
 
 ## Session Onboarding
 
@@ -34,7 +34,7 @@ A `SessionStart` hook injects a live project snapshot (branch, working tree, `do
 | 1. Specify | `sdd-specify` | Clarify requirements, create `feat/NNN-<slug>`, draft `spec.md` |
 | 2. Plan | `sdd-plan` | Draft `plan.md` with low-cost trade-offs, TDD tasks, and vetted MCPs (if relevant) |
 | 3. Implement | `sdd-implement` | Execute tasks via strict TDD, validate gates, auto-commit locally |
-| 4. Ship | `sdd-ship` | Run CI-parity checks, update `docs/project-overview.md`, push branch, draft PR summary |
+| 4. Ship | `sdd-ship` | Run CI-parity checks, update `docs/project-overview.md` & `README.md`, push branch, draft PR summary |
 
 ## Repository Map
 
