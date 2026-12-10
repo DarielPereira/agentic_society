@@ -4,17 +4,21 @@ version = "0.1.0"
 description = "Multi-agent social persuasion simulation engine"
 requires-python = ">=3.11"
 dependencies = [
+  "fastapi>=0.115",
   "google-genai>=3.5.0",
   "pydantic>=2.10",
   "rich>=13.9",
   "tenacity>=9.0",
+  "uvicorn>=0.32",
 ]
 
 [project.scripts]
 agentic-society = "agentic_society.cli:main"
+agentic-society-api = "agentic_society.arena.app:main"
 
 [dependency-groups]
 dev = [
+  "httpx>=0.28",
   "pytest>=8.3",
   "ruff>=0.11",
 ]
