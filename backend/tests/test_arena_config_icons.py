@@ -1,0 +1,89 @@
+"""Tests for ArenaConfig env/.env loading and curated Matrix-bit icon catalogue."""
+
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from agentic_society.arena.config import ArenaConfig, load_arena_config
+from agentic_society.arena.icons import (
+    HOUSE_AGENT_ICONS,
+    ICON_CATALOGUE,
+    VALID_ICON_IDS,
+    get_house_icon_id,
+    is_valid_icon_id,
+)
+
+
+def test_icon_catalogue_has_at_least_16_unique_icons() -> None:
+    assert len(ICON_CATALOGUE) >= 16
+    ids = [icon.id for icon in ICON_CATALOGUE]
+    assert len(ids) == len(set(ids))
+    assert frozenset(ids) == VALID_ICON_IDS
+    for icon in ICON_CATALOGUE:
+        assert icon.label.strip()
+        assert icon.category.strip()
+        assert is_valid_icon_id(icon.id)
+    assert not is_valid_icon_id("not_a_real_icon")
+
+
+def test_house_agent_icons_are_valid_and_deterministic() -> None:
+    assert len(HOUSE_AGENT_ICONS) >= 6
+    for agent_id, icon_id in HOUSE_AGENT_ICONS.items():
+        assert agent_id.startswith("agent_")
+        assert is_valid_icon_id(icon_id)
+    # Fallback for any extra house agent ID still returns a valid catalogue icon
+    assert is_valid_icon_id(get_house_icon_id("agent_99"))
+
+
+def test_arena_config_defaults_and_env_precedence(tmp_path: Path) -> None:
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    (config_dir / "goal.md").write_text("Neutral goal", encoding="utf-8")
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "\n".join(
+            [
+                "ARENA_MODE=mock",
+                "ARENA_LEADERBOARD_WINDOW=15",
+                "ARENA_MAX_PROMPT_CHARS=1800",
+                "ARENA_CORS_ORIGINS=http://localhost:5173, https://arena.example.com",
+                "ARENA_COOKIE_SECURE=true",
+                "ARENA_TRUST_PROXY_HEADERS=true",
+                "ARENA_DEV_USERNAME=admin_dev",
+                "ARENA_DEV_PASSWORD=supersecret",
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    # OS env overrides .env
+    cfg = load_arena_config(
+        base_dir=tmp_path,
+        environ={"ARENA_LEADERBOARD_WINDOW": "12", "ARENA_FREE_AGENTS_PER_IP_DAY": "3"},
+    )
+    assert isinstance(cfg, ArenaConfig)
+    assert cfg.db_path == (tmp_path / "state" / "arena.db").resolve()
+    assert cfg.config_dir == config_dir.resolve()
+    assert cfg.scoring_mode == "mock"
+    assert cfg.leaderboard_window == 12
+    assert cfg.leaderboard_min_matches == 1
+    assert cfg.max_prompt_chars == 1800
+    assert cfg.free_agents_per_ip_day == 3
+    assert cfg.max_active_free_agents == 24
+    assert cfg.max_active_registered_agents == 3
+    assert cfg.cors_origins == ("http://localhost:5173", "https://arena.example.com")
+    assert cfg.cookie_secure is True
+    assert cfg.trust_proxy_headers is True
+    assert cfg.dev_username == "admin_dev"
+    assert cfg.dev_password == "supersecret"
+    # Economy defaults align with v0.3 TournamentConfig
+    assert cfg.initial_balance == Decimal("1000.00")
+    assert cfg.doubler_initial_balance == Decimal("400.00")
+    assert cfg.transfer_fee_rate == Decimal("0.05")
+    assert cfg.idle_decay_rate == Decimal("0.50")
+
+
+def test_arena_config_rejects_invalid_scoring_mode(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="ARENA_MODE"):
+        load_arena_config(base_dir=tmp_path, environ={"ARENA_MODE": "invalid"})
