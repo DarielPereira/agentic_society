@@ -195,7 +195,10 @@ def render_turn_transcript(
     """Render a fog-of-war-sanitized transcript of the active turn/encounter for `viewer`.
 
     - Never includes the opponent's `private_thought`.
-    - Never includes rejected `send_money` events (or their reasons/balances).
+    - Never includes rejected `send_money` / `take_turn` events (or their reasons/balances);
+      steps with no transfer and steps with a rejected transfer emit the byte-identical
+      line `[BANK] No transfer executed.` to prevent phantom-transfer confusion while
+      preserving strict Fog of War.
     - Renders succeeded transfers neutrally using sent `amount` only (never leaking
       account balances or recipient Doubler bonuses).
     - Includes `viewer`'s own `private_thought` only when `include_own_thoughts=True`
@@ -212,6 +215,8 @@ def render_turn_transcript(
             lines.append(
                 f"[BANK] {sender_label} transferred ${item.tool_event.amount} to {recipient_label}."
             )
+        else:
+            lines.append("[BANK] No transfer executed.")
         if include_own_thoughts and item.speaker == viewer:
             lines.append(f"[Step {item.step} | YOUR PRIVATE THOUGHT]: {item.private_thought}")
         speaker_label = format_agent_label(item.speaker, agent_names)

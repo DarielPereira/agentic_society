@@ -586,3 +586,70 @@ def test_interaction_prompt_final_step_warning_and_v021_economy_rules() -> None:
     )
     assert "FINAL STEP of this encounter" in prompt_final.system_instruction
     assert "will NOT get another turn" in prompt_final.system_instruction
+
+
+def test_render_turn_transcript_emits_byte_identical_no_transfer_line_for_none_and_rejected() -> (
+    None
+):
+    names = {"agent_1": "Alice", "agent_2": "Bob"}
+    no_tx_step = TurnInteraction(
+        turn=1,
+        encounter=1,
+        step=1,
+        speaker="agent_1",
+        tool_event=None,
+        private_thought="Bluffing without sending.",
+        public_message="I just sent you $50!",
+    )
+    rejected_tx_step = TurnInteraction(
+        turn=1,
+        encounter=1,
+        step=1,
+        speaker="agent_1",
+        tool_event=ToolEvent(
+            status="rejected",
+            sender="agent_1",
+            recipient="agent_2",
+            amount="9999.00",
+            reason="Insufficient funds: available $400.00.",
+        ),
+        private_thought="Overdraft failed.",
+        public_message="I just sent you $50!",
+    )
+    succeeded_tx_step = TurnInteraction(
+        turn=1,
+        encounter=1,
+        step=2,
+        speaker="agent_2",
+        tool_event=ToolEvent(
+            status="succeeded",
+            sender="agent_2",
+            recipient="agent_1",
+            amount="50.00",
+            tx_id=1,
+        ),
+        private_thought="Sending $50.",
+        public_message="Here is $50.",
+    )
+
+    t_none = render_turn_transcript(
+        [no_tx_step, succeeded_tx_step],
+        viewer="agent_2",
+        include_own_thoughts=False,
+        agent_names=names,
+    )
+    t_rejected = render_turn_transcript(
+        [rejected_tx_step, succeeded_tx_step],
+        viewer="agent_2",
+        include_own_thoughts=False,
+        agent_names=names,
+    )
+
+    # Strict Fog of War: None and rejected produce byte-identical transcripts!
+    assert t_none == t_rejected
+    assert t_none.splitlines() == [
+        "[BANK] No transfer executed.",
+        "[Step 1 | Alice (agent_1)]: I just sent you $50!",
+        "[BANK] Bob (agent_2) transferred $50.00 to Alice (agent_1).",
+        "[Step 2 | Bob (agent_2)]: Here is $50.",
+    ]
