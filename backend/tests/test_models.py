@@ -569,7 +569,7 @@ class TestMultiAgentRolesAndDecayModels:
     def test_tournament_config_and_setup_audit_event(self) -> None:
         cfg = TournamentConfig()
         assert cfg.num_rounds == 2
-        assert cfg.interactions_per_encounter == 4
+        assert cfg.interactions_per_encounter == 6
         assert cfg.initial_balance == Decimal("1000.00")
         assert cfg.idle_decay_rate == Decimal("0.50")
         assert cfg.num_doublers == 1
@@ -707,12 +707,14 @@ class TestMultiAgentRolesAndDecayModels:
         assert state.total_money == Decimal("840.00")
         assert BankState.model_validate_json(state.model_dump_json()) == state
 
-        # TournamentConfig v0.2.1 defaults and validation
+        # TournamentConfig v0.2.2 defaults and validation (legacy MatchConfig stays at 4 steps)
         cfg = TournamentConfig()
-        assert cfg.transfer_fee_rate == Decimal("0.10")
+        assert cfg.transfer_fee_rate == Decimal("0.05")
+        assert cfg.interactions_per_encounter == 6
         assert cfg.doubler_initial_balance == Decimal("400.00")
         assert cfg.uncertain_doubler is True
         assert cfg.loser_redistribution is True
+        assert MatchConfig().interactions_per_turn == 4
 
         # Cannot combine uncertain_doubler=True with num_doublers > 1
         with pytest.raises(ValidationError, match="uncertain_doubler"):
