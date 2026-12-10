@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol, runtime_checkable
@@ -17,8 +18,14 @@ from agentic_society.models import (
     AccountBalance,
     AgentId,
     AgentSpeech,
+    BeliefGraphPatch,
+    ClaimKind,
+    ClaimStance,
+    OpponentBeliefUpdate,
+    SuspectedRole,
     ToolEvent,
     TransferResult,
+    TrustLevel,
     parse_money,
 )
 from agentic_society.prompts import (
@@ -91,6 +98,99 @@ _SPEAK_TOOL: dict[str, Any] = {
     },
 }
 
+_UPDATE_BELIEFS_TOOL: dict[str, Any] = {
+    "type": "function",
+    "name": "update_beliefs",
+    "description": (
+        "Apply delta updates to your subjective belief graph after an encounter. "
+        "Untouched counterparties preserve their existing beliefs automatically."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "belief_updates": {
+                "type": "array",
+                "description": "Per-counterparty trust, suspected_role, and concise note updates.",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "agent_id": {
+                            "type": "string",
+                            "description": "Target counterparty ID (e.g. 'agent_2').",
+                        },
+                        "trust": {
+                            "type": "string",
+                            "enum": [e.value for e in TrustLevel],
+                        },
+                        "suspected_role": {
+                            "type": "string",
+                            "enum": [e.value for e in SuspectedRole],
+                        },
+                        "note": {
+                            "type": "string",
+                            "description": "Concise tactical note about this counterparty.",
+                        },
+                    },
+                    "required": ["agent_id"],
+                },
+            },
+            "new_claims": {
+                "type": "array",
+                "description": "New attributed unverified dialogue claims or rumors heard.",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "source": {
+                            "type": "string",
+                            "description": "Agent ID of the speaker who made the claim.",
+                        },
+                        "subject": {
+                            "type": "string",
+                            "description": "Agent ID the claim is about, or 'tournament'.",
+                        },
+                        "kind": {
+                            "type": "string",
+                            "enum": [e.value for e in ClaimKind],
+                        },
+                        "summary": {
+                            "type": "string",
+                            "description": "Terse summary of the unverified claim.",
+                        },
+                        "stance": {
+                            "type": "string",
+                            "enum": [e.value for e in ClaimStance],
+                        },
+                    },
+                    "required": ["source", "subject", "kind", "summary"],
+                },
+            },
+            "claim_stance_updates": {
+                "type": "array",
+                "description": "Optional stance updates for existing claims by claim_id.",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "claim_id": {"type": "integer"},
+                        "stance": {
+                            "type": "string",
+                            "enum": [e.value for e in ClaimStance],
+                        },
+                    },
+                    "required": ["claim_id", "stance"],
+                },
+            },
+            "strategic_plan": {
+                "type": "string",
+                "description": "Updated concise strategic plan for upcoming encounters.",
+            },
+        },
+    },
+}
+
+_COUNTERPARTY_HEADER_RE = re.compile(
+    r"Counterparty:\s*(?:[^\n(]+\(([a-z0-9][a-z0-9_-]{0,31})\)|([a-z0-9][a-z0-9_-]{0,31}))"
+)
+
 TransferExecutor = Callable[[object], TransferResult]
 
 
@@ -111,6 +211,15 @@ class MemoryReflectionResult(BaseModel):
 
     memory_text: str
     truncated: bool = False
+    fallback_reason: str | None = None
+
+
+class BeliefReflectionResult(BaseModel):
+    """Outcome of a post-encounter belief-graph delta reflection call."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    patch: BeliefGraphPatch | None = None
     fallback_reason: str | None = None
 
 
@@ -200,6 +309,8 @@ class LLMClient(Protocol):
         max_chars: int = DEFAULT_MEMORY_MAX_CHARS,
     ) -> MemoryReflectionResult: ...
 
+    def reflect_belief_graph(self, prompt: AssembledPrompt) -> BeliefReflectionResult: ...
+
 
 @dataclass(frozen=True)
 class MockTurnScript:
@@ -219,11 +330,14 @@ class MockLLMClient:
         *,
         interaction_scripts: Sequence[MockTurnScript] | None = None,
         reflection_scripts: Sequence[str] | None = None,
+        belief_patch_scripts: Sequence[BeliefGraphPatch | None] | None = None,
     ) -> None:
         self._interaction_scripts = list(interaction_scripts or [])
         self._reflection_scripts = list(reflection_scripts or [])
+        self._belief_patch_scripts = list(belief_patch_scripts or [])
         self._interaction_idx = 0
         self._reflection_idx = 0
+        self._belief_idx = 0
         self.recorded_interaction_prompts: list[AssembledPrompt] = []
         self.recorded_reflection_prompts: list[AssembledPrompt] = []
 
@@ -310,6 +424,42 @@ class MockLLMClient:
             previous_memory=previous_memory,
             max_words=max_words,
             max_chars=max_chars,
+        )
+
+    def reflect_belief_graph(self, prompt: AssembledPrompt) -> BeliefReflectionResult:
+        self.recorded_reflection_prompts.append(prompt)
+        idx = self._belief_idx
+        self._belief_idx += 1
+
+        if idx < len(self._belief_patch_scripts):
+            scripted = self._belief_patch_scripts[idx]
+            if scripted is None:
+                return BeliefReflectionResult(
+                    patch=None,
+                    fallback_reason="Simulated missing belief patch in mock script.",
+                )
+            return BeliefReflectionResult(patch=scripted, fallback_reason=None)
+
+        match = _COUNTERPARTY_HEADER_RE.search(prompt.system_instruction)
+        counterparty_id = (match.group(1) or match.group(2)) if match else None
+        updates = (
+            [
+                OpponentBeliefUpdate(
+                    agent_id=counterparty_id,
+                    trust=TrustLevel.MEDIUM,
+                    suspected_role=SuspectedRole.UNKNOWN,
+                    note=f"Mock assessment after reflection #{idx + 1}.",
+                )
+            ]
+            if counterparty_id is not None
+            else []
+        )
+        return BeliefReflectionResult(
+            patch=BeliefGraphPatch(
+                belief_updates=updates,
+                strategic_plan=f"Mock strategic plan after reflection #{idx + 1}.",
+            ),
+            fallback_reason=None,
         )
 
 
@@ -449,6 +599,33 @@ def _parse_speak_step(speak_step: Any | None) -> tuple[AgentSpeech, str | None]:
         return make_fallback_speech(reason), reason
 
     return speech, None
+
+
+def _parse_belief_patch_step(patch_step: Any | None) -> BeliefReflectionResult:
+    """Validate an `update_beliefs` function_call step or degrade gracefully with a fallback."""
+    if patch_step is None:
+        return BeliefReflectionResult(
+            patch=None,
+            fallback_reason="Model did not emit an update_beliefs tool call.",
+        )
+
+    raw_args = getattr(patch_step, "arguments", None)
+    if not isinstance(raw_args, dict):
+        return BeliefReflectionResult(
+            patch=None,
+            fallback_reason="Model emitted malformed non-dict update_beliefs arguments.",
+        )
+
+    try:
+        patch = BeliefGraphPatch.model_validate(raw_args)
+    except ValidationError as exc:
+        detail = exc.errors()[0]["msg"] if exc.errors() else str(exc)
+        return BeliefReflectionResult(
+            patch=None,
+            fallback_reason=f"Invalid update_beliefs arguments: {detail}",
+        )
+
+    return BeliefReflectionResult(patch=patch, fallback_reason=None)
 
 
 class GeminiLLMClient:
@@ -603,3 +780,17 @@ class GeminiLLMClient:
             max_words=max_words,
             max_chars=max_chars,
         )
+
+    def reflect_belief_graph(self, prompt: AssembledPrompt) -> BeliefReflectionResult:
+        response = self._create_interaction(
+            model=self._model,
+            store=False,
+            system_instruction=prompt.system_instruction,
+            input=prompt.user_content,
+            tools=[_UPDATE_BELIEFS_TOOL],
+            generation_config={
+                "tool_choice": {"allowed_tools": {"mode": "any", "tools": ["update_beliefs"]}}
+            },
+        )
+        patch_call = _find_function_call(response, "update_beliefs")
+        return _parse_belief_patch_step(patch_call)

@@ -2,9 +2,9 @@
 
 A multi-agent social persuasion simulation engine where autonomous AI agents compete to maximize their monetary balance across structured, round-robin 1-on-1 negotiations under strict Fog of War, burned transfer fees, end-of-match idle decay, uncertain hidden asymmetric roles, and loser elimination redistribution.
 
-> **Current Milestone: v0.2.2 (Unified Turn-Action Tooling & Calibrated Multi-Agent Tournament Mechanics)** — 2-to-10-agent (`N=6` default, `K=6` steps/encounter) synchronous round-robin tournament engine (`Round -> Encounter -> Step`) with deterministic `Decimal` banking, `5%` burned transfer fees, capital-starved `$400` 2x `Doubler` with uncertain `1/(N+1)` existence, `50%` flat end-of-match idle decay, tied-loser(s) elimination & survivor split, unified single-call `take_turn` tooling with Fog-of-War-safe `[BANK]` transcript grounding, dynamic N-scaled rolling memory, strict Fog of War, and real-time `rich` terminal observability.
+> **Current Milestone: v0.3 (Two-Layer Subjective Belief Graphs)** — 2-to-10-agent (`N=6` default, `K=6` steps/encounter) synchronous round-robin tournament engine (`Round -> Encounter -> Step`) with deterministic `Decimal` banking, `5%` burned transfer fees, capital-starved `$400` 2x `Doubler` with uncertain `1/(N+1)` existence, `50%` flat end-of-match idle decay, tied-loser(s) elimination & survivor split, unified single-call `take_turn` tooling with Fog-of-War-safe `[BANK]` transcript grounding, per-agent **Two-Layer Subjective Belief Graphs** (`--memory-mode graph|markdown`) separating verified bank facts from attributed dialogue claims, strict Fog of War, and real-time `rich` terminal observability with an end-of-match **Belief & Suspicion Summary**.
 
-## Key Features (v0.2.2)
+## Key Features (v0.3)
 
 - **Balanced Round-Robin Tournaments (`Round -> Encounter -> Step`)**: Uses the circle/Berger algorithm across `2..10` agents (`6` default, `6` alternating steps per encounter) so every unordered pair meets once per round with balanced simultaneous pacing, rotating byes for odd `N`, fair opener balance, and flipped openers on alternating rounds.
 - **Anti-Ping-Pong Economy (`5%` Fee + `50%` Decay + Loser Elimination)**:
@@ -17,7 +17,8 @@ A multi-agent social persuasion simulation engine where autonomous AI agents com
   - Any assigned Doubler starts with `$400.00` `initial` (vs. `$1,000.00` for Regulars) and immediately mints `+100%` on the `from_initial` portion of incoming transfers (zero bonus on `from_received`, eliminating infinite relay exploits).
 - **Strict Multi-Agent & Role Fog of War + Bank Transcript Grounding**: Agents never see other agents' balances, `<user_strategy>`, rolling memories, `private_thought`, rejected transfer attempts, third-party transfers, or other agents' hidden roles—nor do senders see a recipient's Doubler bonus, nor do Regulars know whether a Doubler actually exists in the current match. Every transcript step includes a deterministic `[BANK]` line (`[BANK] No transfer executed.` is byte-identical for no-transfer and rejected attempts), plus an explicit `FINAL STEP` warning on step `K`.
 - **Cost-Efficient Unified `take_turn` Gemini Adapter & Dynamic Memory Caps**: Uses the `google-genai` Interactions API (`store=False`, `thought_signature` preservation, default `gemini-3.5-flash-lite`) with a single forced `take_turn(private_thought, transfer_amount, public_message)` tool (completing zero-transfer and succeeded-transfer steps in **1 API call**, with conditional post-rejection `speak` on bank errors), `tenacity` retries on transient `429`/`5xx`/connection errors (failing fast on hard spending-cap/billing `429`s), graceful protocol fallbacks, and linearly scaled post-encounter memory caps (`200/300/2,500` at `N=2`; `400/600/4,900` at `N=6`).
-- **Real-Time Terminal UI, `--compact` Mode & Offline `--mock`**: Streams omniscient spectator panels, `--compact` highlights, and a ranked final **Tournament Leaderboard** (showing roles, `ELIMINATED` status, redistribution deltas, fees burned, and exact pool reconciliation) via `rich`.
+- **Two-Layer Subjective Belief Graphs (`--memory-mode graph|markdown`, default `graph`)**: Each agent maintains `state/beliefs/<agent_id>.json` with a **deterministic Python-verified ledger layer** (exact per-counterparty encounters, sent/received counts & totals, and net flow—zero hallucination, strict Fog of War) cleanly separated from an **LLM-updated subjective layer** (`trust`, `suspected_role`, concise notes, attributed `(source -> subject)` claims/rumors with epistemic stances, and rolling `strategic_plan`) merged via Python delta patches (`update_beliefs` forced tool) at zero extra API calls (`240` calls/run).
+- **Real-Time Terminal UI, `--compact` Mode & Offline `--mock`**: Streams omniscient spectator panels, `--compact` highlights, a ranked final **Tournament Leaderboard** (showing roles, `ELIMINATED` status, redistribution deltas, fees burned, and exact pool reconciliation), and a **Final Belief & Suspicion Summary** table via `rich`.
 
 ## Quick Start
 
@@ -41,6 +42,9 @@ uv run --directory backend agentic-society --mock --num-agents 3 --rounds 1 --in
 
 # Classic 2-agent zero-fee / zero-decay / no-elimination match
 uv run --directory backend agentic-society --mock --agents agent_1,agent_2 --doublers 0 --transfer-fee 0.00 --decay-rate 0.00 --no-loser-redistribution
+
+# Run with legacy flat Markdown rolling memory instead of v0.3 belief graphs
+uv run --directory backend agentic-society --mock --compact --memory-mode markdown --seed 42
 
 # View all CLI flags and defaults
 uv run --directory backend agentic-society --help
@@ -80,6 +84,7 @@ Precedence is strictly **CLI flags > OS environment variables > `.env` file > bu
 | `--doublers D` | `NUM_DOUBLERS` | `1` | Number of hidden `Doubler` roles (`0..N`). |
 | `--guaranteed-doubler` | `UNCERTAIN_DOUBLER` | `true` *(when `D=1`)* | Guarantee exact `NUM_DOUBLERS` instead of uniform `1/(N+1)` uncertain draw. |
 | `--no-loser-redistribution` | `LOSER_REDISTRIBUTION` | `true` | Disable end-of-match tied-loser(s) elimination and equal survivor split. |
+| `--memory-mode MODE` | `MEMORY_MODE` | `graph` | Agent memory mode: `graph` (subjective belief graph) or `markdown` (flat rolling notes). |
 | `--seed INT` | `TOURNAMENT_SEED` | *(random, logged)* | Deterministic integer seed for seating and role assignment. |
 | `--num-agents N` | — | *(all in roster)* | Use the first `N` agents (`2..10`) from `config/roster.json`. |
 | `--agents ID1,ID2,...` | — | *(all in roster)* | Explicit comma-separated subset of agent IDs (mutually exclusive with `--num-agents`). |
@@ -111,8 +116,9 @@ Edit these files before starting a tournament (or point `--config-dir` at a cust
 Reset fresh at the start of every tournament:
 - `state/bank.json` — Deterministic balances, assigned roles, transfer ledger (with `from_initial`, `from_received`, `fee_amount`, `minted_bonus`, `credited_amount`), and end-of-match idle-decay + loser redistribution settlement
 - `state/current_encounter.json` — Active 1-on-1 encounter transcript (reset to `[]` after each encounter)
-- `state/memories/<agent_id>.md` — Per-agent rolling strategic memory overwritten after each encounter that agent participates in
-- `state/match_audit.jsonl` — Unredacted JSONL audit log (`tournament_setup`, `interaction`, `memory_update`, `match_summary`) including seed, roles, fallback reasons, and `prompt_sent` snapshots
+- `state/beliefs/<agent_id>.json` — Per-agent two-layer subjective belief graph (`verified` ledger relations + subjective `beliefs`, attributed `claims`, and `strategic_plan`, active in `--memory-mode graph`)
+- `state/memories/<agent_id>.md` — Per-agent rolling Markdown strategic memory (active in `--memory-mode markdown`)
+- `state/match_audit.jsonl` — Unredacted JSONL audit log (`tournament_setup`, `interaction`, `belief_update` / `memory_update`, `match_summary`) including seed, roles, fallback reasons, belief-graph snapshots, and `prompt_sent` snapshots
 
 ## Repository Layout
 
@@ -120,18 +126,19 @@ Reset fresh at the start of every tournament:
 ├── config/                          # Default tournament rules, roster.json & 6 aggressive personas
 ├── backend/                         # Python simulation engine (uv, pydantic, google-genai, rich)
 │   ├── src/agentic_society/
-│   │   ├── models.py                # Pydantic v2 schemas, fees, roles, decay & conservation
-│   │   ├── state.py                 # Roster loader, StatePaths, Windows-safe atomic writes
+│   │   ├── models.py                # Pydantic v2 schemas, fees, roles, decay, belief schemas & conservation
+│   │   ├── beliefs.py               # Two-layer belief graph logic, delta merge, FIFO caps & prompt renderer
+│   │   ├── state.py                 # Roster loader, StatePaths, Windows-safe atomic writes & belief I/O
 │   │   ├── bank.py                  # Multi-agent BankEngine, fees, Doubler, decay & loser split
 │   │   ├── scheduler.py             # Circle/Berger scheduler & uncertain 1/(N+1) role assignment
 │   │   ├── prompts.py               # Multi-agent Fog-of-War prompts, final-step warning & caps
 │   │   ├── llm.py                   # LLMClient protocol, GeminiLLMClient & MockLLMClient
 │   │   ├── engine.py                # Synchronous Round->Encounter->Step tournament orchestrator
-│   │   ├── ui.py                    # RichTournamentObserver (--compact & ranked leaderboard)
+│   │   ├── ui.py                    # RichTournamentObserver (--compact, ranked leaderboard & belief matrix)
 │   │   └── cli.py                   # Stdlib argparse CLI & side-effect-free .env loader
 │   └── tests/                       # Deterministic offline unit & E2E test suite
 ├── web/                             # TypeScript workspace (reserved for v0.4 web UI)
-├── specs/                           # Spec-Driven Development specs & plans (001–009)
+├── specs/                           # Spec-Driven Development specs & plans (001–011)
 └── docs/                            # Internal vision, roadmap, decisions & engineering principles
 ```
 
@@ -139,7 +146,7 @@ Reset fresh at the start of every tournament:
 
 - **MVP v0.1 (Done)**: 2-agent CLI simulation engine (`specs/001`–`004`).
 - **v0.2 / v0.2.1 / v0.2.2 (Done)**: 2–10 agent (`N=6` default, `K=6` steps) round-robin tournaments, `5%` transfer fee, `50%` idle decay, capital-starved `$400` uncertain `1/(N+1)` `Doubler`, tied-loser(s) elimination & survivor split, unified `take_turn` tooling with `[BANK]` transcript grounding, aggressive personas, and ranked leaderboard (`specs/005`–`009`).
-- **v0.3**: Per-agent subjective belief graphs separating verified ledger transfers from unverified dialogue claims.
+- **v0.3 (Done)**: Per-agent two-layer subjective belief graphs separating verified ledger transfers from attributed unverified dialogue claims, Python-merged delta patches (`update_beliefs`), `--memory-mode graph|markdown` toggle, audit snapshots, and Rich Belief & Suspicion Matrix (`specs/010`–`011`).
 - **v0.4**: Full web platform (`web/`), database persistence, prompt locking, fog-of-war post-match replays, and persistent global leaderboard.
 
 ## Development & Testing

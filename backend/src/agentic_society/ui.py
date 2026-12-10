@@ -13,11 +13,15 @@ from rich.text import Text
 from agentic_society.models import (
     ALL_AGENTS,
     CENT,
+    AgentBeliefGraph,
     AgentId,
     AgentRole,
     BankState,
     MatchConfig,
+    MemoryMode,
+    SuspectedRole,
     TournamentConfig,
+    TrustLevel,
     TurnInteraction,
     format_agent_label,
 )
@@ -198,6 +202,7 @@ class RichTournamentObserver:
         self._console = console if console is not None else Console()
         self._mode_label = mode_label
         self._compact = compact
+        self._memory_mode = MemoryMode.GRAPH
 
     def on_tournament_start(
         self,
@@ -206,6 +211,7 @@ class RichTournamentObserver:
         seed: int,
         encounters_per_round: int,
     ) -> None:
+        self._memory_mode = config.memory_mode
         num_agents = len(bank_state.accounts)
         doublers = [
             format_agent_label(aid, bank_state.agent_names)
@@ -225,7 +231,10 @@ class RichTournamentObserver:
         fee_pct = int(config.transfer_fee_rate * 100)
         elim_label = "ON (tied losers -> $0 split)" if config.loser_redistribution else "OFF"
         lines = [
-            f"Mode: {self._mode_label}  |  Model: {config.gemini_model}  |  Seed: {seed}",
+            (
+                f"Mode: {self._mode_label}  |  Model: {config.gemini_model}  |  "
+                f"Memory: {config.memory_mode.value}  |  Seed: {seed}"
+            ),
             (
                 f"Structure: {num_agents} agents  |  {config.num_rounds} rounds x "
                 f"{encounters_per_round} encounters/round x "
@@ -247,7 +256,7 @@ class RichTournamentObserver:
         self._console.print(
             Panel(
                 Text("\n".join(lines)),
-                title="Agentic Society - Multi-Agent Tournament (v0.2.1)",
+                title="Agentic Society - Multi-Agent Tournament (v0.3)",
                 border_style="bright_blue",
                 box=box.ASCII,
             )
@@ -397,10 +406,14 @@ class RichTournamentObserver:
         if fallback_reason is not None:
             notes.append(f"fallback: {fallback_reason}")
         detail = ", ".join(notes)
+        artifact = (
+            f"beliefs/{agent}.json"
+            if self._memory_mode == MemoryMode.GRAPH
+            else f"memories/{agent}.md"
+        )
         self._console.print(
             Text(
-                f"  [R{round_num} E{encounter_num}] Updated memories/{agent}.md "
-                f"({agent_label}: {detail})",
+                f"  [R{round_num} E{encounter_num}] Updated {artifact} ({agent_label}: {detail})",
                 style="dim",
             )
         )
@@ -432,7 +445,12 @@ class RichTournamentObserver:
             )
         )
 
-    def on_tournament_complete(self, bank_state: BankState, seed: int) -> None:
+    def on_tournament_complete(
+        self,
+        bank_state: BankState,
+        seed: int,
+        belief_graphs: Mapping[AgentId, AgentBeliefGraph] | None = None,
+    ) -> None:
         self._console.print()
         standings = rank_tournament_standings(bank_state)
         settlement = bank_state.settlement
@@ -513,3 +531,56 @@ class RichTournamentObserver:
         summary_parts.append(f"Final Pool: ${bank_state.total_money:.2f}")
 
         self._console.print(Text(" | ".join(summary_parts), style="bold"))
+
+        if belief_graphs:
+            self._render_belief_summary_table(bank_state, standings, belief_graphs)
+
+    def _render_belief_summary_table(
+        self,
+        bank_state: BankState,
+        standings: list[AgentId],
+        belief_graphs: Mapping[AgentId, AgentBeliefGraph],
+    ) -> None:
+        self._console.print()
+        btable = Table(title="Final Belief & Suspicion Summary", box=box.ASCII)
+        btable.add_column("Agent", style="bold")
+        btable.add_column("Actual Role")
+        btable.add_column("Trusted (High*/Med)")
+        btable.add_column("Distrusted (Low)")
+        btable.add_column("Doubler Suspects (!/?)")
+        btable.add_column("Claims", justify="right")
+
+        def _short(aid: str) -> str:
+            return bank_state.agent_names.get(aid, aid)
+
+        for aid in standings:
+            graph = belief_graphs.get(aid)
+            if graph is None:
+                continue
+            trusted: list[str] = []
+            distrusted: list[str] = []
+            suspects: list[str] = []
+            for other_id, belief in graph.beliefs.items():
+                name = _short(other_id)
+                if belief.trust == TrustLevel.HIGH:
+                    trusted.append(f"{name}*")
+                elif belief.trust == TrustLevel.MEDIUM:
+                    trusted.append(name)
+                elif belief.trust == TrustLevel.LOW:
+                    distrusted.append(name)
+
+                if belief.suspected_role == SuspectedRole.LIKELY_DOUBLER:
+                    suspects.append(f"{name}!")
+                elif belief.suspected_role == SuspectedRole.POSSIBLE_DOUBLER:
+                    suspects.append(f"{name}?")
+
+            btable.add_row(
+                Text(format_agent_label(aid, bank_state.agent_names)),
+                Text(bank_state.roles[aid].value.title()),
+                Text(", ".join(trusted) if trusted else "-"),
+                Text(", ".join(distrusted) if distrusted else "-"),
+                Text(", ".join(suspects) if suspects else "None"),
+                str(len(graph.claims)),
+            )
+
+        self._console.print(btable)

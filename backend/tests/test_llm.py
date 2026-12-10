@@ -12,6 +12,7 @@ from google.genai import interactions as genai_interactions
 from agentic_society.bank import BankEngine
 from agentic_society.llm import (
     FALLBACK_PUBLIC_MESSAGE,
+    BeliefReflectionResult,
     GeminiLLMClient,
     InteractionStepResult,
     LLMClient,
@@ -789,3 +790,143 @@ def test_tool_event_captures_fee_amount_and_gemini_fails_fast_on_spending_cap_42
     recovered = client_retry.reflect_memory(_sample_prompt("transient"), previous_memory="")
     assert recovered.memory_text == "Recovered!"
     assert len(fake_sdk_retry.interactions.calls) == 2
+
+
+def test_gemini_reflect_belief_graph_forces_update_beliefs_tool_and_handles_fallbacks() -> None:
+    from agentic_society.models import ClaimKind, ClaimStance, SuspectedRole, TrustLevel
+
+    fake_sdk = _FakeGenAIClient(
+        responses=[
+            # 1. Full valid delta patch
+            _FakeInteraction(
+                steps=[
+                    _FakeStep(
+                        type="function_call",
+                        id="call_belief_1",
+                        name="update_beliefs",
+                        arguments={
+                            "belief_updates": [
+                                {
+                                    "agent_id": "agent_2",
+                                    "trust": "high",
+                                    "suspected_role": "likely_doubler",
+                                    "note": "Returned extra on probe.",
+                                }
+                            ],
+                            "new_claims": [
+                                {
+                                    "source": "agent_2",
+                                    "subject": "agent_2",
+                                    "kind": "claimed_doubler",
+                                    "summary": "Bob claimed he is the Doubler.",
+                                    "stance": "believed",
+                                }
+                            ],
+                            "claim_stance_updates": [{"claim_id": 1, "stance": "contradicted"}],
+                            "strategic_plan": "Channel Round 2 initial funds through Bob.",
+                        },
+                    )
+                ]
+            ),
+            # 2. Minimal empty patch (valid no-op delta)
+            _FakeInteraction(
+                steps=[
+                    _FakeStep(
+                        type="function_call",
+                        id="call_belief_2",
+                        name="update_beliefs",
+                        arguments={},
+                    )
+                ]
+            ),
+            # 3. Missing tool call -> graceful fallback
+            _FakeInteraction(steps=[], output_text="Not a tool call"),
+            # 4. Invalid enum -> graceful fallback
+            _FakeInteraction(
+                steps=[
+                    _FakeStep(
+                        type="function_call",
+                        id="call_belief_bad",
+                        name="update_beliefs",
+                        arguments={
+                            "belief_updates": [{"agent_id": "agent_2", "trust": "super_high"}]
+                        },
+                    )
+                ]
+            ),
+        ]
+    )
+    client = GeminiLLMClient(client=fake_sdk, retry_min_wait=0.0, retry_max_wait=0.0)
+
+    r1 = client.reflect_belief_graph(_sample_prompt("belief-1"))
+    assert isinstance(r1, BeliefReflectionResult)
+    assert r1.fallback_reason is None
+    assert r1.patch is not None
+    assert r1.patch.belief_updates[0].trust == TrustLevel.HIGH
+    assert r1.patch.belief_updates[0].suspected_role == SuspectedRole.LIKELY_DOUBLER
+    assert r1.patch.new_claims[0].kind == ClaimKind.CLAIMED_DOUBLER
+    assert r1.patch.new_claims[0].stance == ClaimStance.BELIEVED
+    assert r1.patch.claim_stance_updates[0].claim_id == 1
+    assert r1.patch.strategic_plan == "Channel Round 2 initial funds through Bob."
+
+    call1 = fake_sdk.interactions.calls[0]
+    assert call1["store"] is False
+    assert [t["name"] for t in call1["tools"]] == ["update_beliefs"]
+    assert call1["generation_config"]["tool_choice"] == {
+        "allowed_tools": {"mode": "any", "tools": ["update_beliefs"]}
+    }
+
+    r2 = client.reflect_belief_graph(_sample_prompt("belief-2"))
+    assert r2.fallback_reason is None
+    assert r2.patch is not None
+    assert r2.patch.belief_updates == []
+
+    r3 = client.reflect_belief_graph(_sample_prompt("belief-missing"))
+    assert r3.patch is None
+    assert r3.fallback_reason is not None
+
+    r4 = client.reflect_belief_graph(_sample_prompt("belief-bad-enum"))
+    assert r4.patch is None
+    assert r4.fallback_reason is not None
+
+
+def test_mock_llm_client_reflect_belief_graph_scripted_and_default() -> None:
+    from agentic_society.models import BeliefGraphPatch, OpponentBeliefUpdate, TrustLevel
+
+    scripted_patch = BeliefGraphPatch(
+        belief_updates=[
+            OpponentBeliefUpdate(agent_id="agent_2", trust=TrustLevel.HIGH, note="Scripted high.")
+        ],
+        strategic_plan="Scripted plan.",
+    )
+    client = MockLLMClient(belief_patch_scripts=[scripted_patch, None])
+
+    p1 = AssembledPrompt(
+        system_instruction=(
+            "Agent: Alice (agent_1) (Counterparty: Bob (agent_2)) -- End of Round 1."
+        ),
+        user_content="Body 1",
+    )
+    r1 = client.reflect_belief_graph(p1)
+    assert r1.patch == scripted_patch
+    assert r1.fallback_reason is None
+
+    p2 = _sample_prompt("scripted-fallback")
+    r2 = client.reflect_belief_graph(p2)
+    assert r2.patch is None
+    assert r2.fallback_reason is not None
+
+    # Unscripted default extracts counterparty ID cleanly and emits deterministic patch
+    p3 = AssembledPrompt(
+        system_instruction=(
+            "Agent: Alice (agent_1) (Counterparty: Carol (agent_3)) -- End of Round 1, Encounter 2."
+        ),
+        user_content="Body 3",
+    )
+    r3 = client.reflect_belief_graph(p3)
+    assert r3.fallback_reason is None
+    assert r3.patch is not None
+    assert len(r3.patch.belief_updates) == 1
+    assert r3.patch.belief_updates[0].agent_id == "agent_3"
+    assert r3.patch.strategic_plan is not None
+    assert client.recorded_reflection_prompts == [p1, p2, p3]

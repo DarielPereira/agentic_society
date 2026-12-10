@@ -10,24 +10,33 @@ from typing import Protocol, runtime_checkable
 from pydantic import TypeAdapter
 
 from agentic_society.bank import BankEngine
+from agentic_society.beliefs import (
+    apply_belief_patch,
+    refresh_verified_layer,
+    render_belief_graph_for_prompt,
+)
 from agentic_society.llm import LLMClient
 from agentic_society.models import (
     ALL_AGENTS,
+    AgentBeliefGraph,
     AgentId,
     AgentProfile,
     AgentRole,
     AuditEvent,
     BankState,
+    BeliefUpdateAuditEvent,
     InteractionAuditEvent,
     MatchConfig,
     MatchSummaryAuditEvent,
     MemoryAuditEvent,
+    MemoryMode,
     TournamentConfig,
     TournamentSetupAuditEvent,
     TurnInteraction,
     counterparty_of,
 )
 from agentic_society.prompts import (
+    build_belief_reflection_prompt,
     build_interaction_prompt,
     build_reflection_prompt,
     memory_limits_for_roster,
@@ -41,8 +50,10 @@ from agentic_society.state import (
     StatePaths,
     atomic_write_text,
     initialize_match_state,
+    load_belief_graph,
     load_roster,
     normalize_agent_profiles,
+    save_belief_graph,
 )
 
 _TURN_LIST_ADAPTER: TypeAdapter[list[TurnInteraction]] = TypeAdapter(list[TurnInteraction])
@@ -409,7 +420,12 @@ class TournamentObserver(Protocol):
 
     def on_round_complete(self, round_num: int, num_rounds: int) -> None: ...
 
-    def on_tournament_complete(self, bank_state: BankState, seed: int) -> None: ...
+    def on_tournament_complete(
+        self,
+        bank_state: BankState,
+        seed: int,
+        belief_graphs: Mapping[AgentId, AgentBeliefGraph] | None = None,
+    ) -> None: ...
 
 
 class NullTournamentObserver:
@@ -463,7 +479,12 @@ class NullTournamentObserver:
     def on_round_complete(self, round_num: int, num_rounds: int) -> None:
         return None
 
-    def on_tournament_complete(self, bank_state: BankState, seed: int) -> None:
+    def on_tournament_complete(
+        self,
+        bank_state: BankState,
+        seed: int,
+        belief_graphs: Mapping[AgentId, AgentBeliefGraph] | None = None,
+    ) -> None:
         return None
 
 
@@ -479,6 +500,7 @@ class TournamentResult:
     total_encounters: int
     total_interactions: int
     final_memories: dict[AgentId, str]
+    final_belief_graphs: dict[AgentId, AgentBeliefGraph] | None = None
 
 
 def run_tournament(
@@ -547,9 +569,16 @@ def run_tournament(
             num_doublers=config.num_doublers,
             uncertain_doubler=config.uncertain_doubler,
             loser_redistribution=config.loser_redistribution,
+            memory_mode=config.memory_mode,
         ),
     )
     active_observer.on_tournament_start(config, bank.state, seed, encounters_per_round)
+
+    use_graph_memory = config.memory_mode == MemoryMode.GRAPH
+    encounters_met_by_agent: dict[AgentId, dict[AgentId, int]] = {
+        aid: {other: 0 for other in roster_ids if other != aid} for aid in roster_ids
+    }
+    last_round_by_agent: dict[AgentId, dict[AgentId, int]] = {aid: {} for aid in roster_ids}
 
     total_interactions = 0
     total_encounters = len(schedule)
@@ -560,7 +589,16 @@ def run_tournament(
 
         for step in range(1, config.interactions_per_encounter + 1):
             active_agent, counterparty = enc.speaker_and_counterparty(step)
-            memory_text = state_paths.memory_file_for(active_agent).read_text(encoding="utf-8")
+            if use_graph_memory:
+                live_graph = refresh_verified_layer(
+                    load_belief_graph(state_paths.belief_file_for(active_agent)),
+                    bank.state,
+                    encounters_met=encounters_met_by_agent[active_agent],
+                    last_round_met=last_round_by_agent[active_agent],
+                )
+                memory_text = render_belief_graph_for_prompt(live_graph, agent_names=agent_names)
+            else:
+                memory_text = state_paths.memory_file_for(active_agent).read_text(encoding="utf-8")
 
             interaction_prompt = build_interaction_prompt(
                 goal_text=prompts.goal,
@@ -640,52 +678,118 @@ def run_tournament(
         participants = (enc.opener, enc.responder)
         for p_idx, agent in enumerate(participants):
             other = enc.responder if agent == enc.opener else enc.opener
-            mem_path = state_paths.memory_file_for(agent)
-            previous_memory = mem_path.read_text(encoding="utf-8")
-            reflection_prompt = build_reflection_prompt(
-                active_agent=agent,
-                counterparty=other,
-                turn=enc.round_num,
-                encounter=enc.encounter_num,
-                previous_memory=previous_memory,
-                bank_report=bank.render_agent_report(agent, decay_rate=config.idle_decay_rate),
-                user_strategy=prompts.strategy_for(agent),
-                completed_turn=current_encounter,
-                agent_names=agent_names,
-                num_agents=num_agents,
-                agent_role=roles[agent],
-                num_doublers=config.num_doublers,
-                uncertain_doubler=config.uncertain_doubler,
-                doubler_initial_balance=config.doubler_initial_balance,
-            )
-            reflection_result = llm_client.reflect_memory(
-                reflection_prompt,
-                previous_memory=previous_memory,
-                max_words=memory_limits.max_words,
-                max_chars=memory_limits.max_chars,
-            )
-            atomic_write_text(mem_path, reflection_result.memory_text)
-            _append_audit_event(
-                state_paths.audit_file,
-                MemoryAuditEvent(
+            encounters_met_by_agent[agent][other] += 1
+            last_round_by_agent[agent][other] = enc.round_num
+
+            if use_graph_memory:
+                belief_path = state_paths.belief_file_for(agent)
+                refreshed_graph = refresh_verified_layer(
+                    load_belief_graph(belief_path),
+                    bank.state,
+                    encounters_met=encounters_met_by_agent[agent],
+                    last_round_met=last_round_by_agent[agent],
+                )
+                rendered_before = render_belief_graph_for_prompt(
+                    refreshed_graph, agent_names=agent_names
+                )
+                belief_prompt = build_belief_reflection_prompt(
+                    active_agent=agent,
+                    counterparty=other,
                     turn=enc.round_num,
                     encounter=enc.encounter_num,
-                    agent=agent,
-                    memory_text=reflection_result.memory_text,
-                    truncated=reflection_result.truncated,
-                    prompt_sent=reflection_prompt.full_text if audit_prompts else None,
-                    fallback_reason=reflection_result.fallback_reason,
-                ),
-            )
-            active_observer.on_memory_updated(
-                enc.round_num,
-                enc.encounter_num,
-                agent,
-                reflection_result.memory_text,
-                reflection_result.truncated,
-                reflection_result.fallback_reason,
-                agent_names,
-            )
+                    rendered_belief_graph=rendered_before,
+                    bank_report=bank.render_agent_report(agent, decay_rate=config.idle_decay_rate),
+                    user_strategy=prompts.strategy_for(agent),
+                    completed_encounter=current_encounter,
+                    agent_names=agent_names,
+                    roster=roster_ids,
+                    agent_role=roles[agent],
+                    num_doublers=config.num_doublers,
+                    uncertain_doubler=config.uncertain_doubler,
+                    doubler_initial_balance=config.doubler_initial_balance,
+                )
+                belief_result = llm_client.reflect_belief_graph(belief_prompt)
+                if belief_result.patch is not None:
+                    updated_graph, truncated = apply_belief_patch(
+                        refreshed_graph,
+                        belief_result.patch,
+                        current_round=enc.round_num,
+                        roster=roster_ids,
+                    )
+                else:
+                    updated_graph, truncated = refreshed_graph, False
+                save_belief_graph(belief_path, updated_graph)
+                _append_audit_event(
+                    state_paths.audit_file,
+                    BeliefUpdateAuditEvent(
+                        turn=enc.round_num,
+                        encounter=enc.encounter_num,
+                        agent=agent,
+                        belief_graph=updated_graph,
+                        truncated=truncated,
+                        prompt_sent=belief_prompt.full_text if audit_prompts else None,
+                        fallback_reason=belief_result.fallback_reason,
+                    ),
+                )
+                rendered_after = render_belief_graph_for_prompt(
+                    updated_graph, agent_names=agent_names
+                )
+                active_observer.on_memory_updated(
+                    enc.round_num,
+                    enc.encounter_num,
+                    agent,
+                    rendered_after,
+                    truncated,
+                    belief_result.fallback_reason,
+                    agent_names,
+                )
+            else:
+                mem_path = state_paths.memory_file_for(agent)
+                previous_memory = mem_path.read_text(encoding="utf-8")
+                reflection_prompt = build_reflection_prompt(
+                    active_agent=agent,
+                    counterparty=other,
+                    turn=enc.round_num,
+                    encounter=enc.encounter_num,
+                    previous_memory=previous_memory,
+                    bank_report=bank.render_agent_report(agent, decay_rate=config.idle_decay_rate),
+                    user_strategy=prompts.strategy_for(agent),
+                    completed_turn=current_encounter,
+                    agent_names=agent_names,
+                    num_agents=num_agents,
+                    agent_role=roles[agent],
+                    num_doublers=config.num_doublers,
+                    uncertain_doubler=config.uncertain_doubler,
+                    doubler_initial_balance=config.doubler_initial_balance,
+                )
+                reflection_result = llm_client.reflect_memory(
+                    reflection_prompt,
+                    previous_memory=previous_memory,
+                    max_words=memory_limits.max_words,
+                    max_chars=memory_limits.max_chars,
+                )
+                atomic_write_text(mem_path, reflection_result.memory_text)
+                _append_audit_event(
+                    state_paths.audit_file,
+                    MemoryAuditEvent(
+                        turn=enc.round_num,
+                        encounter=enc.encounter_num,
+                        agent=agent,
+                        memory_text=reflection_result.memory_text,
+                        truncated=reflection_result.truncated,
+                        prompt_sent=reflection_prompt.full_text if audit_prompts else None,
+                        fallback_reason=reflection_result.fallback_reason,
+                    ),
+                )
+                active_observer.on_memory_updated(
+                    enc.round_num,
+                    enc.encounter_num,
+                    agent,
+                    reflection_result.memory_text,
+                    reflection_result.truncated,
+                    reflection_result.fallback_reason,
+                    agent_names,
+                )
 
             is_very_last_call = enc_idx == total_encounters - 1 and p_idx == len(participants) - 1
             if not is_very_last_call:
@@ -712,7 +816,13 @@ def run_tournament(
             seed=seed,
         ),
     )
-    active_observer.on_tournament_complete(final_state, seed)
+
+    final_belief_graphs: dict[AgentId, AgentBeliefGraph] | None = (
+        {aid: load_belief_graph(state_paths.belief_file_for(aid)) for aid in roster_ids}
+        if use_graph_memory
+        else None
+    )
+    active_observer.on_tournament_complete(final_state, seed, belief_graphs=final_belief_graphs)
 
     final_memories: dict[AgentId, str] = {
         aid: state_paths.memory_file_for(aid).read_text(encoding="utf-8") for aid in roster_ids
@@ -726,4 +836,5 @@ def run_tournament(
         total_encounters=total_encounters,
         total_interactions=total_interactions,
         final_memories=final_memories,
+        final_belief_graphs=final_belief_graphs,
     )
