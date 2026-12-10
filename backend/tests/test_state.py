@@ -10,7 +10,9 @@ from agentic_society.state import (
     StatePaths,
     atomic_write_text,
     initialize_match_state,
+    load_belief_graph,
     load_roster,
+    save_belief_graph,
 )
 
 
@@ -268,3 +270,70 @@ def test_initialize_match_state_role_based_doubler_capital_and_fee_rate(tmp_path
     }
     assert bank.transfer_fee_rate == Decimal("0.10")
     assert bank.total_money == Decimal("2400.00")
+
+
+def test_belief_graph_state_paths_atomic_persistence_and_stale_cleanup(tmp_path: Path) -> None:
+    from agentic_society.beliefs import OpponentBelief, SuspectedRole, TrustLevel
+
+    # Legacy 2-agent StatePaths also exposes beliefs_dir and belief_files cleanly
+    legacy = StatePaths.from_dir(tmp_path / "legacy")
+    assert legacy.beliefs_dir == tmp_path / "legacy" / "beliefs"
+    assert legacy.belief_file_for("agent_a") == tmp_path / "legacy" / "beliefs" / "agent_a.json"
+    assert legacy.belief_file_for("agent_b") == tmp_path / "legacy" / "beliefs" / "agent_b.json"
+
+    state_dir = tmp_path / "multi"
+    roster = [
+        AgentProfile(id="agent_1", short_name="Alice"),
+        AgentProfile(id="agent_2", short_name="Bob"),
+        AgentProfile(id="agent_3", short_name="Carol"),
+    ]
+    paths = initialize_match_state(state_dir, initial_balance=Decimal("1000.00"), agents=roster)
+    assert paths.beliefs_dir == state_dir / "beliefs"
+    assert sorted(p.name for p in paths.beliefs_dir.iterdir()) == [
+        "agent_1.json",
+        "agent_2.json",
+        "agent_3.json",
+    ]
+    with pytest.raises(KeyError):
+        paths.belief_file_for("unknown")
+
+    g1 = load_belief_graph(paths.belief_file_for("agent_1"))
+    assert g1.agent_id == "agent_1"
+    assert set(g1.verified.keys()) == {"agent_2", "agent_3"}
+
+    # Mutate & save atomically, then reload
+    updated = g1.model_copy(
+        update={
+            "beliefs": {
+                **g1.beliefs,
+                "agent_2": OpponentBelief(
+                    trust=TrustLevel.HIGH,
+                    suspected_role=SuspectedRole.LIKELY_DOUBLER,
+                    note="Verified payout.",
+                ),
+            },
+            "strategic_plan": "Partner with Bob.",
+        }
+    )
+    save_belief_graph(paths.belief_file_for("agent_1"), updated)
+    assert load_belief_graph(paths.belief_file_for("agent_1")) == updated
+
+    # Re-initializing with smaller roster resets agent_1/agent_2 and removes stale agent_3.json
+    smaller = initialize_match_state(
+        state_dir,
+        initial_balance=Decimal("1000.00"),
+        agents=roster[:2],
+    )
+    assert sorted(p.name for p in smaller.beliefs_dir.iterdir()) == [
+        "agent_1.json",
+        "agent_2.json",
+    ]
+    reset_g1 = load_belief_graph(smaller.belief_file_for("agent_1"))
+    assert reset_g1.strategic_plan == ""
+    assert set(reset_g1.beliefs.keys()) == {"agent_2"}
+
+    # Corrupt belief JSON rejected cleanly
+    bad_file = tmp_path / "corrupt.json"
+    bad_file.write_text("{not valid json", encoding="utf-8")
+    with pytest.raises(ValueError):
+        load_belief_graph(bad_file)
