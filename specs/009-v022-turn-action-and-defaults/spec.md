@@ -1,6 +1,6 @@
 # Spec 009: v0.2.2 Unified Turn-Action Tooling, Phantom-Transfer Grounding, and Calibrated Defaults
 
-- **Status**: Approved
+- **Status**: In Progress
 - **Branch**: `feat/009-v022-turn-action-and-defaults`
 - **Owner**: DarielPereira / Antigravity
 
