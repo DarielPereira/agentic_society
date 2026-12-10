@@ -1,6 +1,6 @@
 # Spec 011: v0.3 Belief Graph LLM Adapter, Engine Wiring, `--memory-mode` CLI & Rich Belief Matrix
 
-- **Status**: In Progress
+- **Status**: Done
 - **Branch**: `feat/011-belief-graph-llm-engine-and-ui`
 - **Owner**: DarielPereira / Antigravity
 
@@ -12,17 +12,17 @@ This second and final `v0.3` spec wires Subjective Belief Graphs end-to-end acro
 
 ## 2. User Stories & Acceptance Criteria
 
-- [ ] **AC-1 (`MemoryMode` & `BeliefUpdateAuditEvent` Schemas)**: As a developer and future `v0.4` replay consumer, `models.py` defines:
+- [x] **AC-1 (`MemoryMode` & `BeliefUpdateAuditEvent` Schemas)**: As a developer and future `v0.4` replay consumer, `models.py` defines:
   - `MemoryMode(StrEnum)` with values `GRAPH = "graph"` and `MARKDOWN = "markdown"`.
   - `TournamentConfig.memory_mode: MemoryMode = Field(default=MemoryMode.GRAPH)` and `TournamentSetupAuditEvent.memory_mode: MemoryMode = Field(default=MemoryMode.GRAPH)`.
   - `BeliefUpdateAuditEvent` (`event_type: Literal["belief_update"] = "belief_update"`, `turn`, `encounter`, `agent`, `belief_graph: AgentBeliefGraph`, `truncated: bool = False`, `prompt_sent: str | None = None`, `fallback_reason: str | None = None`) registered in the `AuditEvent` discriminated union so every post-encounter belief graph snapshot round-trips cleanly in `state/match_audit.jsonl`.
 
-- [ ] **AC-2 (`LLMClient.reflect_belief_graph` & Forced `update_beliefs` Tool)**: As a simulation engine, `llm.py` defines `BeliefReflectionResult(patch: BeliefGraphPatch | None, fallback_reason: str | None)` and `LLMClient.reflect_belief_graph(prompt: AssembledPrompt) -> BeliefReflectionResult`:
+- [x] **AC-2 (`LLMClient.reflect_belief_graph` & Forced `update_beliefs` Tool)**: As a simulation engine, `llm.py` defines `BeliefReflectionResult(patch: BeliefGraphPatch | None, fallback_reason: str | None)` and `LLMClient.reflect_belief_graph(prompt: AssembledPrompt) -> BeliefReflectionResult`:
   - `GeminiLLMClient.reflect_belief_graph` executes a **single stateless (`store=False`) forced tool call** (`tools=[_UPDATE_BELIEFS_TOOL]`, `tool_choice` forced to `["update_beliefs"]`) validated against the real `google-genai` Interactions SDK schema, using the same `tenacity` transient retry and fail-fast spending-cap `429` handling.
   - Missing or malformed `update_beliefs` arguments degrade gracefully to `BeliefReflectionResult(patch=None, fallback_reason=...)` without crashing.
   - `MockLLMClient` implements `reflect_belief_graph` with optional scripted `belief_patch_scripts` and a deterministic default patch (updating the current counterparty's belief cleanly so `--mock` works out of the box in `graph` mode).
 
-- [ ] **AC-3 (Dual-Mode `run_tournament` Orchestrator)**: As a tournament operator, `run_tournament` in `engine.py` supports both `MemoryMode.GRAPH` (default) and `MemoryMode.MARKDOWN`:
+- [x] **AC-3 (Dual-Mode `run_tournament` Orchestrator)**: As a tournament operator, `run_tournament` in `engine.py` supports both `MemoryMode.GRAPH` (default) and `MemoryMode.MARKDOWN`:
   - In `graph` mode:
     - Tracks exact per-pair `encounters_met` and `last_round_met`.
     - Before each interaction step, loads `state/beliefs/<active_agent>.json`, refreshes Layer 1 (`refresh_verified_layer`) so intra-encounter transfers appear immediately, renders via `render_belief_graph_for_prompt`, and passes the rendered text as `memory_text` into `build_interaction_prompt`.
@@ -30,14 +30,14 @@ This second and final `v0.3` spec wires Subjective Belief Graphs end-to-end acro
     - Populates `TournamentResult.final_belief_graphs: dict[AgentId, AgentBeliefGraph] | None` (dict in `graph` mode, `None` in `markdown` mode) and passes `belief_graphs` to `observer.on_tournament_complete(...)`.
   - In `markdown` mode: preserves the exact `v0.2.2` Markdown rolling-memory behavior (`state/memories/<id>.md` + `MemoryAuditEvent`) unchanged.
 
-- [ ] **AC-4 (`--memory-mode` CLI Flag & `.env` Precedence)**: As a CLI user, `cli.py` adds `--memory-mode {graph,markdown}` and `MEMORY_MODE` `.env`/OS env support following strict `CLI > OS env > .env > default (graph)` precedence, failing cleanly with a clear error message on invalid values.
+- [x] **AC-4 (`--memory-mode` CLI Flag & `.env` Precedence)**: As a CLI user, `cli.py` adds `--memory-mode {graph,markdown}` and `MEMORY_MODE` `.env`/OS env support following strict `CLI > OS env > .env > default (graph)` precedence, failing cleanly with a clear error message on invalid values.
 
-- [ ] **AC-5 (Rich Startup Banner & End-of-Match Belief & Suspicion Matrix)**: As a terminal spectator, `RichTournamentObserver` in `ui.py`:
+- [x] **AC-5 (Rich Startup Banner & End-of-Match Belief & Suspicion Matrix)**: As a terminal spectator, `RichTournamentObserver` in `ui.py`:
   - Displays `Memory: graph` (or `markdown`) in the startup banner.
   - In verbose mode, prints concise `Updated beliefs/<agent>.json` indicators (showing belief/claim count, truncation, or fallback notes) when running in `graph` mode.
   - In `on_tournament_complete`, when `belief_graphs` is provided (both verbose and `--compact`), renders a compact Windows-safe (`box.ASCII`) **Final Belief & Suspicion Summary** table below the Tournament Leaderboard listing each agent (with actual role), trusted peers (`high`/`medium`), distrusted peers (`low`), Doubler suspects (`likely_doubler`/`possible_doubler`), and recorded claim count.
 
-- [ ] **AC-6 (Docs, `.env.example`, and Full CI Quality Gates)**: `.env.example` documents `MEMORY_MODE=graph`, `README.md` documents v0.3 belief graphs and `--memory-mode`, real-repo CLI smoke tests exercise both `graph` and `markdown` modes cleanly, and all `backend/` and `web/` CI checks pass.
+- [x] **AC-6 (Docs, `.env.example`, and Full CI Quality Gates)**: `.env.example` documents `MEMORY_MODE=graph`, `README.md` documents v0.3 belief graphs and `--memory-mode`, real-repo CLI smoke tests exercise both `graph` and `markdown` modes cleanly, and all `backend/` and `web/` CI checks pass.
 
 ## 3. Edge Cases & Error Handling
 
