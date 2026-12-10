@@ -1,6 +1,6 @@
 # Spec 010: v0.3 Subjective Belief Graph Models, Verified Layer, Delta Merge & Prompt Rendering
 
-- **Status**: Approved
+- **Status**: In Progress
 - **Branch**: `feat/010-belief-graph-models-and-state`
 - **Owner**: DarielPereira / Antigravity
 
