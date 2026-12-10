@@ -9,6 +9,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from agentic_society.beliefs import AgentBeliefGraph, initialize_belief_graph
 from agentic_society.models import (
     ALL_AGENTS,
     MAX_AGENTS,
@@ -83,31 +84,39 @@ class StatePaths:
     current_turn_file: Path
     current_encounter_file: Path
     memories_dir: Path
+    beliefs_dir: Path
     memory_a_file: Path
     memory_b_file: Path
     audit_file: Path
     memory_files: Mapping[str, Path]
+    belief_files: Mapping[str, Path]
 
     @classmethod
     def from_dir(cls, state_dir: Path) -> "StatePaths":
         """Build legacy 2-agent state paths for v0.1 compatibility."""
         memory_a = state_dir / "memory_a.md"
         memory_b = state_dir / "memory_b.md"
+        beliefs_dir = state_dir / "beliefs"
         return cls(
             state_dir=state_dir,
             bank_file=state_dir / "bank.json",
             current_turn_file=state_dir / "current_turn.json",
             current_encounter_file=state_dir / "current_encounter.json",
             memories_dir=state_dir / "memories",
+            beliefs_dir=beliefs_dir,
             memory_a_file=memory_a,
             memory_b_file=memory_b,
             audit_file=state_dir / "match_audit.jsonl",
             memory_files={"agent_a": memory_a, "agent_b": memory_b},
+            belief_files={
+                "agent_a": beliefs_dir / "agent_a.json",
+                "agent_b": beliefs_dir / "agent_b.json",
+            },
         )
 
     @classmethod
     def for_agents(cls, state_dir: Path, agent_ids: Sequence[str]) -> "StatePaths":
-        """Build multi-agent state paths storing per-agent memories under state/memories/."""
+        """Build multi-agent state paths storing per-agent memories and beliefs."""
         if not (MIN_AGENTS <= len(agent_ids) <= MAX_AGENTS):
             raise ValueError(
                 f"StatePaths requires between {MIN_AGENTS} and {MAX_AGENTS} agents, "
@@ -123,23 +132,32 @@ class StatePaths:
             validated_ids.append(aid)
 
         memories_dir = state_dir / "memories"
+        beliefs_dir = state_dir / "beliefs"
         memory_map = {aid: memories_dir / f"{aid}.md" for aid in validated_ids}
+        belief_map = {aid: beliefs_dir / f"{aid}.json" for aid in validated_ids}
         return cls(
             state_dir=state_dir,
             bank_file=state_dir / "bank.json",
             current_turn_file=state_dir / "current_turn.json",
             current_encounter_file=state_dir / "current_encounter.json",
             memories_dir=memories_dir,
+            beliefs_dir=beliefs_dir,
             memory_a_file=state_dir / "memory_a.md",
             memory_b_file=state_dir / "memory_b.md",
             audit_file=state_dir / "match_audit.jsonl",
             memory_files=memory_map,
+            belief_files=belief_map,
         )
 
     def memory_file_for(self, agent: str) -> Path:
         if agent not in self.memory_files:
             raise KeyError(f"Unknown agent ID for memory path: {agent!r}.")
         return self.memory_files[agent]
+
+    def belief_file_for(self, agent: str) -> Path:
+        if agent not in self.belief_files:
+            raise KeyError(f"Unknown agent ID for belief path: {agent!r}.")
+        return self.belief_files[agent]
 
 
 def atomic_write_text(path: Path, content: str) -> None:
@@ -168,6 +186,20 @@ def atomic_write_text(path: Path, content: str) -> None:
         if tmp_path is not None:
             tmp_path.unlink(missing_ok=True)
         raise
+
+
+def save_belief_graph(path: Path, graph: AgentBeliefGraph) -> None:
+    """Persist an agent's belief graph atomically as formatted JSON."""
+    atomic_write_text(path, graph.model_dump_json(indent=2) + "\n")
+
+
+def load_belief_graph(path: Path) -> AgentBeliefGraph:
+    """Load and strictly validate a persisted AgentBeliefGraph from JSON."""
+    raw_text = path.read_text(encoding="utf-8")
+    try:
+        return AgentBeliefGraph.model_validate_json(raw_text)
+    except ValidationError as exc:
+        raise ValueError(f"Invalid belief graph JSON in {path}: {exc}") from exc
 
 
 def initialize_match_state(
@@ -234,6 +266,18 @@ def initialize_match_state(
                     existing.unlink(missing_ok=True)
         for profile in profiles:
             atomic_write_text(paths.memory_file_for(profile.id), "")
+
+        expected_belief_names = {f"{profile.id}.json" for profile in profiles}
+        if paths.beliefs_dir.exists():
+            for existing_belief in paths.beliefs_dir.glob("*.json"):
+                if existing_belief.name not in expected_belief_names:
+                    existing_belief.unlink(missing_ok=True)
+        roster_ids = [profile.id for profile in profiles]
+        for profile in profiles:
+            save_belief_graph(
+                paths.belief_file_for(profile.id),
+                initialize_belief_graph(profile.id, roster_ids),
+            )
     else:
         atomic_write_text(paths.current_turn_file, "[]\n")
         atomic_write_text(paths.memory_a_file, "")
