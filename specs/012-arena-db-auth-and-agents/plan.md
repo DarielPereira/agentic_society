@@ -76,7 +76,7 @@ All tests run 100% offline against isolated `tmp_path / "arena.db"` SQLite files
 - [x] **T1**: Add `fastapi`, `uvicorn`, dev `httpx`, and `agentic-society-api` entrypoint in `backend/pyproject.toml` + `uv.lock`; document `ARENA_*` vars in `.env.example`; implement `arena/config.py` and `arena/icons.py` with unit tests (`AC-1`, `AC-3`, `AC-6`).
 - [x] **T2**: Implement `arena/db.py` (WAL SQLite schema, transactions, idempotent 6-persona house seeding, optional dev account bootstrap) with TDD tests (`AC-1`).
 - [x] **T3**: Implement `arena/auth.py` (`scrypt` hashing, DB-backed hashed session tokens, `AuthService` lifecycle & expiry cleanup) with TDD tests (`AC-2`).
-- [ ] **T4**: Implement `arena/models.py` and agent-pool methods in `arena/service.py` (Free vs Registered creation, IP rate limit, active free-agent pool cap auto-retirement, max-3 active registered cap, immutable prompt versioning, status toggle, strict prompt/version visibility) with TDD tests (`AC-3`, `AC-4`).
+- [x] **T4**: Implement `arena/models.py` and agent-pool methods in `arena/service.py` (Free vs Registered creation, IP rate limit, active free-agent pool cap auto-retirement, max-3 active registered cap, immutable prompt versioning, status toggle, strict prompt/version visibility) with TDD tests (`AC-3`, `AC-4`).
 - [ ] **T5**: Implement rolling-window leaderboard, per-version/all-time exact `Decimal` statistics, tournament history summary, and `get_arena_info` in `arena/service.py` with TDD tests (`AC-4`, `AC-5`).
 - [ ] **T6**: Implement FastAPI `arena/app.py` (all `/api/*` routes, cookies, CORS, IP resolver, error mapping, lifespan, `agentic-society-api` CLI) with full `TestClient` integration tests and run full repo CI gates (`AC-1`–`AC-6`).
 
