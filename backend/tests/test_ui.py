@@ -441,3 +441,99 @@ def test_rich_tournament_observer_displays_v021_fees_uncertain_zero_and_eliminat
     assert "+$450.00" in out
     assert "Fees Burned: $10.00" in out
     assert "Forfeited Split: $450.00" in out
+
+
+def test_rich_tournament_observer_renders_memory_mode_and_final_belief_matrix() -> None:
+    from agentic_society.models import (
+        AgentBeliefGraph,
+        AttributedClaim,
+        ClaimKind,
+        ClaimStance,
+        MemoryMode,
+        OpponentBelief,
+        SuspectedRole,
+        TrustLevel,
+    )
+
+    console = _make_console()
+    observer = RichTournamentObserver(console=console, mode_label="MOCK", compact=False)
+    config = TournamentConfig(
+        num_rounds=1,
+        interactions_per_encounter=2,
+        memory_mode=MemoryMode.GRAPH,
+        seed=9,
+    )
+    agent_names = {"agent_1": "Alice", "agent_2": "Bob", "agent_3": "Carol"}
+    roles = {
+        "agent_1": AgentRole.REGULAR,
+        "agent_2": AgentRole.DOUBLER,
+        "agent_3": AgentRole.REGULAR,
+    }
+    bank = BankState(
+        accounts={
+            "agent_1": AccountBalance(initial=Decimal("800.00"), received=Decimal("100.00")),
+            "agent_2": AccountBalance(initial=Decimal("400.00"), received=Decimal("200.00")),
+            "agent_3": AccountBalance(initial=Decimal("900.00"), received=Decimal("50.00")),
+        },
+        roles=roles,
+        agent_names=agent_names,
+    )
+
+    observer.on_tournament_start(config, bank, seed=9, encounters_per_round=3)
+    observer.on_memory_updated(1, 1, "agent_1", "Rendered belief text", False, None, agent_names)
+
+    belief_graphs = {
+        "agent_1": AgentBeliefGraph(
+            agent_id="agent_1",
+            beliefs={
+                "agent_2": OpponentBelief(
+                    trust=TrustLevel.HIGH,
+                    suspected_role=SuspectedRole.LIKELY_DOUBLER,
+                    note="Big return.",
+                ),
+                "agent_3": OpponentBelief(
+                    trust=TrustLevel.LOW,
+                    suspected_role=SuspectedRole.REGULAR,
+                    note="Stingy.",
+                ),
+            },
+            claims=[
+                AttributedClaim(
+                    claim_id=1,
+                    source="agent_2",
+                    subject="agent_2",
+                    kind=ClaimKind.CLAIMED_DOUBLER,
+                    summary="Bob claimed Doubler.",
+                    round=1,
+                    stance=ClaimStance.BELIEVED,
+                )
+            ],
+            next_claim_id=2,
+        ),
+        "agent_2": AgentBeliefGraph(
+            agent_id="agent_2",
+            beliefs={
+                "agent_1": OpponentBelief(trust=TrustLevel.MEDIUM),
+                "agent_3": OpponentBelief(trust=TrustLevel.UNKNOWN),
+            },
+        ),
+        "agent_3": AgentBeliefGraph(
+            agent_id="agent_3",
+            beliefs={
+                "agent_1": OpponentBelief(trust=TrustLevel.LOW),
+                "agent_2": OpponentBelief(
+                    trust=TrustLevel.MEDIUM,
+                    suspected_role=SuspectedRole.POSSIBLE_DOUBLER,
+                ),
+            },
+        ),
+    }
+    observer.on_tournament_complete(bank, seed=9, belief_graphs=belief_graphs)
+
+    out = console.export_text()
+    assert "Memory: graph" in out
+    assert "beliefs/agent_1.json" in out
+    assert "Final Belief & Suspicion Summary" in out
+    assert "Bob*" in out or "Bob" in out
+    assert "Carol" in out
+    assert "Doubler Suspects" in out

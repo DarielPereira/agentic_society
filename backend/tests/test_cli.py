@@ -408,7 +408,9 @@ def test_resolve_runtime_settings_v021_economy_flags_and_env_precedence(tmp_path
     assert from_cli.config.uncertain_doubler is False
     assert from_cli.config.loser_redistribution is False
 
-    # Bare defaults (no .env, no OS env, no CLI flags) resolve to v0.2.2 calibrated defaults
+    # Bare defaults (no .env, no OS env, no CLI flags) resolve to v0.2.2/v0.3 calibrated defaults
+    from agentic_society.models import MemoryMode
+
     bare_repo = _create_sample_repo(tmp_path / "bare_repo")
     bare_defaults = resolve_runtime_settings(["--mock"], env={}, cwd=bare_repo)
     assert bare_defaults.config.transfer_fee_rate == Decimal("0.05")
@@ -416,6 +418,24 @@ def test_resolve_runtime_settings_v021_economy_flags_and_env_precedence(tmp_path
     assert bare_defaults.config.doubler_initial_balance == Decimal("400.00")
     assert bare_defaults.config.uncertain_doubler is True
     assert bare_defaults.config.loser_redistribution is True
+    assert bare_defaults.config.memory_mode == MemoryMode.GRAPH
+
+    # --memory-mode CLI > OS env > .env precedence and validation
+    (bare_repo / ".env").write_text("MEMORY_MODE=markdown\n", encoding="utf-8")
+    assert (
+        resolve_runtime_settings(["--mock"], env={}, cwd=bare_repo).config.memory_mode
+        == MemoryMode.MARKDOWN
+    )
+    assert (
+        resolve_runtime_settings(
+            ["--mock", "--memory-mode", "graph"],
+            env={"MEMORY_MODE": "markdown"},
+            cwd=bare_repo,
+        ).config.memory_mode
+        == MemoryMode.GRAPH
+    )
+    with pytest.raises(ValueError, match="MEMORY_MODE"):
+        resolve_runtime_settings([], env={"MEMORY_MODE": "invalid"}, cwd=bare_repo)
 
     # Invalid boolean env and out-of-range fee rejected cleanly
     with pytest.raises(ValueError, match="LOSER_REDISTRIBUTION"):
