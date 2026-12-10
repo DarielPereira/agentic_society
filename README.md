@@ -43,6 +43,9 @@ uv run --directory backend agentic-society --mock --num-agents 3 --rounds 1 --in
 # Classic 2-agent zero-fee / zero-decay / no-elimination match
 uv run --directory backend agentic-society --mock --agents agent_1,agent_2 --doublers 0 --transfer-fee 0.00 --decay-rate 0.00 --no-loser-redistribution
 
+# Run with legacy flat Markdown rolling memory instead of v0.3 belief graphs
+uv run --directory backend agentic-society --mock --compact --memory-mode markdown --seed 42
+
 # View all CLI flags and defaults
 uv run --directory backend agentic-society --help
 ```
@@ -131,7 +134,7 @@ Reset fresh at the start of every tournament:
 │   │   ├── prompts.py               # Multi-agent Fog-of-War prompts, final-step warning & caps
 │   │   ├── llm.py                   # LLMClient protocol, GeminiLLMClient & MockLLMClient
 │   │   ├── engine.py                # Synchronous Round->Encounter->Step tournament orchestrator
-│   │   ├── ui.py                    # RichTournamentObserver (--compact & ranked leaderboard)
+│   │   ├── ui.py                    # RichTournamentObserver (--compact, ranked leaderboard & belief matrix)
 │   │   └── cli.py                   # Stdlib argparse CLI & side-effect-free .env loader
 │   └── tests/                       # Deterministic offline unit & E2E test suite
 ├── web/                             # TypeScript workspace (reserved for v0.4 web UI)

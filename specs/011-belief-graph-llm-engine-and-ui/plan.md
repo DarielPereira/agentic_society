@@ -1,7 +1,7 @@
 # Plan 011: v0.3 Belief Graph LLM Adapter, Engine Wiring, `--memory-mode` CLI & Rich Belief Matrix
 
 - **Spec**: [spec.md](./spec.md)
-- **Status**: Approved
+- **Status**: Done
 
 ## 1. Technical Design & Trade-offs
 
