@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
@@ -290,3 +291,160 @@ def refresh_verified_layer(
         for aid in counterparties
     }
     return graph.model_copy(update={"verified": refreshed_verified})
+
+
+def _clip_text(text: str, *, max_words: int, max_chars: int) -> tuple[str, bool]:
+    """Deterministically bound text by word count and char count, returning `(text, truncated)`."""
+    cleaned = text.strip()
+    if not cleaned:
+        return "", False
+
+    truncated = False
+    word_matches = list(re.finditer(r"\S+", cleaned))
+    if len(word_matches) > max_words:
+        cleaned = cleaned[: word_matches[max_words - 1].end()].rstrip()
+        truncated = True
+    if len(cleaned) > max_chars:
+        cleaned = cleaned[:max_chars].rstrip()
+        truncated = True
+    return cleaned, truncated
+
+
+def apply_belief_patch(
+    graph: AgentBeliefGraph,
+    patch: BeliefGraphPatch,
+    *,
+    current_round: int,
+    roster: Sequence[AgentId],
+    max_claims: int | None = None,
+    max_note_words: int | None = None,
+    max_claim_words: int | None = None,
+    max_plan_words: int | None = None,
+    max_plan_chars: int | None = None,
+) -> tuple[AgentBeliefGraph, bool]:
+    """Merge a delta `BeliefGraphPatch` into a fresh copy of `graph` with strict caps.
+
+    - Preserves untouched counterparties and preserves omitted (`None`) belief fields.
+    - Silently ignores self-targets, unknown/non-roster IDs, blank summaries, and unknown claim IDs.
+    - Deduplicates identical `(source, subject, kind, summary.casefold())` claims in place.
+    - Evicts oldest claims FIFO when exceeding `max_claims` and clips over-long text fields.
+    - Preserves `graph.strategic_plan` when `patch.strategic_plan` is `None` or blank.
+    """
+    if current_round < 1:
+        raise ValueError(f"current_round must be >= 1, got {current_round}.")
+
+    validated_roster = [parse_agent_id(aid) for aid in roster]
+    roster_set = set(validated_roster)
+    limits = belief_limits_for_roster(len(validated_roster))
+
+    resolved_max_claims = limits.max_claims if max_claims is None else max_claims
+    resolved_max_note_words = limits.max_note_words if max_note_words is None else max_note_words
+    resolved_max_claim_words = (
+        limits.max_claim_words if max_claim_words is None else max_claim_words
+    )
+    resolved_max_plan_words = limits.max_plan_words if max_plan_words is None else max_plan_words
+    resolved_max_plan_chars = limits.max_plan_chars if max_plan_chars is None else max_plan_chars
+
+    truncated = False
+    updated_beliefs = {aid: belief.model_copy() for aid, belief in graph.beliefs.items()}
+
+    for upd in patch.belief_updates:
+        target = upd.agent_id.strip()
+        if target == graph.agent_id or target not in roster_set:
+            continue
+        existing = updated_beliefs.get(target, OpponentBelief())
+        new_trust = upd.trust if upd.trust is not None else existing.trust
+        new_role = upd.suspected_role if upd.suspected_role is not None else existing.suspected_role
+        if upd.note is not None:
+            clipped_note, was_clipped = _clip_text(
+                upd.note,
+                max_words=resolved_max_note_words,
+                max_chars=resolved_max_note_words * 10 + 40,
+            )
+            truncated = truncated or was_clipped
+            new_note = clipped_note
+        else:
+            new_note = existing.note
+        updated_beliefs[target] = OpponentBelief(
+            trust=new_trust,
+            suspected_role=new_role,
+            note=new_note,
+        )
+
+    updated_claims = [claim.model_copy() for claim in graph.claims]
+    next_id = graph.next_claim_id
+
+    for item in patch.new_claims:
+        source = item.source.strip()
+        subject = item.subject.strip()
+        if source not in roster_set:
+            continue
+        if subject != TOURNAMENT_SUBJECT and subject not in roster_set:
+            continue
+        clipped_summary, was_clipped = _clip_text(
+            item.summary,
+            max_words=resolved_max_claim_words,
+            max_chars=resolved_max_claim_words * 10 + 40,
+        )
+        if not clipped_summary:
+            continue
+        truncated = truncated or was_clipped
+
+        dedup_key = (source, subject, item.kind, clipped_summary.casefold())
+        existing_idx = next(
+            (
+                idx
+                for idx, c in enumerate(updated_claims)
+                if (c.source, c.subject, c.kind, c.summary.casefold()) == dedup_key
+            ),
+            None,
+        )
+        if existing_idx is not None:
+            updated_claims[existing_idx] = updated_claims[existing_idx].model_copy(
+                update={"round": current_round, "stance": item.stance}
+            )
+        else:
+            updated_claims.append(
+                AttributedClaim(
+                    claim_id=next_id,
+                    source=source,
+                    subject=subject,
+                    kind=item.kind,
+                    summary=clipped_summary,
+                    round=current_round,
+                    stance=item.stance,
+                )
+            )
+            next_id += 1
+
+    stance_by_id = {upd.claim_id: upd.stance for upd in patch.claim_stance_updates}
+    if stance_by_id:
+        for idx, claim in enumerate(updated_claims):
+            if claim.claim_id in stance_by_id:
+                updated_claims[idx] = claim.model_copy(
+                    update={"stance": stance_by_id[claim.claim_id]}
+                )
+
+    if len(updated_claims) > resolved_max_claims:
+        updated_claims = updated_claims[-resolved_max_claims:]
+        truncated = True
+
+    updated_plan = graph.strategic_plan
+    if patch.strategic_plan is not None and patch.strategic_plan.strip():
+        clipped_plan, was_clipped = _clip_text(
+            patch.strategic_plan,
+            max_words=resolved_max_plan_words,
+            max_chars=resolved_max_plan_chars,
+        )
+        truncated = truncated or was_clipped
+        updated_plan = clipped_plan
+
+    updated_graph = graph.model_copy(
+        update={
+            "beliefs": updated_beliefs,
+            "claims": updated_claims,
+            "strategic_plan": updated_plan,
+            "next_claim_id": next_id,
+        }
+    )
+    return updated_graph, truncated
