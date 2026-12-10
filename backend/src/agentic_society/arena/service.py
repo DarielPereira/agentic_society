@@ -27,6 +27,10 @@ from agentic_society.arena.models import (
     AgentTier,
     AgentTournamentHistoryItem,
     AgentVersionSummary,
+    ArenaInfoResponse,
+    ArenaPoolCounts,
+    LeaderboardEntry,
+    LeaderboardResponse,
 )
 from agentic_society.models import CENT
 
@@ -569,3 +573,142 @@ class ArenaService:
             )
             refreshed = self._load_agent_row(conn, agent_id)
             return self._build_agent_detail(conn, refreshed, viewer=actor)
+
+    def get_leaderboard(
+        self,
+        *,
+        limit: int = 10,
+        active_only: bool = False,
+    ) -> LeaderboardResponse:
+        """Compute deterministic rolling-window Top-N leaderboard over completed matches."""
+        clamped_limit = max(1, min(limit, 50))
+        min_matches = self._config.leaderboard_min_matches
+        window_size = self._config.leaderboard_window
+
+        status_clause = "WHERE a.status = 'active'" if active_only else ""
+        with self._db.read_connection() as conn:
+            agent_rows = conn.execute(
+                f"""
+                SELECT
+                    a.id,
+                    a.name,
+                    a.icon_id,
+                    a.tier,
+                    u.username AS owner_username,
+                    a.status
+                FROM agents a
+                LEFT JOIN users u ON u.id = a.owner_user_id
+                {status_clause}
+                """
+            ).fetchall()
+
+            scored: list[tuple[tuple[object, ...], LeaderboardEntry]] = []
+            for row in agent_rows:
+                completed_rows = self._fetch_completed_rows_for_agent(conn, row["id"])
+                stats = self._compute_stats_from_rows(completed_rows)
+                if (
+                    stats.matches_in_window < min_matches
+                    or stats.rolling_avg_balance is None
+                    or stats.all_time_avg_balance is None
+                ):
+                    continue
+
+                rolling_dec = Decimal(stats.rolling_avg_balance)
+                sort_key = (
+                    -rolling_dec,
+                    -stats.rolling_win_rate,
+                    -stats.rolling_survival_rate,
+                    -stats.all_time_matches,
+                    row["id"],
+                )
+                entry = LeaderboardEntry(
+                    rank=0,
+                    agent_id=row["id"],
+                    name=row["name"],
+                    icon_id=row["icon_id"],
+                    tier=row["tier"],
+                    owner_username=row["owner_username"],
+                    status=row["status"],
+                    rolling_avg_balance=stats.rolling_avg_balance,
+                    all_time_avg_balance=stats.all_time_avg_balance,
+                    rolling_win_rate=stats.rolling_win_rate,
+                    rolling_survival_rate=stats.rolling_survival_rate,
+                    matches_in_window=stats.matches_in_window,
+                    all_time_matches=stats.all_time_matches,
+                )
+                scored.append((sort_key, entry))
+
+        scored.sort(key=lambda item: item[0])
+        ranked = [
+            entry.model_copy(update={"rank": idx})
+            for idx, (_, entry) in enumerate(scored[:clamped_limit], start=1)
+        ]
+
+        return LeaderboardResponse(
+            scoring_mode=self._config.scoring_mode,
+            window_size=window_size,
+            min_matches=min_matches,
+            entries=ranked,
+        )
+
+    def get_arena_info(self) -> ArenaInfoResponse:
+        """Return single-source-of-truth arena rules, config, and live pool counts."""
+        with self._db.read_connection() as conn:
+            tier_rows = conn.execute(
+                """
+                SELECT tier, COUNT(*) AS cnt
+                FROM agents
+                WHERE status = 'active'
+                GROUP BY tier
+                """
+            ).fetchall()
+            counts_by_tier = {row["tier"]: int(row["cnt"]) for row in tier_rows}
+            completed_tournaments = int(
+                conn.execute(
+                    """
+                    SELECT COUNT(*)
+                    FROM tournaments
+                    WHERE status = 'completed' AND mode = ?
+                    """,
+                    (self._config.scoring_mode,),
+                ).fetchone()[0]
+            )
+
+        system_active = counts_by_tier.get("system", 0)
+        free_active = counts_by_tier.get("free", 0)
+        registered_active = counts_by_tier.get("registered", 0)
+
+        cfg = self._config
+        if cfg.num_doublers == 0:
+            doubler_label = "0 (disabled)"
+        elif cfg.uncertain_doubler and cfg.num_doublers == 1:
+            doubler_label = f"1/{cfg.agents_per_tournament + 1} (uncertain)"
+        else:
+            doubler_label = f"{cfg.num_doublers} guaranteed"
+
+        return ArenaInfoResponse(
+            name="Agentic Society Arena",
+            scoring_mode=cfg.scoring_mode,
+            agents_per_tournament=cfg.agents_per_tournament,
+            num_rounds=cfg.num_rounds,
+            interactions_per_encounter=cfg.interactions_per_encounter,
+            initial_balance=_format_money(cfg.initial_balance),
+            doubler_initial_balance=_format_money(cfg.doubler_initial_balance),
+            num_doublers=cfg.num_doublers,
+            uncertain_doubler=cfg.uncertain_doubler,
+            doubler_probability_label=doubler_label,
+            transfer_fee_rate=_format_money(cfg.transfer_fee_rate),
+            idle_decay_rate=_format_money(cfg.idle_decay_rate),
+            loser_redistribution=cfg.loser_redistribution,
+            leaderboard_window=cfg.leaderboard_window,
+            leaderboard_min_matches=cfg.leaderboard_min_matches,
+            max_prompt_chars=cfg.max_prompt_chars,
+            max_active_registered_agents=cfg.max_active_registered_agents,
+            pool=ArenaPoolCounts(
+                total_active=system_active + free_active + registered_active,
+                system_active=system_active,
+                free_active=free_active,
+                registered_active=registered_active,
+                completed_tournaments=completed_tournaments,
+            ),
+        )
