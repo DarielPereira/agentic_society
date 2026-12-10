@@ -16,6 +16,7 @@ from rich.text import Text
 from agentic_society.engine import run_tournament
 from agentic_society.llm import GeminiLLMClient, LLMClient, MockLLMClient
 from agentic_society.models import (
+    MemoryMode,
     TournamentConfig,
     parse_decay_rate,
     parse_positive_money,
@@ -139,6 +140,13 @@ def build_parser() -> argparse.ArgumentParser:
             "Disable end-of-match tied-loser(s) elimination and survivor split "
             "(LOSER_REDISTRIBUTION=false)."
         ),
+    )
+    parser.add_argument(
+        "--memory-mode",
+        type=str,
+        choices=[m.value for m in MemoryMode],
+        default=None,
+        help="Agent memory mode: 'graph' (belief graph, default) or 'markdown' (MEMORY_MODE).",
     )
     parser.add_argument(
         "--seed",
@@ -277,6 +285,17 @@ def _parse_bool_env(name: str, raw: str | None, default: bool) -> bool:
     raise ValueError(f"Invalid boolean for {name}: {raw!r} (expected true/false).")
 
 
+def _parse_memory_mode_env(name: str, raw: str | None, default: MemoryMode) -> MemoryMode:
+    if raw is None or not raw.strip():
+        return default
+    normalized = raw.strip().lower()
+    try:
+        return MemoryMode(normalized)
+    except ValueError as exc:
+        valid = ", ".join(m.value for m in MemoryMode)
+        raise ValueError(f"Invalid memory mode for {name}: {raw!r} (expected {valid}).") from exc
+
+
 def _parse_agent_ids_flag(raw: str | None) -> list[str] | None:
     if raw is None:
         return None
@@ -381,6 +400,13 @@ def resolve_runtime_settings(
             merged_env.get("LOSER_REDISTRIBUTION"),
             defaults.loser_redistribution,
         )
+    memory_mode = (
+        MemoryMode(args.memory_mode)
+        if args.memory_mode is not None
+        else _parse_memory_mode_env(
+            "MEMORY_MODE", merged_env.get("MEMORY_MODE"), defaults.memory_mode
+        )
+    )
     seed = (
         args.seed
         if args.seed is not None
@@ -417,6 +443,7 @@ def resolve_runtime_settings(
         num_doublers=num_doublers,
         uncertain_doubler=uncertain_doubler,
         loser_redistribution=loser_redistribution,
+        memory_mode=memory_mode,
         seed=seed,
         num_agents=args.num_agents,
         agent_ids=agent_ids,

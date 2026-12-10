@@ -212,7 +212,11 @@ def test_run_cli_mock_tournament_end_to_end_and_compact_mode(tmp_path: Path) -> 
     assert bank.settlement.decay_rate == Decimal("0.50")
     assert json.loads((state_dir / "current_encounter.json").read_text(encoding="utf-8")) == []
     for i in range(1, 5):
-        assert (state_dir / "memories" / f"agent_{i}.md").read_text(encoding="utf-8").strip()
+        belief_payload = json.loads(
+            (state_dir / "beliefs" / f"agent_{i}.json").read_text(encoding="utf-8")
+        )
+        assert belief_payload["agent_id"] == f"agent_{i}"
+        assert belief_payload["strategic_plan"]
     # 1 setup + 6 encounters * (2 interactions + 2 reflections) + 1 summary = 26 lines
     assert len((state_dir / "match_audit.jsonl").read_text(encoding="utf-8").splitlines()) == 26
 
@@ -302,6 +306,7 @@ def test_repo_default_six_agent_config_and_env_example_smoke_run(tmp_path: Path)
         "NUM_DOUBLERS",
         "UNCERTAIN_DOUBLER",
         "LOSER_REDISTRIBUTION",
+        "MEMORY_MODE=graph",
         "TOURNAMENT_SEED",
         "INTERACTION_DELAY_SEC",
     ):
@@ -349,9 +354,45 @@ def test_repo_default_six_agent_config_and_env_example_smoke_run(tmp_path: Path)
     assert err_console.export_text().strip() == ""
     output = out_console.export_text()
     assert "Tournament Leaderboard" in output
+    assert "Memory: graph" in output
+    assert "Final Belief & Suspicion Summary" in output
     assert "Transfer Fee: 5%" in output
     assert "Seed: 42" in output
     assert "ELIMINATED" in output
+    assert (state_dir / "beliefs" / "agent_1.json").is_file()
+
+    # Also verify --memory-mode markdown works cleanly end-to-end
+    md_state_dir = tmp_path / "smoke_state_md"
+    md_console = Console(record=True, width=120, force_terminal=False)
+    md_err = Console(record=True, width=120, force_terminal=False)
+    md_code = run_cli(
+        [
+            "--mock",
+            "--env-file",
+            str(empty_env),
+            "--memory-mode",
+            "markdown",
+            "--rounds",
+            "1",
+            "--interactions",
+            "2",
+            "--seed",
+            "42",
+            "--compact",
+            "--state-dir",
+            str(md_state_dir),
+        ],
+        env={},
+        cwd=repo_root / "backend",
+        console=md_console,
+        err_console=md_err,
+    )
+    assert md_code == 0
+    assert md_err.export_text().strip() == ""
+    md_out = md_console.export_text()
+    assert "Memory: markdown" in md_out
+    assert "Final Belief & Suspicion Summary" not in md_out
+    assert (md_state_dir / "memories" / "agent_1.md").read_text(encoding="utf-8").strip()
 
     bank = BankEngine.load(state_dir / "bank.json").state
     assert len(bank.accounts) == 6
@@ -404,7 +445,9 @@ def test_resolve_runtime_settings_v021_economy_flags_and_env_precedence(tmp_path
     assert from_cli.config.uncertain_doubler is False
     assert from_cli.config.loser_redistribution is False
 
-    # Bare defaults (no .env, no OS env, no CLI flags) resolve to v0.2.2 calibrated defaults
+    # Bare defaults (no .env, no OS env, no CLI flags) resolve to v0.2.2/v0.3 calibrated defaults
+    from agentic_society.models import MemoryMode
+
     bare_repo = _create_sample_repo(tmp_path / "bare_repo")
     bare_defaults = resolve_runtime_settings(["--mock"], env={}, cwd=bare_repo)
     assert bare_defaults.config.transfer_fee_rate == Decimal("0.05")
@@ -412,6 +455,24 @@ def test_resolve_runtime_settings_v021_economy_flags_and_env_precedence(tmp_path
     assert bare_defaults.config.doubler_initial_balance == Decimal("400.00")
     assert bare_defaults.config.uncertain_doubler is True
     assert bare_defaults.config.loser_redistribution is True
+    assert bare_defaults.config.memory_mode == MemoryMode.GRAPH
+
+    # --memory-mode CLI > OS env > .env precedence and validation
+    (bare_repo / ".env").write_text("MEMORY_MODE=markdown\n", encoding="utf-8")
+    assert (
+        resolve_runtime_settings(["--mock"], env={}, cwd=bare_repo).config.memory_mode
+        == MemoryMode.MARKDOWN
+    )
+    assert (
+        resolve_runtime_settings(
+            ["--mock", "--memory-mode", "graph"],
+            env={"MEMORY_MODE": "markdown"},
+            cwd=bare_repo,
+        ).config.memory_mode
+        == MemoryMode.GRAPH
+    )
+    with pytest.raises(ValueError, match="MEMORY_MODE"):
+        resolve_runtime_settings([], env={"MEMORY_MODE": "invalid"}, cwd=bare_repo)
 
     # Invalid boolean env and out-of-range fee rejected cleanly
     with pytest.raises(ValueError, match="LOSER_REDISTRIBUTION"):
