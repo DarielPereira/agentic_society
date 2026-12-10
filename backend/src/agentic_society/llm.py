@@ -19,6 +19,7 @@ from agentic_society.models import (
     AgentSpeech,
     ToolEvent,
     TransferResult,
+    parse_money,
 )
 from agentic_society.prompts import (
     DEFAULT_MEMORY_MAX_CHARS,
@@ -32,22 +33,38 @@ DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 _RETRYABLE_HTTP_CODES = frozenset({429, 500, 502, 503, 504})
 
-_SEND_MONEY_TOOL: dict[str, Any] = {
+_TAKE_TURN_TOOL: dict[str, Any] = {
     "type": "function",
-    "name": "send_money",
+    "name": "take_turn",
     "description": (
-        "Transfer a positive monetary amount (up to 2 decimal places) from your account "
-        "to your counterparty's account. At most one transfer attempt per interaction step."
+        "Complete your interaction step in a single atomic decision: record your hidden "
+        "private_thought first, choose your transfer_amount (0 for no transfer, or a positive "
+        "amount >= 0.01 up to 2 decimal places to transfer to your counterparty), and write "
+        "your visible public_message."
     ),
     "parameters": {
         "type": "object",
         "properties": {
-            "amount": {
+            "private_thought": {
+                "type": "string",
+                "description": (
+                    "Private internal reasoning hidden from your counterparty, "
+                    "recorded before deciding transfer_amount."
+                ),
+            },
+            "transfer_amount": {
                 "type": "number",
-                "description": "Positive dollar amount to transfer (minimum 0.01).",
-            }
+                "description": (
+                    "Dollar amount to transfer to your counterparty on this step: "
+                    "0 for no transfer, or a positive amount >= 0.01 (max 2 decimals)."
+                ),
+            },
+            "public_message": {
+                "type": "string",
+                "description": "Public dialogue visible only to your current counterparty.",
+            },
         },
-        "required": ["amount"],
+        "required": ["private_thought", "transfer_amount", "public_message"],
     },
 }
 
@@ -55,8 +72,8 @@ _SPEAK_TOOL: dict[str, Any] = {
     "type": "function",
     "name": "speak",
     "description": (
-        "Conclude your interaction step by recording your hidden private_thought and "
-        "sending your visible public_message to your counterparty."
+        "Conclude your interaction step after a rejected transfer by recording your updated "
+        "hidden private_thought and sending your visible public_message to your counterparty."
     ),
     "parameters": {
         "type": "object",
@@ -374,6 +391,45 @@ def _extract_thought_steps(interaction: Any) -> list[dict[str, Any]]:
     return thought_steps
 
 
+def _is_zero_transfer_amount(raw_amount: object) -> bool:
+    """Return True when `transfer_amount` cleanly represents no transfer (None or exact 0.00)."""
+    if raw_amount is None:
+        return True
+    if isinstance(raw_amount, bool):
+        return False
+    try:
+        return parse_money(raw_amount) == ZERO
+    except ValueError:
+        return False
+
+
+def _parse_take_turn_step(
+    turn_step: Any | None,
+) -> tuple[AgentSpeech, dict[str, Any] | None, str | None]:
+    """Validate a `take_turn` function_call step or degrade gracefully with a fallback reason."""
+    if turn_step is None:
+        reason = "Model did not emit a take_turn tool call."
+        return make_fallback_speech(reason), None, reason
+
+    raw_args = getattr(turn_step, "arguments", None)
+    if not isinstance(raw_args, dict):
+        reason = "Model emitted malformed non-dict take_turn arguments."
+        return make_fallback_speech(reason), None, reason
+
+    speech_payload = {
+        "private_thought": raw_args.get("private_thought"),
+        "public_message": raw_args.get("public_message"),
+    }
+    try:
+        speech = AgentSpeech.model_validate(speech_payload)
+    except ValidationError as exc:
+        detail = exc.errors()[0]["msg"] if exc.errors() else str(exc)
+        reason = f"Invalid take_turn speech arguments: {detail}"
+        return make_fallback_speech(reason), None, reason
+
+    return speech, dict(raw_args), None
+
+
 def _parse_speak_step(speak_step: Any | None) -> tuple[AgentSpeech, str | None]:
     """Validate a `speak` function_call step or degrade gracefully with a fallback reason."""
     if speak_step is None:
@@ -451,72 +507,79 @@ class GeminiLLMClient:
             store=False,
             system_instruction=prompt.system_instruction,
             input=prompt.user_content,
-            tools=[_SEND_MONEY_TOOL, _SPEAK_TOOL],
+            tools=[_TAKE_TURN_TOOL],
             generation_config={
-                "tool_choice": {"allowed_tools": {"mode": "any", "tools": ["send_money", "speak"]}}
+                "tool_choice": {"allowed_tools": {"mode": "any", "tools": ["take_turn"]}}
             },
         )
 
-        # If send_money was called (even alongside a premature speak), execute transfer first
-        # and require a fresh post-outcome speak call with send_money disabled.
-        tx_call = _find_function_call(first_response, "send_money")
-        if tx_call is not None:
-            raw_args = getattr(tx_call, "arguments", None)
-            args_dict = dict(raw_args) if isinstance(raw_args, dict) else {}
-            raw_amount = args_dict.get("amount")
-
-            transfer_result = transfer_executor(raw_amount)
-            tool_event = tool_event_from_transfer_result(
-                sender, recipient, raw_amount, transfer_result
-            )
-
-            call_id = getattr(tx_call, "id", None) or "send_money_call_1"
-            thought_steps = _extract_thought_steps(first_response)
-            follow_up_input = [
-                {
-                    "type": "user_input",
-                    "content": [{"type": "text", "text": prompt.user_content}],
-                },
-                *thought_steps,
-                {
-                    "type": "function_call",
-                    "id": call_id,
-                    "name": "send_money",
-                    "arguments": args_dict,
-                },
-                {
-                    "type": "function_result",
-                    "call_id": call_id,
-                    "name": "send_money",
-                    "is_error": transfer_result.status == "rejected",
-                    "result": json.dumps(_format_transfer_tool_payload(transfer_result)),
-                },
-            ]
-
-            second_response = self._create_interaction(
-                model=self._model,
-                store=False,
-                system_instruction=prompt.system_instruction,
-                input=follow_up_input,
-                tools=[_SPEAK_TOOL],
-                generation_config={
-                    "tool_choice": {"allowed_tools": {"mode": "any", "tools": ["speak"]}}
-                },
-            )
-            speak_call = _find_function_call(second_response, "speak")
-            speech, fallback_reason = _parse_speak_step(speak_call)
+        turn_call = _find_function_call(first_response, "take_turn")
+        speech, args_dict, fallback_reason = _parse_take_turn_step(turn_call)
+        if fallback_reason is not None or args_dict is None:
             return InteractionStepResult(
                 speech=speech,
-                tool_event=tool_event,
+                tool_event=None,
                 fallback_reason=fallback_reason,
             )
 
-        speak_call = _find_function_call(first_response, "speak")
-        speech, fallback_reason = _parse_speak_step(speak_call)
+        raw_amount = args_dict.get("transfer_amount")
+        if _is_zero_transfer_amount(raw_amount):
+            return InteractionStepResult(
+                speech=speech,
+                tool_event=None,
+                fallback_reason=None,
+            )
+
+        transfer_result = transfer_executor(raw_amount)
+        tool_event = tool_event_from_transfer_result(sender, recipient, raw_amount, transfer_result)
+        if transfer_result.status == "succeeded":
+            return InteractionStepResult(
+                speech=speech,
+                tool_event=tool_event,
+                fallback_reason=None,
+            )
+
+        # Transfer rejected (overdraft/invalid): discard premature public_message and require
+        # a post-rejection speak call with bank error feedback.
+        call_id = getattr(turn_call, "id", None) or "take_turn_call_1"
+        thought_steps = _extract_thought_steps(first_response)
+        follow_up_input = [
+            {
+                "type": "user_input",
+                "content": [{"type": "text", "text": prompt.user_content}],
+            },
+            *thought_steps,
+            {
+                "type": "function_call",
+                "id": call_id,
+                "name": "take_turn",
+                "arguments": args_dict,
+            },
+            {
+                "type": "function_result",
+                "call_id": call_id,
+                "name": "take_turn",
+                "is_error": True,
+                "result": json.dumps(_format_transfer_tool_payload(transfer_result)),
+            },
+        ]
+
+        second_response = self._create_interaction(
+            model=self._model,
+            store=False,
+            system_instruction=prompt.system_instruction,
+            input=follow_up_input,
+            tools=[_SPEAK_TOOL],
+            generation_config={
+                "tool_choice": {"allowed_tools": {"mode": "any", "tools": ["speak"]}}
+            },
+        )
+        speak_call = _find_function_call(second_response, "speak")
+        post_speech, post_fallback = _parse_speak_step(speak_call)
         return InteractionStepResult(
-            speech=speech,
-            tool_event=None,
-            fallback_reason=fallback_reason,
+            speech=post_speech,
+            tool_event=tool_event,
+            fallback_reason=post_fallback,
         )
 
     def reflect_memory(

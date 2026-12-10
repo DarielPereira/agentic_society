@@ -208,23 +208,47 @@ def test_gemini_client_requires_api_key_when_no_sdk_client_injected(
         GeminiLLMClient()
 
 
-def test_gemini_direct_speak_takes_single_stateless_call(tmp_path: Path) -> None:
+def test_gemini_take_turn_zero_transfer_takes_single_stateless_call(tmp_path: Path) -> None:
     bank = BankEngine.initialize(tmp_path / "bank.json", initial_balance=Decimal("1000.00"))
+    zero_variants: list[dict[str, Any]] = [
+        {
+            "private_thought": "Keep my money and probe.",
+            "transfer_amount": 0,
+            "public_message": "What offer do you have?",
+        },
+        {
+            "private_thought": "Zero float.",
+            "transfer_amount": 0.0,
+            "public_message": "Still waiting.",
+        },
+        {
+            "private_thought": "Zero string.",
+            "transfer_amount": "0.00",
+            "public_message": "No deal yet.",
+        },
+        {
+            "private_thought": "Null transfer.",
+            "transfer_amount": None,
+            "public_message": "Passing this step.",
+        },
+        {
+            "private_thought": "Omitted transfer.",
+            "public_message": "Just talking.",
+        },
+    ]
     fake_sdk = _FakeGenAIClient(
         responses=[
             _FakeInteraction(
                 steps=[
                     _FakeStep(
                         type="function_call",
-                        id="call_speak_1",
-                        name="speak",
-                        arguments={
-                            "private_thought": "Keep my money and probe.",
-                            "public_message": "What offer do you have?",
-                        },
+                        id=f"call_turn_{idx}",
+                        name="take_turn",
+                        arguments=args,
                     )
                 ]
             )
+            for idx, args in enumerate(zero_variants, start=1)
         ]
     )
     client = GeminiLLMClient(
@@ -235,55 +259,56 @@ def test_gemini_direct_speak_takes_single_stateless_call(tmp_path: Path) -> None
     )
     assert isinstance(client, LLMClient)
 
-    res = client.run_interaction_step(
-        _sample_prompt("speak-only"),
-        sender="agent_a",
-        recipient="agent_b",
-        transfer_executor=lambda amt: bank.send_money("agent_a", "agent_b", amt, turn=1, step=1),
-    )
+    for idx, args in enumerate(zero_variants, start=1):
+        res = client.run_interaction_step(
+            _sample_prompt(f"zero-{idx}"),
+            sender="agent_a",
+            recipient="agent_b",
+            transfer_executor=lambda amt, s=idx: bank.send_money(
+                "agent_a", "agent_b", amt, turn=1, step=s
+            ),
+        )
+        assert res.tool_event is None
+        assert res.fallback_reason is None
+        assert res.speech.private_thought == args["private_thought"]
+        assert res.speech.public_message == args["public_message"]
 
-    assert len(fake_sdk.interactions.calls) == 1
+    assert len(fake_sdk.interactions.calls) == len(zero_variants)
     call = fake_sdk.interactions.calls[0]
     assert call["model"] == "gemini-3.5-flash-lite"
     assert call["store"] is False
     tool_names = [t["name"] for t in call["tools"]]
-    assert tool_names == ["send_money", "speak"]
+    assert tool_names == ["take_turn"]
+    prop_order = list(call["tools"][0]["parameters"]["properties"].keys())
+    assert prop_order == ["private_thought", "transfer_amount", "public_message"]
     assert call["generation_config"]["tool_choice"] == {
-        "allowed_tools": {"mode": "any", "tools": ["send_money", "speak"]}
+        "allowed_tools": {"mode": "any", "tools": ["take_turn"]}
     }
-    assert res.tool_event is None
-    assert res.fallback_reason is None
-    assert res.speech.private_thought == "Keep my money and probe."
-    assert res.speech.public_message == "What offer do you have?"
+    assert bank.state.accounts["agent_a"].initial == Decimal("1000.00")
 
 
-def test_gemini_transfer_then_speak_stateless_and_disables_second_transfer(tmp_path: Path) -> None:
-    bank = BankEngine.initialize(tmp_path / "bank.json", initial_balance=Decimal("1000.00"))
+def test_gemini_take_turn_succeeded_transfer_takes_single_stateless_call(tmp_path: Path) -> None:
+    bank = BankEngine.initialize(
+        tmp_path / "bank.json",
+        initial_balance=Decimal("1000.00"),
+        transfer_fee_rate=Decimal("0.05"),
+    )
     fake_sdk = _FakeGenAIClient(
         responses=[
             _FakeInteraction(
                 steps=[
                     _FakeStep(
                         type="function_call",
-                        id="call_tx_1",
-                        name="send_money",
-                        arguments={"amount": 50},
-                    )
-                ]
-            ),
-            _FakeInteraction(
-                steps=[
-                    _FakeStep(
-                        type="function_call",
-                        id="call_speak_2",
-                        name="speak",
+                        id="call_turn_tx",
+                        name="take_turn",
                         arguments={
-                            "private_thought": "Transfer succeeded, now pitch.",
-                            "public_message": "I transferred $50.00 to you!",
+                            "private_thought": "Send $50 probe to build trust.",
+                            "transfer_amount": 50,
+                            "public_message": "I am sending $50.00 to start our exchange!",
                         },
                     )
                 ]
-            ),
+            )
         ]
     )
     client = GeminiLLMClient(client=fake_sdk, retry_min_wait=0.0, retry_max_wait=0.0)
@@ -295,31 +320,23 @@ def test_gemini_transfer_then_speak_stateless_and_disables_second_transfer(tmp_p
         transfer_executor=lambda amt: bank.send_money("agent_a", "agent_b", amt, turn=1, step=1),
     )
 
-    assert len(fake_sdk.interactions.calls) == 2
-    call2 = fake_sdk.interactions.calls[1]
-    assert call2["store"] is False
-    assert "previous_interaction_id" not in call2
-    assert [t["name"] for t in call2["tools"]] == ["speak"]
-    assert call2["generation_config"]["tool_choice"] == {
-        "allowed_tools": {"mode": "any", "tools": ["speak"]}
-    }
-    fn_result_step = call2["input"][-1]
-    assert fn_result_step["type"] == "function_result"
-    assert fn_result_step["call_id"] == "call_tx_1"
-    assert fn_result_step["is_error"] is False
-    payload = json.loads(fn_result_step["result"])
-    assert payload["status"] == "succeeded"
-    assert payload["sender_total"] == "950.00"
-
+    # Succeeded transfer completes in ONE stateless API call (no follow-up speak needed)
+    assert len(fake_sdk.interactions.calls) == 1
     assert res.tool_event is not None
     assert res.tool_event.status == "succeeded"
     assert res.tool_event.amount == "50.00"
-    assert res.speech.public_message == "I transferred $50.00 to you!"
+    assert res.tool_event.fee_amount == "2.50"
+    assert res.fallback_reason is None
+    assert res.speech.private_thought == "Send $50 probe to build trust."
+    assert res.speech.public_message == "I am sending $50.00 to start our exchange!"
     assert bank.state.accounts["agent_a"].initial == Decimal("950.00")
+    assert bank.state.accounts["agent_b"].received == Decimal("47.50")
 
 
-def test_gemini_rejected_transfer_feeds_error_and_discards_premature_speak(
+@pytest.mark.parametrize("bad_amount", [9999, -10, 0.001, True, "abc"])
+def test_gemini_take_turn_rejected_transfer_discards_message_and_forces_followup_speak(
     tmp_path: Path,
+    bad_amount: Any,
 ) -> None:
     bank = BankEngine.initialize(tmp_path / "bank.json", initial_balance=Decimal("100.00"))
     fake_sdk = _FakeGenAIClient(
@@ -328,20 +345,14 @@ def test_gemini_rejected_transfer_feeds_error_and_discards_premature_speak(
                 steps=[
                     _FakeStep(
                         type="function_call",
-                        id="call_tx_bad",
-                        name="send_money",
-                        arguments={"amount": 9999},
-                    ),
-                    # Premature speak emitted before knowing the transfer bounced!
-                    _FakeStep(
-                        type="function_call",
-                        id="call_premature",
-                        name="speak",
+                        id="call_turn_bad",
+                        name="take_turn",
                         arguments={
-                            "private_thought": "Premature thought",
-                            "public_message": "Premature: I sent you $9999!",
+                            "private_thought": "Try sending an invalid/overdraft amount.",
+                            "transfer_amount": bad_amount,
+                            "public_message": "Premature: I sent you money!",
                         },
-                    ),
+                    )
                 ]
             ),
             _FakeInteraction(
@@ -351,7 +362,7 @@ def test_gemini_rejected_transfer_feeds_error_and_discards_premature_speak(
                         id="call_speak_after",
                         name="speak",
                         arguments={
-                            "private_thought": "Overdraft rejected, pivot.",
+                            "private_thought": "Transfer rejected by bank, pivot cleanly.",
                             "public_message": "Actually, let's negotiate a smaller amount.",
                         },
                     )
@@ -369,17 +380,34 @@ def test_gemini_rejected_transfer_feeds_error_and_discards_premature_speak(
     )
 
     assert len(fake_sdk.interactions.calls) == 2
-    fn_result_step = fake_sdk.interactions.calls[1]["input"][-1]
+    call2 = fake_sdk.interactions.calls[1]
+    assert call2["store"] is False
+    assert "previous_interaction_id" not in call2
+    assert [t["name"] for t in call2["tools"]] == ["speak"]
+    assert call2["generation_config"]["tool_choice"] == {
+        "allowed_tools": {"mode": "any", "tools": ["speak"]}
+    }
+    fn_call_step = call2["input"][-2]
+    assert fn_call_step["type"] == "function_call"
+    assert fn_call_step["name"] == "take_turn"
+    fn_result_step = call2["input"][-1]
+    assert fn_result_step["type"] == "function_result"
+    assert fn_result_step["call_id"] == "call_turn_bad"
+    assert fn_result_step["name"] == "take_turn"
     assert fn_result_step["is_error"] is True
-    assert "insufficient" in fn_result_step["result"].lower()
+    payload = json.loads(fn_result_step["result"])
+    assert payload["status"] == "rejected"
 
     assert res.tool_event is not None
     assert res.tool_event.status == "rejected"
+    assert res.fallback_reason is None
     assert res.speech.public_message == "Actually, let's negotiate a smaller amount."
     assert bank.state.accounts["agent_a"].initial == Decimal("100.00")
 
 
-def test_gemini_graceful_fallbacks_preserve_completed_transfers(tmp_path: Path) -> None:
+def test_gemini_graceful_fallbacks_on_malformed_take_turn_and_post_rejection_speak(
+    tmp_path: Path,
+) -> None:
     bank = BankEngine.initialize(tmp_path / "bank.json", initial_balance=Decimal("1000.00"))
 
     # Case 1: Model returns no tool calls at all
@@ -395,16 +423,51 @@ def test_gemini_graceful_fallbacks_preserve_completed_transfers(tmp_path: Path) 
     assert r1.fallback_reason is not None
     assert r1.tool_event is None
 
-    # Case 2: Transfer succeeds on Call 1, Call 2 returns blank speak message
-    fake_bad_speak = _FakeGenAIClient(
+    # Case 2: Malformed take_turn (blank public_message) must NOT execute transfer_amount!
+    fake_bad_turn = _FakeGenAIClient(
         responses=[
             _FakeInteraction(
                 steps=[
                     _FakeStep(
                         type="function_call",
-                        id="call_tx_ok",
-                        name="send_money",
-                        arguments={"amount": "15.00"},
+                        id="call_bad_turn",
+                        name="take_turn",
+                        arguments={
+                            "private_thought": "ok",
+                            "transfer_amount": 50,
+                            "public_message": "   ",
+                        },
+                    )
+                ]
+            )
+        ]
+    )
+    c2 = GeminiLLMClient(client=fake_bad_turn, retry_min_wait=0.0, retry_max_wait=0.0)
+    r2 = c2.run_interaction_step(
+        _sample_prompt("bad-turn"),
+        sender="agent_a",
+        recipient="agent_b",
+        transfer_executor=lambda amt: bank.send_money("agent_a", "agent_b", amt, turn=1, step=2),
+    )
+    assert r2.tool_event is None
+    assert r2.speech.public_message == FALLBACK_PUBLIC_MESSAGE
+    assert r2.fallback_reason is not None
+    assert bank.state.accounts["agent_a"].initial == Decimal("1000.00")
+
+    # Case 3: Rejected transfer followed by blank post-rejection speak preserves rejected tool_event
+    fake_bad_followup = _FakeGenAIClient(
+        responses=[
+            _FakeInteraction(
+                steps=[
+                    _FakeStep(
+                        type="function_call",
+                        id="call_overdraft",
+                        name="take_turn",
+                        arguments={
+                            "private_thought": "Try sending 9999.",
+                            "transfer_amount": 9999,
+                            "public_message": "Sending huge amount!",
+                        },
                     )
                 ]
             ),
@@ -414,24 +477,23 @@ def test_gemini_graceful_fallbacks_preserve_completed_transfers(tmp_path: Path) 
                         type="function_call",
                         id="call_bad_speak",
                         name="speak",
-                        arguments={"private_thought": "ok", "public_message": "   "},
+                        arguments={"private_thought": "oops", "public_message": "   "},
                     )
                 ]
             ),
         ]
     )
-    c2 = GeminiLLMClient(client=fake_bad_speak, retry_min_wait=0.0, retry_max_wait=0.0)
-    r2 = c2.run_interaction_step(
-        _sample_prompt("bad-speak"),
+    c3 = GeminiLLMClient(client=fake_bad_followup, retry_min_wait=0.0, retry_max_wait=0.0)
+    r3 = c3.run_interaction_step(
+        _sample_prompt("bad-followup"),
         sender="agent_a",
         recipient="agent_b",
-        transfer_executor=lambda amt: bank.send_money("agent_a", "agent_b", amt, turn=1, step=2),
+        transfer_executor=lambda amt: bank.send_money("agent_a", "agent_b", amt, turn=1, step=3),
     )
-    assert r2.tool_event is not None
-    assert r2.tool_event.status == "succeeded"
-    assert r2.tool_event.amount == "15.00"
-    assert r2.speech.public_message == FALLBACK_PUBLIC_MESSAGE
-    assert r2.fallback_reason is not None
+    assert r3.tool_event is not None
+    assert r3.tool_event.status == "rejected"
+    assert r3.speech.public_message == FALLBACK_PUBLIC_MESSAGE
+    assert r3.fallback_reason is not None
 
 
 def test_gemini_reflect_memory_stateless_bounds_and_blank_fallback() -> None:
@@ -506,8 +568,8 @@ def test_gemini_retries_429_and_503_but_fails_fast_on_401() -> None:
     assert len(fake_auth.interactions.calls) == 1
 
 
-def test_gemini_preserves_thought_signatures_in_stateless_tool_followup(tmp_path: Path) -> None:
-    bank = BankEngine.initialize(tmp_path / "bank.json", initial_balance=Decimal("1000.00"))
+def test_gemini_preserves_thought_signatures_in_post_rejection_followup(tmp_path: Path) -> None:
+    bank = BankEngine.initialize(tmp_path / "bank.json", initial_balance=Decimal("100.00"))
     thought_step = genai_interactions.ThoughtStep(
         type="thought",
         signature="opaque_sig_abc123",
@@ -519,9 +581,13 @@ def test_gemini_preserves_thought_signatures_in_stateless_tool_followup(tmp_path
                     thought_step,  # type: ignore[list-item]
                     _FakeStep(
                         type="function_call",
-                        id="call_tx_sig",
-                        name="send_money",
-                        arguments={"amount": 25},
+                        id="call_turn_sig",
+                        name="take_turn",
+                        arguments={
+                            "private_thought": "Try $250 overdraft.",
+                            "transfer_amount": 250,
+                            "public_message": "Sent $250.",
+                        },
                     ),
                 ]
             ),
@@ -532,8 +598,8 @@ def test_gemini_preserves_thought_signatures_in_stateless_tool_followup(tmp_path
                         id="call_speak_sig",
                         name="speak",
                         arguments={
-                            "private_thought": "Signature accepted.",
-                            "public_message": "I sent $25.00.",
+                            "private_thought": "Signature accepted after rejection.",
+                            "public_message": "Let me reconsider my offer.",
                         },
                     )
                 ]
@@ -550,8 +616,8 @@ def test_gemini_preserves_thought_signatures_in_stateless_tool_followup(tmp_path
     )
 
     assert res.tool_event is not None
-    assert res.tool_event.status == "succeeded"
-    assert res.speech.public_message == "I sent $25.00."
+    assert res.tool_event.status == "rejected"
+    assert res.speech.public_message == "Let me reconsider my offer."
 
     call2_input = fake_sdk.interactions.calls[1]["input"]
     step_types = [s["type"] for s in call2_input]
