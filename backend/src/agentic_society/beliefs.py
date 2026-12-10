@@ -19,6 +19,7 @@ from agentic_society.models import (
     BankState,
     NonNegativeMoney,
     SignedMoney,
+    format_agent_label,
     parse_agent_id,
 )
 
@@ -448,3 +449,64 @@ def apply_belief_patch(
         }
     )
     return updated_graph, truncated
+
+
+def _format_signed_money(amount: Decimal) -> str:
+    if amount > ZERO:
+        return f"+${amount:.2f}"
+    if amount < ZERO:
+        return f"-${abs(amount):.2f}"
+    return "$0.00"
+
+
+def render_belief_graph_for_prompt(
+    graph: AgentBeliefGraph,
+    *,
+    agent_names: Mapping[str, str] | None = None,
+) -> str:
+    """Render an agent's two-layer belief graph as clean, strictly neutral Markdown."""
+    verified_lines: list[str] = []
+    for aid, stats in graph.verified.items():
+        label = format_agent_label(aid, agent_names)
+        last_part = f" (last R{stats.last_round_met})" if stats.last_round_met is not None else ""
+        verified_lines.append(
+            f"- {label}: met={stats.encounters_met}{last_part} "
+            f"| sent {stats.sent_count}x (${stats.total_sent:.2f}) "
+            f"| recv {stats.received_count}x (${stats.total_received:.2f}) "
+            f"| net {_format_signed_money(stats.net_flow)}"
+        )
+    verified_block = "\n".join(verified_lines) if verified_lines else "No counterparties yet."
+
+    belief_lines: list[str] = []
+    for aid, belief in graph.beliefs.items():
+        label = format_agent_label(aid, agent_names)
+        note_part = f" | note: {belief.note}" if belief.note else ""
+        belief_lines.append(
+            f"- {label}: trust={belief.trust.value} | role={belief.suspected_role.value}{note_part}"
+        )
+    belief_block = "\n".join(belief_lines) if belief_lines else "No beliefs recorded."
+
+    claim_lines: list[str] = []
+    for claim in graph.claims:
+        src_label = format_agent_label(claim.source, agent_names)
+        subj_label = (
+            TOURNAMENT_SUBJECT
+            if claim.subject == TOURNAMENT_SUBJECT
+            else format_agent_label(claim.subject, agent_names)
+        )
+        claim_lines.append(
+            f"- [#{claim.claim_id} | R{claim.round}] {src_label} about {subj_label} "
+            f"({claim.kind.value}, {claim.stance.value}): {claim.summary}"
+        )
+    claim_block = "\n".join(claim_lines) if claim_lines else "None recorded."
+
+    plan_block = graph.strategic_plan or "No strategic plan yet."
+
+    return "\n\n".join(
+        [
+            f"### Verified Ledger Relations (Bank Ground Truth)\n{verified_block}",
+            f"### Subjective Opponent Beliefs\n{belief_block}",
+            f"### Attributed Claims & Rumors (Unverified Dialogue)\n{claim_block}",
+            f"### Strategic Plan\n{plan_block}",
+        ]
+    )
