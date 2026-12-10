@@ -306,6 +306,7 @@ def test_repo_default_six_agent_config_and_env_example_smoke_run(tmp_path: Path)
         "NUM_DOUBLERS",
         "UNCERTAIN_DOUBLER",
         "LOSER_REDISTRIBUTION",
+        "MEMORY_MODE=graph",
         "TOURNAMENT_SEED",
         "INTERACTION_DELAY_SEC",
     ):
@@ -353,9 +354,45 @@ def test_repo_default_six_agent_config_and_env_example_smoke_run(tmp_path: Path)
     assert err_console.export_text().strip() == ""
     output = out_console.export_text()
     assert "Tournament Leaderboard" in output
+    assert "Memory: graph" in output
+    assert "Final Belief & Suspicion Summary" in output
     assert "Transfer Fee: 5%" in output
     assert "Seed: 42" in output
     assert "ELIMINATED" in output
+    assert (state_dir / "beliefs" / "agent_1.json").is_file()
+
+    # Also verify --memory-mode markdown works cleanly end-to-end
+    md_state_dir = tmp_path / "smoke_state_md"
+    md_console = Console(record=True, width=120, force_terminal=False)
+    md_err = Console(record=True, width=120, force_terminal=False)
+    md_code = run_cli(
+        [
+            "--mock",
+            "--env-file",
+            str(empty_env),
+            "--memory-mode",
+            "markdown",
+            "--rounds",
+            "1",
+            "--interactions",
+            "2",
+            "--seed",
+            "42",
+            "--compact",
+            "--state-dir",
+            str(md_state_dir),
+        ],
+        env={},
+        cwd=repo_root / "backend",
+        console=md_console,
+        err_console=md_err,
+    )
+    assert md_code == 0
+    assert md_err.export_text().strip() == ""
+    md_out = md_console.export_text()
+    assert "Memory: markdown" in md_out
+    assert "Final Belief & Suspicion Summary" not in md_out
+    assert (md_state_dir / "memories" / "agent_1.md").read_text(encoding="utf-8").strip()
 
     bank = BankEngine.load(state_dir / "bank.json").state
     assert len(bank.accounts) == 6
