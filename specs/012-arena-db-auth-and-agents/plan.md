@@ -1,7 +1,7 @@
 # Plan 012: v0.4 Arena Persistence, Session Auth, Versioned Agent Pool & Rolling Leaderboard
 
 - **Spec**: [spec.md](./spec.md)
-- **Status**: Approved
+- **Status**: Done
 
 ## 1. Technical Design & Trade-offs
 

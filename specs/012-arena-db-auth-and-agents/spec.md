@@ -1,6 +1,6 @@
 # Spec 012: v0.4 Arena Persistence, Session Auth, Versioned Agent Pool & Rolling Leaderboard
 
-- **Status**: In Progress
+- **Status**: Done
 - **Branch**: `feat/012-arena-db-auth-and-agents`
 - **Owner**: DarielPereira / Antigravity
 
@@ -18,18 +18,18 @@ This first of four `v0.4` specs delivers the low-cost backend core inside `backe
 
 ## 2. User Stories & Acceptance Criteria
 
-- [ ] **AC-1 (SQLite WAL Persistence & Idempotent House Seeding)**: As a platform operator, initializing the arena database creates a WAL-mode SQLite schema (`PRAGMA journal_mode=WAL`, `PRAGMA foreign_keys=ON`) with normalized tables for `users`, `sessions`, `agents`, `agent_versions`, `tournaments`, and `tournament_participants`:
+- [x] **AC-1 (SQLite WAL Persistence & Idempotent House Seeding)**: As a platform operator, initializing the arena database creates a WAL-mode SQLite schema (`PRAGMA journal_mode=WAL`, `PRAGMA foreign_keys=ON`) with normalized tables for `users`, `sessions`, `agents`, `agent_versions`, `tournaments`, and `tournament_participants`:
   - All monetary values stored in tournament results use exact 2-decimal string serialization (matching `Decimal` / `CENT` conventions from `bank.py`).
   - Startup seeding idempotently loads the 6 default personas from `config/roster.json` and `config/agents/*.md` as active `tier="system"` agents (each with a valid icon from the curated catalogue and immutable `v1` prompt), without duplicating rows on repeated startups.
   - Optional developer bootstrap via environment variables (`ARENA_DEV_USERNAME`, `ARENA_DEV_PASSWORD`) idempotently ensures a local developer account exists without logging credentials.
 
-- [ ] **AC-2 (Lightweight `username + password` Session Auth)**: As a user, I can register, log in, inspect my session, and log out via `/api/auth/*`:
+- [x] **AC-2 (Lightweight `username + password` Session Auth)**: As a user, I can register, log in, inspect my session, and log out via `/api/auth/*`:
   - `POST /api/auth/register` validates `username` (`3–24` chars, `[A-Za-z0-9_-]`, case-insensitive unique -> `409 Conflict` on duplicate) and `password` (`8–128` chars), stores a salted `hashlib.scrypt` digest (never plaintext), issues a random session token stored hashed in `sessions`, sets an `HttpOnly; SameSite=Lax` cookie, and returns `201` with `{user}` (never exposing `password_hash` or session token).
   - `POST /api/auth/login` verifies credentials with constant-time comparison (`hmac.compare_digest`), creates a session cookie, and returns `401` with a uniform generic error for invalid username or password.
   - `POST /api/auth/logout` deletes the active session row and clears the cookie (`200`).
   - `GET /api/auth/me` returns `{user: {id, username, is_developer, active_agent_count, max_active_agents}}` when authenticated or `{user: null}` when unauthenticated/expired (rejecting and cleaning up expired sessions).
 
-- [ ] **AC-3 (Curated Icon Catalogue & Free vs. Registered Agent Creation)**: As a visitor or registered user, I can browse icons and submit a new agent into the arena pool:
+- [x] **AC-3 (Curated Icon Catalogue & Free vs. Registered Agent Creation)**: As a visitor or registered user, I can browse icons and submit a new agent into the arena pool:
   - `GET /api/icons` returns the curated Matrix-bit icon catalogue (at least 16 distinct icon IDs with display labels and categories).
   - `POST /api/agents` validates:
     - `name`: trimmed, `3–24` chars, printable `[A-Za-z0-9 _-]`, case-insensitive unique across all agents (`409 Conflict` if taken).
@@ -43,7 +43,7 @@ This first of four `v0.4` specs delivers the low-cost backend core inside `backe
     - Creates a `v1` registered agent linked to `owner_user_id`.
     - Enforces **max 3 active agents per registered user** (`ARENA_MAX_ACTIVE_REGISTERED_AGENTS = 3` -> `409 Conflict` when already at cap).
 
-- [ ] **AC-4 (Immutable Prompt Versioning, Retirement & Strict Visibility Rules)**: As an agent owner or viewer, agent inspection and modification enforce strict visibility and audit integrity:
+- [x] **AC-4 (Immutable Prompt Versioning, Retirement & Strict Visibility Rules)**: As an agent owner or viewer, agent inspection and modification enforce strict visibility and audit integrity:
   - `GET /api/agents` lists agents with optional filters (`tier`, `status`, `mine=true`, `search`) and returns public metadata + rolling/all-time stats (`id`, `name`, `icon_id`, `tier`, `owner_username`, `status`, `current_version_number`, stats)—**never** including registered agents' `strategy_prompt` in list payloads.
   - `GET /api/agents/{agent_id}` returns full agent detail:
     - Public fields visible to all: profile metadata, rolling-window & all-time statistics, and recent completed tournament history rows (tournament ID, timestamp, mode, final rank, final balance, eliminated flag, role revealed post-match, version number played).
@@ -59,14 +59,14 @@ This first of four `v0.4` specs delivers the low-cost backend core inside `backe
     - Reactivating a retired registered agent fails with `409 Conflict` if the owner already has 3 active agents.
     - Non-developers cannot toggle `system` or `free` agents (`403`).
 
-- [ ] **AC-5 (Rolling-Window Top-10 Leaderboard & Arena Info API)**: As a visitor or frontend client,
+- [x] **AC-5 (Rolling-Window Top-10 Leaderboard & Arena Info API)**: As a visitor or frontend client,
   - `GET /api/leaderboard` returns the ranked Top `N` (`limit=10` default, `1..50`) agents computed over each agent's **most recent `M` completed tournaments** (`ARENA_LEADERBOARD_WINDOW`, default `10`) matching the arena's active scoring mode (`live` in production, `mock` when `ARENA_MODE=mock`—never mixing `mock` runs into `live` leaderboards):
     - Ranks qualifying agents (`matches_in_window >= ARENA_LEADERBOARD_MIN_MATCHES`, default `1`) by **rolling average final balance** (descending, 2dp string), tie-broken by rolling win rate (descending), rolling survival rate (descending), total completed matches (descending), and `agent_id` (ascending) for complete determinism.
     - Returns `window_size`, `min_matches`, `scoring_mode`, and per-entry fields (`rank`, `agent_id`, `name`, `icon_id`, `tier`, `owner_username`, `status`, `rolling_avg_balance`, `all_time_avg_balance`, `rolling_win_rate`, `rolling_survival_rate`, `matches_in_window`, `all_time_matches`).
     - Includes retired agents only if requested or excludes retired by default via `include_retired=false` (default `true`? **Decision**: include all agents with qualifying matches in the window by default, with their `status` badge visible, and optional `active_only=true` filter so retired legends don't vanish unexpectedly—while keeping `active_only` selectable).
   - `GET /api/arena/info` returns public arena configuration & economy rules (`scoring_mode`, `agents_per_tournament`, `num_rounds`, `interactions_per_encounter`, `initial_balance`, `doubler_initial_balance`, `doubler_probability`, `transfer_fee_rate`, `idle_decay_rate`, `loser_redistribution`, `leaderboard_window`, `max_prompt_chars`, `max_active_registered_agents`, plus live pool counts: total active agents by tier and total completed tournaments).
 
-- [ ] **AC-6 (App Entrypoint, Backward Compatibility & CI Quality Gates)**:
+- [x] **AC-6 (App Entrypoint, Backward Compatibility & CI Quality Gates)**:
   - Provides a clean FastAPI factory (`agentic_society.api.app:create_app`) and CLI entrypoint (`agentic-society-api`) running Uvicorn cleanly with configurable host/port/DB path/CORS origins.
   - Existing CLI (`agentic-society`) and all 262 existing backend tests continue passing unchanged; all new code passes `uv run ruff check .`, `uv run ruff format --check .`, `uv run pytest`, `uv lock --check`, and `npm --prefix web run check`.
 
