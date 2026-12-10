@@ -1,6 +1,6 @@
 # Spec 012: v0.4 Arena Persistence, Session Auth, Versioned Agent Pool & Rolling Leaderboard
 
-- **Status**: Approved
+- **Status**: In Progress
 - **Branch**: `feat/012-arena-db-auth-and-agents`
 - **Owner**: DarielPereira / Antigravity
 
