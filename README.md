@@ -2,21 +2,21 @@
 
 A multi-agent social persuasion simulation engine where autonomous AI agents compete to maximize their monetary balance across structured, round-robin 1-on-1 negotiations under strict Fog of War, burned transfer fees, end-of-match idle decay, uncertain hidden asymmetric roles, and loser elimination redistribution.
 
-> **Current Milestone: v0.2.1 (Rebalanced Multi-Agent Tournament Mechanics)** — 2-to-10-agent (`N=6` default) synchronous round-robin tournament engine (`Round -> Encounter -> Step`) with deterministic `Decimal` banking, `10%` burned transfer fees, capital-starved `$400` 2x `Doubler` with uncertain `1/(N+1)` existence, `50%` flat end-of-match idle decay, tied-loser(s) elimination & survivor split, dynamic N-scaled rolling memory, strict Fog of War, and real-time `rich` terminal observability.
+> **Current Milestone: v0.2.2 (Unified Turn-Action Tooling & Calibrated Multi-Agent Tournament Mechanics)** — 2-to-10-agent (`N=6` default, `K=6` steps/encounter) synchronous round-robin tournament engine (`Round -> Encounter -> Step`) with deterministic `Decimal` banking, `5%` burned transfer fees, capital-starved `$400` 2x `Doubler` with uncertain `1/(N+1)` existence, `50%` flat end-of-match idle decay, tied-loser(s) elimination & survivor split, unified single-call `take_turn` tooling with Fog-of-War-safe `[BANK]` transcript grounding, dynamic N-scaled rolling memory, strict Fog of War, and real-time `rich` terminal observability.
 
-## Key Features (v0.2.1)
+## Key Features (v0.2.2)
 
-- **Balanced Round-Robin Tournaments (`Round -> Encounter -> Step`)**: Uses the circle/Berger algorithm across `2..10` agents (`6` default) so every unordered pair meets once per round with balanced simultaneous pacing, rotating byes for odd `N`, fair opener balance, and flipped openers on alternating rounds.
-- **Anti-Ping-Pong Economy (`10%` Fee + `50%` Decay + Loser Elimination)**:
-  - **10% Burned Transfer Fee**: Every `send_money` burns `10%` (`ROUND_HALF_UP`), eliminating pointless late-game `received` ping-pong swaps and forcing genuine persuasion or asymmetric spreads.
+- **Balanced Round-Robin Tournaments (`Round -> Encounter -> Step`)**: Uses the circle/Berger algorithm across `2..10` agents (`6` default, `6` alternating steps per encounter) so every unordered pair meets once per round with balanced simultaneous pacing, rotating byes for odd `N`, fair opener balance, and flipped openers on alternating rounds.
+- **Anti-Ping-Pong Economy (`5%` Fee + `50%` Decay + Loser Elimination)**:
+  - **5% Burned Transfer Fee**: Every transfer burns `5%` (`ROUND_HALF_UP`), eliminating pointless late-game `received` ping-pong swaps without paralyzing active negotiation.
   - **50% End-of-Match Idle Decay**: Unspent `initial` balances lose `50%` at match end (`received` never decays).
-  - **Loser(s) Elimination & Split**: After idle decay, **every** agent tied for the lowest balance drops to `$0.00` (`ELIMINATED`), splitting their forfeited pool equally among all survivors (with exact penny remainder handling). Passive `1:1` swappers tied at `$900` risk getting wiped out together!
+  - **Loser(s) Elimination & Split**: After idle decay, **every** agent tied for the lowest balance drops to `$0.00` (`ELIMINATED`), splitting their forfeited pool equally among all survivors (with exact penny remainder handling).
   - **Generalized Exact Conservation**: Enforces exact 2dp `Decimal` equality (`sum(accounts) == sum(starting_initial) + sum(minted_bonus) - sum(fee_amount) - total_decayed`) on every transfer, settlement, and disk reload.
 - **Uncertain Capital-Starved `Doubler` (`1/(N+1)` Existence, `$400` Start)**:
   - Seeded isolated RNG draws uniformly from `{agent_1, ..., agent_N, None}`, giving **no Doubler** the exact same `1/(N+1)` probability (`1/7` for 6 agents) as each agent.
   - Any assigned Doubler starts with `$400.00` `initial` (vs. `$1,000.00` for Regulars) and immediately mints `+100%` on the `from_initial` portion of incoming transfers (zero bonus on `from_received`, eliminating infinite relay exploits).
-- **Strict Multi-Agent & Role Fog of War**: Agents never see other agents' balances, `<user_strategy>`, rolling memories, `private_thought`, rejected `send_money` attempts, third-party transfers, or other agents' hidden roles—nor do senders see a recipient's Doubler bonus, nor do Regulars know whether a Doubler actually exists in the current match. Includes an explicit `FINAL STEP` warning on step `K`.
-- **Cost-Efficient Gemini Adapter & Dynamic Memory Caps**: Uses the `google-genai` Interactions API (`store=False`, `thought_signature` preservation, default `gemini-3.5-flash-lite`) with 2-tool forced function calling (`send_money` + `speak`), `tenacity` retries on transient `429`/`5xx`/connection errors (failing fast on hard spending-cap/billing `429`s), graceful protocol fallbacks, and linearly scaled post-encounter memory caps (`200/300/2,500` at `N=2`; `400/600/4,900` at `N=6`).
+- **Strict Multi-Agent & Role Fog of War + Bank Transcript Grounding**: Agents never see other agents' balances, `<user_strategy>`, rolling memories, `private_thought`, rejected transfer attempts, third-party transfers, or other agents' hidden roles—nor do senders see a recipient's Doubler bonus, nor do Regulars know whether a Doubler actually exists in the current match. Every transcript step includes a deterministic `[BANK]` line (`[BANK] No transfer executed.` is byte-identical for no-transfer and rejected attempts), plus an explicit `FINAL STEP` warning on step `K`.
+- **Cost-Efficient Unified `take_turn` Gemini Adapter & Dynamic Memory Caps**: Uses the `google-genai` Interactions API (`store=False`, `thought_signature` preservation, default `gemini-3.5-flash-lite`) with a single forced `take_turn(private_thought, transfer_amount, public_message)` tool (completing zero-transfer and succeeded-transfer steps in **1 API call**, with conditional post-rejection `speak` on bank errors), `tenacity` retries on transient `429`/`5xx`/connection errors (failing fast on hard spending-cap/billing `429`s), graceful protocol fallbacks, and linearly scaled post-encounter memory caps (`200/300/2,500` at `N=2`; `400/600/4,900` at `N=6`).
 - **Real-Time Terminal UI, `--compact` Mode & Offline `--mock`**: Streams omniscient spectator panels, `--compact` highlights, and a ranked final **Tournament Leaderboard** (showing roles, `ELIMINATED` status, redistribution deltas, fees burned, and exact pool reconciliation) via `rich`.
 
 ## Quick Start
@@ -56,7 +56,7 @@ uv run --directory backend agentic-society --help
    # Quick 3-agent, 1-round x 2-step live smoke test
    uv run --directory backend agentic-society --num-agents 3 --rounds 1 --interactions 2
 
-   # Full default 6-agent, 2-round x 4-step tournament
+   # Full default 6-agent, 2-round x 6-step tournament
    uv run --directory backend agentic-society
 
    # Replay a specific seed with a custom model and compact terminal output
@@ -72,10 +72,10 @@ Precedence is strictly **CLI flags > OS environment variables > `.env` file > bu
 | CLI Flag | `.env` Variable | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `--rounds R` | `NUM_ROUNDS` | `2` | Number of round-robin rounds (`R`). |
-| `--interactions K` | `INTERACTIONS_PER_ENCOUNTER` | `4` | Alternating interaction steps per 1-on-1 encounter (`K`). |
+| `--interactions K` | `INTERACTIONS_PER_ENCOUNTER` | `6` | Alternating interaction steps per 1-on-1 encounter (`K`). |
 | `--initial-balance AMT` | `INITIAL_BALANCE` | `1000.00` | Starting `initial` balance per Regular agent (`Decimal`, 2dp, min `0.01`). |
 | `--doubler-initial-balance AMT` | `DOUBLER_INITIAL_BALANCE` | `400.00` | Starting `initial` balance for any assigned hidden Doubler. |
-| `--transfer-fee RATE` | `TRANSFER_FEE_RATE` | `0.10` | Burned transfer fee rate on every transfer (`0.00`–`0.50`). |
+| `--transfer-fee RATE` | `TRANSFER_FEE_RATE` | `0.05` | Burned transfer fee rate on every transfer (`0.00`–`0.50`). |
 | `--decay-rate RATE` | `IDLE_DECAY_RATE` | `0.50` | End-of-match flat decay on unspent `initial` funds (`0.00`–`1.00`). |
 | `--doublers D` | `NUM_DOUBLERS` | `1` | Number of hidden `Doubler` roles (`0..N`). |
 | `--guaranteed-doubler` | `UNCERTAIN_DOUBLER` | `true` *(when `D=1`)* | Guarantee exact `NUM_DOUBLERS` instead of uniform `1/(N+1)` uncertain draw. |
@@ -131,14 +131,14 @@ Reset fresh at the start of every tournament:
 │   │   └── cli.py                   # Stdlib argparse CLI & side-effect-free .env loader
 │   └── tests/                       # Deterministic offline unit & E2E test suite
 ├── web/                             # TypeScript workspace (reserved for v0.4 web UI)
-├── specs/                           # Spec-Driven Development specs & plans (001–008)
+├── specs/                           # Spec-Driven Development specs & plans (001–009)
 └── docs/                            # Internal vision, roadmap, decisions & engineering principles
 ```
 
 ## Roadmap
 
 - **MVP v0.1 (Done)**: 2-agent CLI simulation engine (`specs/001`–`004`).
-- **v0.2 / v0.2.1 (Done)**: 2–10 agent (`N=6` default) round-robin tournaments, `10%` transfer fee, `50%` idle decay, capital-starved `$400` uncertain `1/(N+1)` `Doubler`, tied-loser(s) elimination & survivor split, aggressive personas, and ranked leaderboard (`specs/005`–`008`).
+- **v0.2 / v0.2.1 / v0.2.2 (Done)**: 2–10 agent (`N=6` default, `K=6` steps) round-robin tournaments, `5%` transfer fee, `50%` idle decay, capital-starved `$400` uncertain `1/(N+1)` `Doubler`, tied-loser(s) elimination & survivor split, unified `take_turn` tooling with `[BANK]` transcript grounding, aggressive personas, and ranked leaderboard (`specs/005`–`009`).
 - **v0.3**: Per-agent subjective belief graphs separating verified ledger transfers from unverified dialogue claims.
 - **v0.4**: Full web platform (`web/`), database persistence, prompt locking, fog-of-war post-match replays, and persistent global leaderboard.
 
