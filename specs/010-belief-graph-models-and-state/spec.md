@@ -1,6 +1,6 @@
 # Spec 010: v0.3 Subjective Belief Graph Models, Verified Layer, Delta Merge & Prompt Rendering
 
-- **Status**: In Progress
+- **Status**: Done
 - **Branch**: `feat/010-belief-graph-models-and-state`
 - **Owner**: DarielPereira / Antigravity
 
@@ -17,7 +17,7 @@ This first of two `v0.3` specs establishes the pure, deterministic core of **per
 
 ## 2. User Stories & Acceptance Criteria
 
-- [ ] **AC-1 (Strict Two-Layer Belief Graph Schemas)**: As a developer, `backend/src/agentic_society/beliefs.py` defines strict Pydantic v2 models (`extra="forbid"`) with lossless 2-decimal `Decimal` JSON serialization:
+- [x] **AC-1 (Strict Two-Layer Belief Graph Schemas)**: As a developer, `backend/src/agentic_society/beliefs.py` defines strict Pydantic v2 models (`extra="forbid"`) with lossless 2-decimal `Decimal` JSON serialization:
   - Enums:
     - `TrustLevel`: `unknown | low | medium | high`
     - `SuspectedRole`: `unknown | regular | possible_doubler | likely_doubler`
@@ -29,17 +29,17 @@ This first of two `v0.3` specs establishes the pure, deterministic core of **per
   - `AgentBeliefGraph`: `agent_id: AgentId`, `verified: dict[AgentId, VerifiedCounterpartyStats]`, `beliefs: dict[AgentId, OpponentBelief]`, `claims: list[AttributedClaim]`, `strategic_plan: str`, `next_claim_id: int` (`>= 1`).
   - `BeliefGraphPatch` (delta-patch input from LLM): `belief_updates: list[OpponentBeliefUpdate]` (target `agent_id` + `trust`/`suspected_role`/`note`), `new_claims: list[NewClaimInput]` (`source`, `subject`, `kind`, `summary`, `stance`), `claim_stance_updates: list[ClaimStanceUpdate]` (`claim_id`, `stance`), `strategic_plan: str | None` (`None` preserves existing plan).
 
-- [ ] **AC-2 (Deterministic Fog-of-War-Safe Verified Layer)**: As a tournament engine, `initialize_belief_graph(agent_id, roster)` initializes every other roster agent with zero verified stats and `unknown` beliefs (never including `agent_id` itself), and `refresh_verified_layer(graph, bank_state, encounters_met, last_round_met)` recomputes `graph.verified` strictly from `bank_state.transfers` involving `graph.agent_id`:
+- [x] **AC-2 (Deterministic Fog-of-War-Safe Verified Layer)**: As a tournament engine, `initialize_belief_graph(agent_id, roster)` initializes every other roster agent with zero verified stats and `unknown` beliefs (never including `agent_id` itself), and `refresh_verified_layer(graph, bank_state, encounters_met, last_round_met)` recomputes `graph.verified` strictly from `bank_state.transfers` involving `graph.agent_id`:
   - `total_sent` sums raw `tx.amount` where `tx.sender == agent_id`; `total_received` sums net credited receipts (`tx.credited_amount` when `agent_id` is `DOUBLER` or `tx.amount - tx.fee_amount` — i.e., `tx.credited_amount` which equals what entered `agent_id`'s own `received` balance!); `net_flow = total_received - total_sent`.
   - **Strict Fog of War**: Transfers where `agent_id` is neither sender nor recipient are completely ignored; when `agent_id` is a sender, `total_sent` never reflects the recipient's hidden `Doubler` bonus or recipient balance; subjective `beliefs`, `claims`, and `strategic_plan` remain untouched by `refresh_verified_layer`.
 
-- [ ] **AC-3 (Deterministic Delta-Patch Merge & Hard Caps)**: As a simulation engine, `apply_belief_patch(graph, patch, *, current_round, roster, max_claims, max_note_words, max_claim_words, max_plan_words, max_plan_chars)` merges a `BeliefGraphPatch` into a copy of `graph` without mutating the input:
+- [x] **AC-3 (Deterministic Delta-Patch Merge & Hard Caps)**: As a simulation engine, `apply_belief_patch(graph, patch, *, current_round, roster, max_claims, max_note_words, max_claim_words, max_plan_words, max_plan_chars)` merges a `BeliefGraphPatch` into a copy of `graph` without mutating the input:
   - Updates ONLY the targeted counterparties in `patch.belief_updates` (preserving all unmentioned counterparties' beliefs intact so fast models never forget prior opponents).
   - Gracefully ignores invalid targets (self-targeting `agent_id`, unknown non-roster IDs in `belief_updates` or `new_claims`, or unknown `claim_id`s in `claim_stance_updates`) rather than crashing the match.
   - Auto-assigns monotonically increasing `claim_id`s (`next_claim_id`) for `new_claims`, stamps `round = current_round`, skips empty summaries, updates existing claim stances cleanly, and evicts oldest claims FIFO when `len(claims) > max_claims` (where `belief_limits_for_roster(num_agents)` scales `max_claims` and `max_plan_words` linearly with `N`, e.g., `max_claims = max(8, 2 * (N - 1) + 4)` -> `14` at `N=6`, `max_plan_words = 60 + 15 * (N - 1)` -> `135` words at `N=6`).
   - Deterministically truncates over-long `note` (`<= 25` words), claim `summary` (`<= 20` words), and `strategic_plan` (`<= max_plan_words` / `max_plan_chars`), returning `(updated_graph, truncated: bool)` with `truncated=True` whenever any text was clipped or claims were evicted.
 
-- [ ] **AC-4 (Clean Two-Section Prompt Rendering & Delta-Patch Reflection Prompt)**: As an agent,
+- [x] **AC-4 (Clean Two-Section Prompt Rendering & Delta-Patch Reflection Prompt)**: As an agent,
   - `render_belief_graph_for_prompt(graph, *, agent_names)` renders a compact, strictly neutral Markdown view cleanly separating:
     1. `### Verified Ledger Relations (Bank Ground Truth)` — per-counterparty encounters met, sent/received counts & totals, and net flow (using `ShortName (id)` labels).
     2. `### Subjective Opponent Beliefs` — per-counterparty `trust`, `suspected_role`, and `note`.
@@ -47,9 +47,9 @@ This first of two `v0.3` specs establishes the pure, deterministic core of **per
     4. `### Strategic Plan` — current rolling `strategic_plan` (or `"No strategic plan yet."`).
   - `build_belief_reflection_prompt(...)` in `prompts.py` assembles a strictly Fog-of-War-sanitized post-encounter reflection prompt providing the agent's existing rendered belief graph, live bank summary, own `<user_strategy>`, private role briefing (when enabled), and sanitized completed encounter transcript (including own `private_thought` only, never opponent's thoughts or rejected attempts), instructing the agent to emit a compact delta patch via `update_beliefs` using strictly neutral wording (zero strategy coaching).
 
-- [ ] **AC-5 (Atomic Belief Graph State Persistence)**: As a simulation engine, `StatePaths` in `state.py` adds `beliefs_dir` (`state/beliefs/`), `belief_files` (`state/beliefs/<id>.json`), and `belief_file_for(agent_id)`, and `initialize_match_state(...)` cleanly resets/removes stale `state/beliefs/*.json` files on fresh tournament start, alongside `save_belief_graph(path, graph)` and `load_belief_graph(path)` using Windows-safe `atomic_write_text`.
+- [x] **AC-5 (Atomic Belief Graph State Persistence)**: As a simulation engine, `StatePaths` in `state.py` adds `beliefs_dir` (`state/beliefs/`), `belief_files` (`state/beliefs/<id>.json`), and `belief_file_for(agent_id)`, and `initialize_match_state(...)` cleanly resets/removes stale `state/beliefs/*.json` files on fresh tournament start, alongside `save_belief_graph(path, graph)` and `load_belief_graph(path)` using Windows-safe `atomic_write_text`.
 
-- [ ] **AC-6 (Full Regression & Quality Gates)**: All existing v0.1/v0.2/v0.2.2 tests continue passing unchanged (`ruff check`, `ruff format --check`, `pytest`, `uv lock --check`, `web/` `npm run check && npm run build`).
+- [x] **AC-6 (Full Regression & Quality Gates)**: All existing v0.1/v0.2/v0.2.2 tests continue passing unchanged (`ruff check`, `ruff format --check`, `pytest`, `uv lock --check`, `web/` `npm run check && npm run build`).
 
 ## 3. Edge Cases & Error Handling
 

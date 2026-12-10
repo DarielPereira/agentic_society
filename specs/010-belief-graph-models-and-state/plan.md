@@ -1,7 +1,7 @@
 # Plan 010: v0.3 Subjective Belief Graph Models, Verified Layer, Delta Merge & Prompt Rendering
 
 - **Spec**: [spec.md](./spec.md)
-- **Status**: Approved
+- **Status**: Done
 
 ## 1. Technical Design & Trade-offs
 
