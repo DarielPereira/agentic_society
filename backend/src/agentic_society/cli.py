@@ -83,7 +83,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--interactions",
         type=int,
         default=None,
-        help="Interaction steps per 1-on-1 encounter (INTERACTIONS_PER_ENCOUNTER, default: 4).",
+        help="Interaction steps per 1-on-1 encounter (INTERACTIONS_PER_ENCOUNTER, default: 6).",
     )
     parser.add_argument(
         "--initial-balance",
@@ -106,7 +106,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "Burned transfer fee rate on every transfer "
-            "(TRANSFER_FEE_RATE, 0.00-0.50, default: 0.10)."
+            "(TRANSFER_FEE_RATE, 0.00-0.50, default: 0.05)."
         ),
     )
     parser.add_argument(

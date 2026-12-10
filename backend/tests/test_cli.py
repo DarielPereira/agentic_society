@@ -308,12 +308,16 @@ def test_repo_default_six_agent_config_and_env_example_smoke_run(tmp_path: Path)
         assert var_name in env_example
 
     state_dir = tmp_path / "smoke_state"
+    empty_env = tmp_path / "empty.env"
+    empty_env.write_text("", encoding="utf-8")
     out_console = Console(record=True, width=120, force_terminal=False)
     err_console = Console(record=True, width=120, force_terminal=False)
 
     code = run_cli(
         [
             "--mock",
+            "--env-file",
+            str(empty_env),
             "--rounds",
             "2",
             "--interactions",
@@ -333,13 +337,13 @@ def test_repo_default_six_agent_config_and_env_example_smoke_run(tmp_path: Path)
     assert err_console.export_text().strip() == ""
     output = out_console.export_text()
     assert "Tournament Leaderboard" in output
-    assert "Transfer Fee: 10%" in output
+    assert "Transfer Fee: 5%" in output
     assert "Seed: 42" in output
     assert "ELIMINATED" in output
 
     bank = BankEngine.load(state_dir / "bank.json").state
     assert len(bank.accounts) == 6
-    assert bank.transfer_fee_rate == Decimal("0.10")
+    assert bank.transfer_fee_rate == Decimal("0.05")
     assert bank.total_fees_burned > Decimal("0.00")
     assert bank.settlement is not None
     assert bank.settlement.decay_rate == Decimal("0.50")
@@ -387,6 +391,15 @@ def test_resolve_runtime_settings_v021_economy_flags_and_env_precedence(tmp_path
     assert from_cli.config.doubler_initial_balance == Decimal("300.00")
     assert from_cli.config.uncertain_doubler is False
     assert from_cli.config.loser_redistribution is False
+
+    # Bare defaults (no .env, no OS env, no CLI flags) resolve to v0.2.2 calibrated defaults
+    bare_repo = _create_sample_repo(tmp_path / "bare_repo")
+    bare_defaults = resolve_runtime_settings(["--mock"], env={}, cwd=bare_repo)
+    assert bare_defaults.config.transfer_fee_rate == Decimal("0.05")
+    assert bare_defaults.config.interactions_per_encounter == 6
+    assert bare_defaults.config.doubler_initial_balance == Decimal("400.00")
+    assert bare_defaults.config.uncertain_doubler is True
+    assert bare_defaults.config.loser_redistribution is True
 
     # Invalid boolean env and out-of-range fee rejected cleanly
     with pytest.raises(ValueError, match="LOSER_REDISTRIBUTION"):

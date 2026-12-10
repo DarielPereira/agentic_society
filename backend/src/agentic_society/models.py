@@ -27,7 +27,7 @@ ZERO = Decimal("0.00")
 ONE = Decimal("1.00")
 MAX_TRANSFER_FEE_RATE = Decimal("0.50")
 DEFAULT_IDLE_DECAY_RATE = Decimal("0.50")
-DEFAULT_TRANSFER_FEE_RATE = Decimal("0.10")
+DEFAULT_TRANSFER_FEE_RATE = Decimal("0.05")
 DEFAULT_DOUBLER_INITIAL_BALANCE = Decimal("400.00")
 
 
@@ -543,7 +543,7 @@ class TournamentConfig(_StrictModel):
     """Validated runtime configuration for a 2-to-10-agent round-robin tournament."""
 
     num_rounds: int = Field(default=2, ge=1)
-    interactions_per_encounter: int = Field(default=4, ge=1)
+    interactions_per_encounter: int = Field(default=6, ge=1)
     initial_balance: PositiveMoney = Field(default=Decimal("1000.00"))
     doubler_initial_balance: PositiveMoney = Field(default=DEFAULT_DOUBLER_INITIAL_BALANCE)
     transfer_fee_rate: TransferFeeRate = Field(default=DEFAULT_TRANSFER_FEE_RATE)
