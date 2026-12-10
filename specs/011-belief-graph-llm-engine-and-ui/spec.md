@@ -1,6 +1,6 @@
 # Spec 011: v0.3 Belief Graph LLM Adapter, Engine Wiring, `--memory-mode` CLI & Rich Belief Matrix
 
-- **Status**: Approved
+- **Status**: In Progress
 - **Branch**: `feat/011-belief-graph-llm-engine-and-ui`
 - **Owner**: DarielPereira / Antigravity
 
