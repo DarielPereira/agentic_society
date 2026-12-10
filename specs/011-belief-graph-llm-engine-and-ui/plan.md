@@ -77,7 +77,7 @@ All tests run 100% offline with `$0` API cost:
 
 ## 4. Atomic Task Breakdown
 
-- [ ] **T1**: Add `MemoryMode`, relocate pure belief schemas to `models.py` (re-exported in `beliefs.py`), and add `BeliefUpdateAuditEvent` to `AuditEvent` with TDD in `test_models.py` (`AC-1`).
+- [x] **T1**: Add `MemoryMode`, relocate pure belief schemas to `models.py` (re-exported in `beliefs.py`), and add `BeliefUpdateAuditEvent` to `AuditEvent` with TDD in `test_models.py` (`AC-1`).
 - [ ] **T2**: Implement `BeliefReflectionResult`, `_UPDATE_BELIEFS_TOOL`, and `LLMClient.reflect_belief_graph` in `llm.py` (`GeminiLLMClient` & `MockLLMClient`) with SDK-validated TDD in `test_llm.py` (`AC-2`).
 - [ ] **T3**: Wire dual-mode (`graph` / `markdown`) execution, live Layer-1 refresh, belief persistence, `BeliefUpdateAuditEvent` logging, and `final_belief_graphs` in `engine.py` with TDD in `test_engine.py` (`AC-3`).
 - [ ] **T4**: Add `--memory-mode` / `MEMORY_MODE` in `cli.py` and startup banner + **Final Belief & Suspicion Summary** table in `ui.py` with TDD in `test_cli.py` and `test_ui.py` (`AC-4`, `AC-5`).

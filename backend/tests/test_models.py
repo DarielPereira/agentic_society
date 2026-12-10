@@ -7,23 +7,30 @@ from pydantic import TypeAdapter, ValidationError
 
 from agentic_society.models import (
     AccountBalance,
+    AgentBeliefGraph,
     AgentProfile,
     AgentRole,
     AgentSettlement,
     AgentSpeech,
     AuditEvent,
     BankState,
+    BeliefUpdateAuditEvent,
     IdleDecaySettlement,
     InteractionAuditEvent,
     MatchConfig,
     MatchSummaryAuditEvent,
     MemoryAuditEvent,
+    MemoryMode,
+    OpponentBelief,
+    SuspectedRole,
     ToolEvent,
     TournamentConfig,
     TournamentSetupAuditEvent,
     TransferRecord,
     TransferResult,
+    TrustLevel,
     TurnInteraction,
+    VerifiedCounterpartyStats,
     counterparty_of,
     format_agent_label,
     parse_agent_id,
@@ -720,3 +727,62 @@ class TestMultiAgentRolesAndDecayModels:
         with pytest.raises(ValidationError, match="uncertain_doubler"):
             TournamentConfig(num_doublers=2, uncertain_doubler=True)
         assert TournamentConfig(num_doublers=2, uncertain_doubler=False).num_doublers == 2
+
+    def test_memory_mode_and_belief_update_audit_event_roundtrip(self) -> None:
+        cfg_default = TournamentConfig()
+        assert cfg_default.memory_mode == MemoryMode.GRAPH
+        assert TournamentConfig(memory_mode="markdown").memory_mode == MemoryMode.MARKDOWN
+        with pytest.raises(ValidationError):
+            TournamentConfig(memory_mode="invalid")  # type: ignore[arg-type]
+
+        setup = TournamentSetupAuditEvent(
+            seed=12,
+            roster=[
+                AgentProfile(id="agent_1", short_name="Alice"),
+                AgentProfile(id="agent_2", short_name="Bob"),
+            ],
+            roles={"agent_1": AgentRole.REGULAR, "agent_2": AgentRole.DOUBLER},
+            num_rounds=2,
+            interactions_per_encounter=6,
+            initial_balance=Decimal("1000.00"),
+            idle_decay_rate=Decimal("0.50"),
+            num_doublers=1,
+        )
+        assert setup.memory_mode == MemoryMode.GRAPH
+
+        graph = AgentBeliefGraph(
+            agent_id="agent_1",
+            verified={
+                "agent_2": VerifiedCounterpartyStats(
+                    encounters_met=1,
+                    sent_count=1,
+                    total_sent=Decimal("50.00"),
+                    received_count=0,
+                    total_received=Decimal("0.00"),
+                    net_flow=Decimal("-50.00"),
+                    last_round_met=1,
+                )
+            },
+            beliefs={
+                "agent_2": OpponentBelief(
+                    trust=TrustLevel.LOW,
+                    suspected_role=SuspectedRole.REGULAR,
+                    note="Did not reciprocate.",
+                )
+            },
+            claims=[],
+            strategic_plan="Avoid Bob.",
+            next_claim_id=1,
+        )
+        ev = BeliefUpdateAuditEvent(
+            turn=1,
+            encounter=1,
+            agent="agent_1",
+            belief_graph=graph,
+            truncated=False,
+            prompt_sent="reflection prompt",
+            fallback_reason=None,
+        )
+        adapter: TypeAdapter[AuditEvent] = TypeAdapter(AuditEvent)
+        dumped = adapter.dump_json(ev)
+        assert adapter.validate_json(dumped) == ev
