@@ -18,6 +18,7 @@ from agentic_society.beliefs import (
     SuspectedRole,
     TrustLevel,
     VerifiedCounterpartyStats,
+    apply_belief_patch,
     belief_limits_for_roster,
     initialize_belief_graph,
     refresh_verified_layer,
@@ -316,3 +317,177 @@ def test_refresh_verified_layer_enforces_strict_fog_of_war_and_exact_decimal_mat
         net_flow=Decimal("-50.00"),
         last_round_met=1,
     )
+
+
+def test_apply_belief_patch_merges_deltas_filters_invalid_ids_and_preserves_untouched() -> None:
+    roster = ["agent_1", "agent_2", "agent_3", "agent_4"]
+    g0 = initialize_belief_graph("agent_1", roster)
+
+    patch1 = BeliefGraphPatch(
+        belief_updates=[
+            OpponentBeliefUpdate(
+                agent_id="agent_2",
+                trust=TrustLevel.HIGH,
+                suspected_role=SuspectedRole.LIKELY_DOUBLER,
+                note="Returned $60 on $50 test.",
+            ),
+            # Self-target and non-roster injection must be ignored safely
+            OpponentBeliefUpdate(agent_id="agent_1", trust=TrustLevel.LOW, note="Self hack"),
+            OpponentBeliefUpdate(agent_id="agent_99", trust=TrustLevel.LOW, note="Fake agent"),
+        ],
+        new_claims=[
+            NewClaimInput(
+                source="agent_3",
+                subject="agent_2",
+                kind=ClaimKind.REPORTED_PAYOUT,
+                summary="Carol said Bob returned extra on her probe.",
+                stance=ClaimStance.BELIEVED,
+            ),
+            NewClaimInput(
+                source="agent_3",
+                subject="tournament",
+                kind=ClaimKind.OTHER,
+                summary="Carol doubts a Doubler exists.",
+                stance=ClaimStance.DOUBTED,
+            ),
+            # Blank summary & invalid source/subject must be ignored without advancing claim IDs
+            NewClaimInput(
+                source="agent_3",
+                subject="agent_2",
+                kind=ClaimKind.OTHER,
+                summary="   ",
+            ),
+            NewClaimInput(
+                source="agent_99",
+                subject="agent_2",
+                kind=ClaimKind.ACCUSED_DEFECTOR,
+                summary="Injected rumor from unknown agent.",
+            ),
+            NewClaimInput(
+                source="agent_3",
+                subject="evil_target",
+                kind=ClaimKind.ACCUSED_DEFECTOR,
+                summary="Injected rumor about unknown target.",
+            ),
+        ],
+        strategic_plan="Prioritize Bob in Round 2.",
+    )
+
+    g1, truncated1 = apply_belief_patch(g0, patch1, current_round=1, roster=roster)
+    assert truncated1 is False
+    # Input graph not mutated
+    assert g0.beliefs["agent_2"].trust == TrustLevel.UNKNOWN
+    assert g0.claims == []
+    # Valid belief updated; untouched counterparties preserved
+    assert g1.beliefs["agent_2"].trust == TrustLevel.HIGH
+    assert g1.beliefs["agent_2"].suspected_role == SuspectedRole.LIKELY_DOUBLER
+    assert g1.beliefs["agent_2"].note == "Returned $60 on $50 test."
+    assert g1.beliefs["agent_3"].trust == TrustLevel.UNKNOWN
+    assert "agent_1" not in g1.beliefs
+    assert "agent_99" not in g1.beliefs
+    # Claims assigned monotonic IDs 1, 2; next_claim_id == 3
+    assert [c.claim_id for c in g1.claims] == [1, 2]
+    assert g1.claims[0].round == 1
+    assert g1.claims[1].subject == "tournament"
+    assert g1.next_claim_id == 3
+    assert g1.strategic_plan == "Prioritize Bob in Round 2."
+
+    # Round 2 patch: partial update on agent_2, duplicate claim in-place update, stance update,
+    # and blank strategic_plan preserves existing plan
+    patch2 = BeliefGraphPatch(
+        belief_updates=[
+            OpponentBeliefUpdate(agent_id="agent_2", note="Still reliable in Round 2."),
+            OpponentBeliefUpdate(agent_id="agent_4", trust=TrustLevel.LOW, note="Stiffed Carol."),
+        ],
+        new_claims=[
+            # Case-insensitive duplicate of claim #1 -> updates round & stance in place
+            NewClaimInput(
+                source="agent_3",
+                subject="agent_2",
+                kind=ClaimKind.REPORTED_PAYOUT,
+                summary="carol said bob returned extra on her probe.",
+                stance=ClaimStance.CONTRADICTED,
+            )
+        ],
+        claim_stance_updates=[
+            ClaimStanceUpdate(claim_id=2, stance=ClaimStance.BELIEVED),
+            ClaimStanceUpdate(claim_id=999, stance=ClaimStance.DOUBTED),  # unknown ignored
+        ],
+        strategic_plan="   ",
+    )
+    g2, truncated2 = apply_belief_patch(g1, patch2, current_round=2, roster=roster)
+    assert truncated2 is False
+    assert g2.beliefs["agent_2"].trust == TrustLevel.HIGH  # preserved when None
+    assert g2.beliefs["agent_2"].suspected_role == SuspectedRole.LIKELY_DOUBLER
+    assert g2.beliefs["agent_2"].note == "Still reliable in Round 2."
+    assert g2.beliefs["agent_4"].trust == TrustLevel.LOW
+    assert len(g2.claims) == 2
+    assert g2.claims[0].claim_id == 1
+    assert g2.claims[0].round == 2
+    assert g2.claims[0].stance == ClaimStance.CONTRADICTED
+    assert g2.claims[1].stance == ClaimStance.BELIEVED
+    assert g2.next_claim_id == 3
+    assert g2.strategic_plan == "Prioritize Bob in Round 2."
+
+
+def test_apply_belief_patch_enforces_fifo_claim_eviction_and_word_char_caps() -> None:
+    roster = ["agent_1", "agent_2", "agent_3"]
+    g0 = initialize_belief_graph("agent_1", roster)
+
+    long_note = " ".join(f"nw{i}" for i in range(40))
+    long_summary = " ".join(f"sw{i}" for i in range(35))
+    long_plan = " ".join(f"pw{i}" for i in range(120))
+
+    patch = BeliefGraphPatch(
+        belief_updates=[
+            OpponentBeliefUpdate(agent_id="agent_2", trust=TrustLevel.LOW, note=long_note)
+        ],
+        new_claims=[
+            NewClaimInput(
+                source="agent_2",
+                subject="agent_3",
+                kind=ClaimKind.OTHER,
+                summary=f"claim-{i} " + (long_summary if i == 0 else "short summary"),
+            )
+            for i in range(5)
+        ],
+        strategic_plan=long_plan,
+    )
+    g1, truncated = apply_belief_patch(
+        g0,
+        patch,
+        current_round=1,
+        roster=roster,
+        max_claims=3,
+        max_note_words=10,
+        max_claim_words=8,
+        max_plan_words=20,
+        max_plan_chars=500,
+    )
+    assert truncated is True
+    assert len(g1.beliefs["agent_2"].note.split()) == 10
+    # Oldest 2 claims evicted FIFO -> claims 3, 4, 5 kept
+    assert [c.claim_id for c in g1.claims] == [3, 4, 5]
+    assert g1.next_claim_id == 6
+    assert len(g1.strategic_plan.split()) == 20
+
+    # Also test claim summary clipping specifically without eviction
+    g_single, trunc_claim = apply_belief_patch(
+        g0,
+        BeliefGraphPatch(
+            new_claims=[
+                NewClaimInput(
+                    source="agent_2",
+                    subject="agent_3",
+                    kind=ClaimKind.OTHER,
+                    summary=long_summary,
+                )
+            ]
+        ),
+        current_round=1,
+        roster=roster,
+        max_claims=5,
+        max_claim_words=8,
+    )
+    assert trunc_claim is True
+    assert len(g_single.claims[0].summary.split()) == 8
