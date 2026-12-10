@@ -22,6 +22,7 @@ from agentic_society.beliefs import (
     belief_limits_for_roster,
     initialize_belief_graph,
     refresh_verified_layer,
+    render_belief_graph_for_prompt,
 )
 from agentic_society.models import (
     AccountBalance,
@@ -491,3 +492,101 @@ def test_apply_belief_patch_enforces_fifo_claim_eviction_and_word_char_caps() ->
     )
     assert trunc_claim is True
     assert len(g_single.claims[0].summary.split()) == 8
+
+
+def test_render_belief_graph_for_prompt_separates_verified_and_subjective_layers() -> None:
+    roster = ["agent_1", "agent_2", "agent_3"]
+    names = {"agent_1": "Alice", "agent_2": "Bob", "agent_3": "Carol"}
+    empty_graph = initialize_belief_graph("agent_1", roster)
+
+    empty_md = render_belief_graph_for_prompt(empty_graph, agent_names=names)
+    idx_v = empty_md.index("### Verified Ledger Relations (Bank Ground Truth)")
+    idx_b = empty_md.index("### Subjective Opponent Beliefs")
+    idx_c = empty_md.index("### Attributed Claims & Rumors (Unverified Dialogue)")
+    idx_p = empty_md.index("### Strategic Plan")
+    assert idx_v < idx_b < idx_c < idx_p
+    assert "Bob (agent_2): met=0" in empty_md
+    assert "Carol (agent_3): met=0" in empty_md
+    assert "None recorded." in empty_md
+    assert "No strategic plan yet." in empty_md
+
+    populated = empty_graph.model_copy(
+        update={
+            "verified": {
+                "agent_2": VerifiedCounterpartyStats(
+                    encounters_met=1,
+                    sent_count=1,
+                    total_sent=Decimal("100.00"),
+                    received_count=1,
+                    total_received=Decimal("76.00"),
+                    net_flow=Decimal("-24.00"),
+                    last_round_met=1,
+                ),
+                "agent_3": VerifiedCounterpartyStats(
+                    encounters_met=1,
+                    sent_count=0,
+                    total_sent=Decimal("0.00"),
+                    received_count=1,
+                    total_received=Decimal("47.50"),
+                    net_flow=Decimal("47.50"),
+                    last_round_met=1,
+                ),
+            },
+            "beliefs": {
+                "agent_2": OpponentBelief(
+                    trust=TrustLevel.MEDIUM,
+                    suspected_role=SuspectedRole.POSSIBLE_DOUBLER,
+                    note="Test Bob with $100 in R2.",
+                ),
+                "agent_3": OpponentBelief(
+                    trust=TrustLevel.LOW,
+                    suspected_role=SuspectedRole.REGULAR,
+                    note="Probes aggressively.",
+                ),
+            },
+            "claims": [
+                AttributedClaim(
+                    claim_id=1,
+                    source="agent_3",
+                    subject="agent_2",
+                    kind=ClaimKind.CLAIMED_DOUBLER,
+                    summary="Carol says Bob claimed to be the Doubler.",
+                    round=1,
+                    stance=ClaimStance.UNVERIFIED,
+                ),
+                AttributedClaim(
+                    claim_id=2,
+                    source="agent_3",
+                    subject="tournament",
+                    kind=ClaimKind.OTHER,
+                    summary="Carol thinks no Doubler was drawn.",
+                    round=1,
+                    stance=ClaimStance.DOUBTED,
+                ),
+            ],
+            "strategic_plan": "Test Bob early in Round 2 and avoid Carol.",
+            "next_claim_id": 3,
+        }
+    )
+    rendered = render_belief_graph_for_prompt(populated, agent_names=names)
+    assert (
+        "Bob (agent_2): met=1 (last R1) | sent 1x ($100.00) | recv 1x ($76.00) | net -$24.00"
+        in rendered
+    )
+    assert (
+        "Carol (agent_3): met=1 (last R1) | sent 0x ($0.00) | recv 1x ($47.50) | net +$47.50"
+        in rendered
+    )
+    assert (
+        "Bob (agent_2): trust=medium | role=possible_doubler | note: Test Bob with $100 in R2."
+        in rendered
+    )
+    assert (
+        "[#1 | R1] Carol (agent_3) about Bob (agent_2) (claimed_doubler, unverified): "
+        "Carol says Bob claimed to be the Doubler."
+    ) in rendered
+    assert (
+        "[#2 | R1] Carol (agent_3) about tournament (other, doubted): "
+        "Carol thinks no Doubler was drawn."
+    ) in rendered
+    assert "Test Bob early in Round 2 and avoid Carol." in rendered
