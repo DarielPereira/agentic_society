@@ -469,6 +469,17 @@ class NullTournamentObserver:
     ) -> None:
         return None
 
+    def on_belief_graph_updated(
+        self,
+        round_num: int,
+        encounter_num: int,
+        agent: AgentId,
+        belief_graph: AgentBeliefGraph,
+        truncated: bool,
+        fallback_reason: str | None,
+    ) -> None:
+        return None
+
     def on_encounter_complete(
         self,
         encounter: ScheduledEncounter,
@@ -510,13 +521,19 @@ def run_tournament(
     observer: TournamentObserver | None = None,
     audit_prompts: bool = True,
     sleep_fn: Callable[[float], None] = time.sleep,
+    prompts: TournamentPrompts | None = None,
 ) -> TournamentResult:
     """Execute a complete synchronous 2-to-10-agent round-robin tournament."""
-    prompts = load_tournament_prompts(
-        config.config_dir,
-        num_agents=config.num_agents,
-        agent_ids=config.agent_ids,
+    resolved_prompts = (
+        prompts
+        if prompts is not None
+        else load_tournament_prompts(
+            config.config_dir,
+            num_agents=config.num_agents,
+            agent_ids=config.agent_ids,
+        )
     )
+    prompts = resolved_prompts
     roster_ids = [profile.id for profile in prompts.roster]
     num_agents = len(roster_ids)
     if config.num_doublers > num_agents:
@@ -734,6 +751,16 @@ def run_tournament(
                 rendered_after = render_belief_graph_for_prompt(
                     updated_graph, agent_names=agent_names
                 )
+                belief_hook = getattr(active_observer, "on_belief_graph_updated", None)
+                if callable(belief_hook):
+                    belief_hook(
+                        enc.round_num,
+                        enc.encounter_num,
+                        agent,
+                        updated_graph,
+                        truncated,
+                        belief_result.fallback_reason,
+                    )
                 active_observer.on_memory_updated(
                     enc.round_num,
                     enc.encounter_num,
