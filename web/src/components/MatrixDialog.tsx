@@ -5,6 +5,7 @@ interface MatrixDialogProps {
   title: string;
   subtitle?: string;
   size?: "default" | "wide";
+  headerExtra?: ReactNode;
   onClose: () => void;
   children: ReactNode;
 }
@@ -20,6 +21,7 @@ export function MatrixDialog({
   title,
   subtitle,
   size = "default",
+  headerExtra,
   onClose,
   children,
 }: MatrixDialogProps) {
@@ -99,23 +101,29 @@ export function MatrixDialog({
       aria-labelledby={titleId}
       {...dialogAttrs}
     >
-      <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] bg-white/[0.02] px-6 py-4">
-        <div>
-          <h1 id={titleId} className="font-pixel text-base text-[var(--mx-accent-bright)] sm:text-lg">
-            {title}
-          </h1>
-          {subtitle ? (
-            <p className="mt-1 text-sm text-[var(--mx-text-muted)]">{subtitle}</p>
-          ) : null}
+      <div className="shrink-0 border-b border-white/[0.08] bg-white/[0.02]">
+        <div className="flex items-start justify-between gap-4 px-6 py-4">
+          <div>
+            <h1
+              id={titleId}
+              className="font-pixel text-base text-[var(--mx-accent-bright)] sm:text-lg"
+            >
+              {title}
+            </h1>
+            {subtitle ? (
+              <p className="mt-1 text-sm text-[var(--mx-text-muted)]">{subtitle}</p>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            onClick={() => dialogRef.current?.close()}
+            aria-label="Close modal"
+            className="mx-btn-ghost px-2.5 py-1 text-xs"
+          >
+            ESC
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => dialogRef.current?.close()}
-          aria-label="Close modal"
-          className="mx-btn-ghost px-2.5 py-1 text-xs"
-        >
-          ESC
-        </button>
+        {headerExtra ? <div className="px-6">{headerExtra}</div> : null}
       </div>
       <div className="mx-scroll overflow-y-auto px-6 py-5">{children}</div>
     </dialog>

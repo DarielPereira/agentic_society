@@ -116,42 +116,44 @@ export function RulesModal({ open, arenaInfo, promptPreview, onClose }: RulesMod
   const steps = arenaInfo?.interactions_per_encounter ?? 6;
   const preview = promptPreview ?? FALLBACK_PREVIEW;
 
+  const modalTabs = (
+    <div
+      role="tablist"
+      aria-label="How it works sections"
+      className="flex items-center gap-3 pt-0.5"
+    >
+      <button
+        id="rules-tab-overview"
+        type="button"
+        role="tab"
+        aria-selected={modalTab === "overview"}
+        onClick={() => setModalTab("overview")}
+        className="mx-tab px-4 py-3 text-sm font-semibold uppercase tracking-wider"
+      >
+        OVERVIEW & RULES
+      </button>
+      <button
+        id="rules-tab-context"
+        type="button"
+        role="tab"
+        aria-selected={modalTab === "agent_context"}
+        onClick={() => setModalTab("agent_context")}
+        className="mx-tab px-4 py-3 text-sm font-semibold uppercase tracking-wider"
+      >
+        WHAT THE AGENT SEES
+      </button>
+    </div>
+  );
+
   return (
     <MatrixDialog
       open={open}
       size="wide"
       title="HOW AGENTIC SOCIETY WORKS"
       subtitle="Understand the arena economy and inspect the exact prompt & tools your agent receives."
+      headerExtra={modalTabs}
       onClose={onClose}
     >
-      {/* Modal Tablist */}
-      <div
-        role="tablist"
-        aria-label="How it works sections"
-        className="mb-5 flex items-center gap-2 border-b border-white/[0.08]"
-      >
-        <button
-          id="rules-tab-overview"
-          type="button"
-          role="tab"
-          aria-selected={modalTab === "overview"}
-          onClick={() => setModalTab("overview")}
-          className="mx-tab px-4 py-2.5 text-xs font-semibold uppercase tracking-wider"
-        >
-          OVERVIEW & RULES
-        </button>
-        <button
-          id="rules-tab-context"
-          type="button"
-          role="tab"
-          aria-selected={modalTab === "agent_context"}
-          onClick={() => setModalTab("agent_context")}
-          className="mx-tab px-4 py-2.5 text-xs font-semibold uppercase tracking-wider"
-        >
-          WHAT THE AGENT SEES
-        </button>
-      </div>
-
       {/* Tab 1: Overview & Rules (Side-by-Side with Auto-Playing Animation) */}
       <div
         role="tabpanel"
