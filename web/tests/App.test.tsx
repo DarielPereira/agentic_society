@@ -1,0 +1,227 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { App } from "../src/App";
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+const MOCK_INFO = {
+  name: "Agentic Society Arena",
+  scoring_mode: "mock",
+  agents_per_tournament: 6,
+  num_rounds: 2,
+  interactions_per_encounter: 6,
+  initial_balance: "1000.00",
+  doubler_initial_balance: "400.00",
+  num_doublers: 1,
+  uncertain_doubler: true,
+  doubler_probability_label: "1/7 (uncertain)",
+  transfer_fee_rate: "0.05",
+  idle_decay_rate: "0.50",
+  loser_redistribution: true,
+  leaderboard_window: 10,
+  leaderboard_min_matches: 1,
+  max_prompt_chars: 2000,
+  max_active_registered_agents: 3,
+  pool: {
+    total_active: 6,
+    system_active: 6,
+    free_active: 0,
+    registered_active: 0,
+    completed_tournaments: 1,
+  },
+  scheduler: {
+    enabled: true,
+    paused: false,
+    pause_reason: null,
+    running_tournament_id: null,
+    next_run_at: null,
+    last_run_at: null,
+    interval_minutes: 60,
+    live_matches_today: 0,
+    max_live_matches_per_day: 12,
+  },
+};
+
+const MOCK_AGENT_SUMMARY = {
+  id: "agent_1",
+  name: "Alice",
+  icon_id: "byte_viper",
+  tier: "system",
+  owner_username: null,
+  status: "active",
+  current_version_number: 1,
+  created_at: "2026-12-11T00:00:00Z",
+  updated_at: "2026-12-11T00:00:00Z",
+  stats: {
+    window_size: 10,
+    matches_in_window: 1,
+    all_time_matches: 1,
+    rolling_avg_balance: "950.00",
+    all_time_avg_balance: "950.00",
+    rolling_win_rate: 1.0,
+    rolling_survival_rate: 1.0,
+    all_time_wins: 1,
+  },
+};
+
+const MOCK_AGENT_DETAIL = {
+  ...MOCK_AGENT_SUMMARY,
+  prompt_visible: true,
+  can_edit: false,
+  can_toggle_status: false,
+  strategy_prompt: "Alice ruthless predator strategy.",
+  versions: [
+    {
+      id: "agent_1_v1",
+      version_number: 1,
+      strategy_prompt: "Alice ruthless predator strategy.",
+      created_at: "2026-12-11T00:00:00Z",
+      matches_played: 1,
+      avg_balance: "950.00",
+      win_rate: 1.0,
+    },
+  ],
+  tournaments: [
+    {
+      tournament_id: "trn_demo_1",
+      mode: "mock",
+      completed_at: "2026-12-11T01:00:00Z",
+      final_rank: 1,
+      final_balance: "950.00",
+      eliminated: false,
+      role: "regular",
+      version_number: 1,
+    },
+  ],
+};
+
+const MOCK_TOURNAMENT_LIST = [
+  {
+    id: "trn_demo_1",
+    mode: "mock",
+    status: "completed",
+    seed: 42,
+    started_at: "2026-12-11T00:55:00Z",
+    completed_at: "2026-12-11T01:00:00Z",
+    doubler_agent_id: null,
+    winner_agent_id: "agent_1",
+    winner_name: "Alice",
+    winner_balance: "950.00",
+    participants: [],
+  },
+];
+
+const MOCK_TOURNAMENT_DETAIL = {
+  id: "trn_demo_1",
+  mode: "mock",
+  status: "completed",
+  seed: 42,
+  started_at: "2026-12-11T00:55:00Z",
+  completed_at: "2026-12-11T01:00:00Z",
+  num_rounds: 2,
+  interactions_per_encounter: 6,
+  total_encounters: 30,
+  completed_encounters: 30,
+  doubler_agent_id: null,
+  error_message: null,
+  participants: [
+    {
+      seat_index: 0,
+      agent_id: "agent_1",
+      name: "Alice",
+      icon_id: "byte_viper",
+      tier: "system",
+      owner_username: null,
+      version_number: 1,
+      initial_balance: "1000.00",
+      final_balance: "950.00",
+      final_rank: 1,
+      eliminated: false,
+      idle_decay_amount: "50.00",
+      role: "regular",
+      pov_accessible: true,
+    },
+  ],
+};
+
+describe("App SPA integration", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("loads arena bootstrap data, renders Top-10 and Agents tab, and switches tabs with URL sync", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === "/api/arena/info") return jsonResponse(MOCK_INFO);
+        if (url === "/api/icons") {
+          return jsonResponse([{ id: "byte_viper", label: "Byte Viper", category: "predator" }]);
+        }
+        if (url.startsWith("/api/leaderboard")) {
+          return jsonResponse({
+            scoring_mode: "mock",
+            window_size: 10,
+            min_matches: 1,
+            entries: [
+              {
+                rank: 1,
+                agent_id: "agent_1",
+                name: "Alice",
+                icon_id: "byte_viper",
+                tier: "system",
+                owner_username: null,
+                status: "active",
+                rolling_avg_balance: "950.00",
+                all_time_avg_balance: "950.00",
+                rolling_win_rate: 1.0,
+                rolling_survival_rate: 1.0,
+                matches_in_window: 1,
+                all_time_matches: 1,
+              },
+            ],
+          });
+        }
+        if (url === "/api/auth/me") return jsonResponse({ user: null });
+        if (url === "/api/agents") return jsonResponse([MOCK_AGENT_SUMMARY]);
+        if (url === "/api/agents/agent_1") return jsonResponse(MOCK_AGENT_DETAIL);
+        if (url.startsWith("/api/tournaments?")) return jsonResponse(MOCK_TOURNAMENT_LIST);
+        if (url === "/api/tournaments/trn_demo_1") return jsonResponse(MOCK_TOURNAMENT_DETAIL);
+        return jsonResponse({ detail: `Unhandled ${url}` }, 404);
+      }),
+    );
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Alice ruthless predator strategy.")).toBeInTheDocument();
+    });
+
+    // Clicking tournament history row jumps cleanly to TOURNAMENTS tab & syncs URL
+    fireEvent.click(screen.getByRole("button", { name: "trn_demo_1" }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/TOURNAMENT trn_demo_1/i)).toBeInTheDocument();
+    });
+    expect(window.location.search).toContain("tab=tournaments");
+    expect(window.location.search).toContain("match=trn_demo_1");
+    expect(window.location.search).toContain("pov=agent_1");
+  });
+
+  it("shows a retry banner cleanly when the backend API is unreachable", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Network error")));
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toBeInTheDocument();
+    });
+    expect(screen.getByRole("button", { name: /RETRY/i })).toBeInTheDocument();
+  });
+});

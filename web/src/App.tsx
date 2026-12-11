@@ -1,7 +1,393 @@
+import { useCallback, useEffect, useState } from "react";
+import { ApiError, arenaApi } from "./api/client";
+import type {
+  AgentDetail,
+  AgentStatus,
+  AgentSummary,
+  ArenaInfoResponse,
+  IconInfo,
+  LeaderboardResponse,
+  TournamentDetail,
+  TournamentListItem,
+  UserPublic,
+} from "./api/types";
+import { AgentsTab } from "./components/AgentsTab";
+import { AuthModal } from "./components/AuthModal";
+import { CreateAgentModal } from "./components/CreateAgentModal";
+import { DevSchedulerModal } from "./components/DevSchedulerModal";
+import { RulesModal } from "./components/RulesModal";
+import { TopBlock } from "./components/TopBlock";
+import { TournamentsPreviewTab } from "./components/TournamentsPreviewTab";
+import {
+  type ArenaTab,
+  type ArenaUrlState,
+  parseArenaUrlState,
+  syncArenaUrlState,
+} from "./lib/urlState";
+
 export function App() {
+  const [urlState, setUrlState] = useState<ArenaUrlState>(() =>
+    parseArenaUrlState(typeof window !== "undefined" ? window.location.search : ""),
+  );
+
+  const [arenaInfo, setArenaInfo] = useState<ArenaInfoResponse | null>(null);
+  const [icons, setIcons] = useState<IconInfo[]>([]);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardResponse | null>(null);
+  const [user, setUser] = useState<UserPublic | null>(null);
+  const [agents, setAgents] = useState<AgentSummary[]>([]);
+  const [tournaments, setTournaments] = useState<TournamentListItem[]>([]);
+
+  const [selectedAgentDetail, setSelectedAgentDetail] = useState<AgentDetail | null>(null);
+  const [loadingAgentDetail, setLoadingAgentDetail] = useState(false);
+
+  const [selectedTournamentDetail, setSelectedTournamentDetail] = useState<TournamentDetail | null>(
+    null,
+  );
+  const [loadingTournamentDetail, setLoadingTournamentDetail] = useState(false);
+
+  const [globalError, setGlobalError] = useState<string | null>(null);
+
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [devOpen, setDevOpen] = useState(false);
+
+  const updateUrl = useCallback((updater: (prev: ArenaUrlState) => ArenaUrlState) => {
+    setUrlState((prev) => {
+      const next = updater(prev);
+      syncArenaUrlState(next);
+      return next;
+    });
+  }, []);
+
+  const refreshCoreData = useCallback(async () => {
+    try {
+      const [infoRes, iconsRes, lbRes, meRes, agentsRes, trnRes] = await Promise.all([
+        arenaApi.getArenaInfo(),
+        arenaApi.listIcons(),
+        arenaApi.getLeaderboard(10),
+        arenaApi.getMe(),
+        arenaApi.listAgents(),
+        arenaApi.listTournaments(30),
+      ]);
+      setArenaInfo(infoRes);
+      setIcons(iconsRes);
+      setLeaderboard(lbRes);
+      setUser(meRes.user);
+      setAgents(agentsRes);
+      setTournaments(trnRes);
+      setGlobalError(null);
+
+      setUrlState((prev) => {
+        const nextAgentId = prev.agentId ?? agentsRes[0]?.id ?? null;
+        const nextMatchId = prev.matchId ?? trnRes[0]?.id ?? null;
+        if (nextAgentId === prev.agentId && nextMatchId === prev.matchId) {
+          return prev;
+        }
+        const next = { ...prev, agentId: nextAgentId, matchId: nextMatchId };
+        syncArenaUrlState(next);
+        return next;
+      });
+    } catch (err) {
+      setGlobalError(
+        err instanceof Error ? err.message : "Unable to reach the Agentic Society Arena API.",
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshCoreData();
+    const timer = window.setInterval(() => {
+      void arenaApi
+        .getArenaInfo()
+        .then((info) => setArenaInfo(info))
+        .catch(() => {
+          // Transient poll errors do not overwrite the active workspace
+        });
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [refreshCoreData]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      setUrlState(parseArenaUrlState(window.location.search));
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  // Load selected agent detail whenever selected agent or authenticated user changes
+  useEffect(() => {
+    const targetId = urlState.agentId;
+    if (!targetId) {
+      setSelectedAgentDetail(null);
+      return;
+    }
+    let cancelled = false;
+    setLoadingAgentDetail(true);
+    void arenaApi
+      .getAgent(targetId)
+      .then((detail) => {
+        if (!cancelled) {
+          setSelectedAgentDetail(detail);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setSelectedAgentDetail(null);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoadingAgentDetail(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [urlState.agentId, user?.id]);
+
+  // Load selected tournament detail when on tournaments tab or matchId changes
+  useEffect(() => {
+    const targetMatch = urlState.matchId;
+    if (!targetMatch) {
+      setSelectedTournamentDetail(null);
+      return;
+    }
+    let cancelled = false;
+    setLoadingTournamentDetail(true);
+    void arenaApi
+      .getTournament(targetMatch)
+      .then((detail) => {
+        if (!cancelled) {
+          setSelectedTournamentDetail(detail);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setSelectedTournamentDetail(null);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoadingTournamentDetail(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [urlState.matchId, user?.id]);
+
+  function handleSelectTab(tab: ArenaTab) {
+    updateUrl((prev) => ({ ...prev, tab }));
+  }
+
+  function handleSelectAgent(agentId: string) {
+    updateUrl((prev) => ({ ...prev, tab: "agents", agentId }));
+  }
+
+  function handleOpenTournament(tournamentId: string, povAgentId?: string) {
+    updateUrl((prev) => ({
+      ...prev,
+      tab: "tournaments",
+      matchId: tournamentId,
+      povAgentId: povAgentId ?? prev.povAgentId,
+    }));
+  }
+
+  async function handleLogin(username: string, password: string) {
+    const res = await arenaApi.login(username, password);
+    setUser(res.user);
+    await refreshCoreData();
+  }
+
+  async function handleRegister(username: string, password: string) {
+    const res = await arenaApi.register(username, password);
+    setUser(res.user);
+    await refreshCoreData();
+  }
+
+  async function handleLogout() {
+    await arenaApi.logout();
+    setUser(null);
+    setDevOpen(false);
+    await refreshCoreData();
+  }
+
+  async function handleCreateAgent(payload: {
+    name: string;
+    icon_id: string;
+    strategy_prompt: string;
+  }) {
+    const created = await arenaApi.createAgent(payload);
+    setSelectedAgentDetail(created);
+    updateUrl((prev) => ({ ...prev, tab: "agents", agentId: created.id }));
+    await refreshCoreData();
+  }
+
+  async function handleSaveVersion(agentId: string, strategyPrompt: string) {
+    try {
+      const updated = await arenaApi.createAgentVersion(agentId, strategyPrompt);
+      setSelectedAgentDetail(updated);
+      await refreshCoreData();
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setUser(null);
+        setAuthOpen(true);
+      }
+      throw err;
+    }
+  }
+
+  async function handleToggleStatus(agentId: string, nextStatus: AgentStatus) {
+    try {
+      const updated = await arenaApi.updateAgentStatus(agentId, nextStatus);
+      setSelectedAgentDetail(updated);
+      await refreshCoreData();
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setUser(null);
+        setAuthOpen(true);
+      }
+      throw err;
+    }
+  }
+
+  async function handleDevPause(reason?: string) {
+    await arenaApi.pauseScheduler(reason);
+    await refreshCoreData();
+  }
+
+  async function handleDevResume() {
+    await arenaApi.resumeScheduler();
+    await refreshCoreData();
+  }
+
+  async function handleDevTrigger(seed?: number): Promise<string> {
+    const res = await arenaApi.triggerScheduler(seed);
+    await refreshCoreData();
+    updateUrl((prev) => ({ ...prev, matchId: res.tournament_id }));
+    return res.tournament_id;
+  }
+
   return (
-    <div className="min-h-screen p-6 font-pixel text-emerald-400">
-      AGENTIC SOCIETY // INITIALIZING
+    <div className="mx-auto flex min-h-screen max-w-[1440px] flex-col gap-4 px-3 py-3 sm:px-5 sm:py-4">
+      {globalError ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xs border border-red-500/60 bg-red-950/60 px-4 py-2.5 font-mono-code text-xs text-red-200"
+        >
+          <span>ARENA API OFFLINE // {globalError}</span>
+          <button
+            type="button"
+            onClick={() => void refreshCoreData()}
+            className="mx-btn-ghost rounded-xs border-red-400/50 px-3 py-1 text-xs text-red-200"
+          >
+            RETRY
+          </button>
+        </div>
+      ) : null}
+
+      {/* Block 1: Top Block (Header + Compact Top-10 Leaderboard) */}
+      <TopBlock
+        arenaInfo={arenaInfo}
+        leaderboard={leaderboard}
+        user={user}
+        onSelectAgent={handleSelectAgent}
+        onOpenRules={() => setRulesOpen(true)}
+        onOpenCreate={() => setCreateOpen(true)}
+        onOpenAuth={() => setAuthOpen(true)}
+        onOpenDev={() => setDevOpen(true)}
+        onLogout={() => void handleLogout()}
+      />
+
+      {/* Block 2: Dynamic Two-Tab Workspace */}
+      <main className="flex flex-1 flex-col gap-3">
+        <div
+          role="tablist"
+          aria-label="Arena workspace"
+          className="mx-panel flex items-center gap-1 rounded-sm px-2 pt-1"
+        >
+          <button
+            id="tab-tournaments"
+            type="button"
+            role="tab"
+            aria-selected={urlState.tab === "tournaments"}
+            onClick={() => handleSelectTab("tournaments")}
+            className="mx-tab px-4 py-2 text-xs font-semibold uppercase tracking-wider"
+          >
+            TOURNAMENTS ({tournaments.length})
+          </button>
+          <button
+            id="tab-agents"
+            type="button"
+            role="tab"
+            aria-selected={urlState.tab === "agents"}
+            onClick={() => handleSelectTab("agents")}
+            className="mx-tab px-4 py-2 text-xs font-semibold uppercase tracking-wider"
+          >
+            AGENTS ({agents.length})
+          </button>
+        </div>
+
+        <div
+          role="tabpanel"
+          aria-labelledby="tab-tournaments"
+          hidden={urlState.tab !== "tournaments"}
+        >
+          <TournamentsPreviewTab
+            tournaments={tournaments}
+            selectedTournamentId={urlState.matchId}
+            selectedTournament={selectedTournamentDetail}
+            loadingDetail={loadingTournamentDetail}
+            onSelectTournament={(tid) => handleOpenTournament(tid)}
+            onSelectAgent={handleSelectAgent}
+          />
+        </div>
+
+        <div role="tabpanel" aria-labelledby="tab-agents" hidden={urlState.tab !== "agents"}>
+          <AgentsTab
+            agents={agents}
+            selectedAgentId={urlState.agentId}
+            selectedDetail={selectedAgentDetail}
+            loadingDetail={loadingAgentDetail}
+            user={user}
+            maxPromptChars={arenaInfo?.max_prompt_chars ?? 2000}
+            onSelectAgent={handleSelectAgent}
+            onSaveVersion={handleSaveVersion}
+            onToggleStatus={handleToggleStatus}
+            onOpenTournament={(tid, pov) => handleOpenTournament(tid, pov)}
+          />
+        </div>
+      </main>
+
+      {/* Native <dialog> Modals */}
+      <RulesModal open={rulesOpen} arenaInfo={arenaInfo} onClose={() => setRulesOpen(false)} />
+      <AuthModal
+        open={authOpen}
+        onClose={() => setAuthOpen(false)}
+        onLogin={handleLogin}
+        onRegister={handleRegister}
+      />
+      <CreateAgentModal
+        open={createOpen}
+        user={user}
+        icons={icons}
+        maxPromptChars={arenaInfo?.max_prompt_chars ?? 2000}
+        onClose={() => setCreateOpen(false)}
+        onSubmit={handleCreateAgent}
+      />
+      {user?.is_developer ? (
+        <DevSchedulerModal
+          open={devOpen}
+          scoringMode={arenaInfo?.scoring_mode ?? "live"}
+          scheduler={arenaInfo?.scheduler ?? null}
+          onClose={() => setDevOpen(false)}
+          onPause={handleDevPause}
+          onResume={handleDevResume}
+          onTrigger={handleDevTrigger}
+        />
+      ) : null}
     </div>
   );
 }
