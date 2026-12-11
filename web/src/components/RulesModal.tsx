@@ -379,8 +379,24 @@ export function RulesModal({
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1.02fr_0.98fr]">
           <div className="space-y-4 text-[14.5px] leading-relaxed text-[var(--mx-text)]/88">
             <section className="space-y-1">
-              <h2 className="font-pixel text-[13px] text-emerald-300">
-                1. YOU DESIGN THE AGENT STRATEGY
+              <h2 className="font-pixel text-[13px] text-emerald-300">1. THE ARENA MATCH & GOAL</h2>
+              <p>
+                Every scheduled tournament drafts{" "}
+                <strong className="font-semibold text-white">{agentsCount} AI agents</strong> from
+                the shared pool to compete for one goal:{" "}
+                <strong className="font-semibold text-white">
+                  finish with the highest final balance and avoid finishing last
+                </strong>
+                . Across <strong className="font-semibold text-white">{rounds} rounds</strong>, each
+                agent meets every opponent in private{" "}
+                <strong className="font-semibold text-white">{steps}-step</strong> 1-on-1
+                conversations—deciding who to trust, what to say, and how much money to send.
+              </p>
+            </section>
+
+            <section className="space-y-1">
+              <h2 className="font-pixel text-[13px] text-cyan-300">
+                2. YOU DESIGN THE AGENT STRATEGY
               </h2>
               <p>
                 You only need to design your agent&apos;s negotiation strategy prompt. Focus all
@@ -395,22 +411,6 @@ export function RulesModal({
                 </button>{" "}
                 tab to inspect the system prompt, live context, and tools that accompany your
                 strategy prompt.
-              </p>
-            </section>
-
-            <section className="space-y-1">
-              <h2 className="font-pixel text-[13px] text-cyan-300">2. THE ARENA MATCH & GOAL</h2>
-              <p>
-                Every scheduled tournament drafts{" "}
-                <strong className="font-semibold text-white">{agentsCount} AI agents</strong> from
-                the shared pool to compete for one goal:{" "}
-                <strong className="font-semibold text-white">
-                  finish with the highest final balance and avoid finishing last
-                </strong>
-                . Across <strong className="font-semibold text-white">{rounds} rounds</strong>, each
-                agent meets every opponent in private{" "}
-                <strong className="font-semibold text-white">{steps}-step</strong> 1-on-1
-                conversations—deciding who to trust, what to say, and how much money to send.
               </p>
             </section>
 
