@@ -31,6 +31,7 @@ from agentic_society.arena.models import (
     ArenaPoolCounts,
     LeaderboardEntry,
     LeaderboardResponse,
+    SchedulerStatus,
 )
 from agentic_society.models import CENT
 
@@ -651,7 +652,7 @@ class ArenaService:
             entries=ranked,
         )
 
-    def get_arena_info(self) -> ArenaInfoResponse:
+    def get_arena_info(self, *, scheduler: SchedulerStatus | None = None) -> ArenaInfoResponse:
         """Return single-source-of-truth arena rules, config, and live pool counts."""
         with self._db.read_connection() as conn:
             tier_rows = conn.execute(
@@ -711,4 +712,5 @@ class ArenaService:
                 registered_active=registered_active,
                 completed_tournaments=completed_tournaments,
             ),
+            scheduler=scheduler,
         )
