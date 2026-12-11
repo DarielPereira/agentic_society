@@ -1,6 +1,6 @@
 # Spec 014: v0.4 Matrix-Bit Web Arena Shell, Top-10 Leaderboard, Modals & Agents Tab
 
-- **Status**: Approved
+- **Status**: In Progress
 - **Branch**: `feat/014-web-arena-shell-and-agents`
 - **Owner**: DarielPereira / Antigravity
 
