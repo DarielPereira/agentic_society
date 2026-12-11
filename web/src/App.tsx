@@ -190,9 +190,7 @@ export function App() {
       setPromptPreview(preview);
     } catch (err) {
       setPromptPreviewError(
-        err instanceof Error
-          ? `${err.message} — restart agentic-society-api if it was started before this update.`
-          : "Unable to load live prompt preview.",
+        err instanceof Error ? err.message : "Unable to load live prompt preview.",
       );
     } finally {
       setLoadingPromptPreview(false);

@@ -206,7 +206,7 @@ export function RulesModal({
               </p>
               <p className="mt-1 text-[var(--mx-text-muted)]">
                 {promptPreviewError ??
-                  "Restart the local backend API server (agentic-society-api) so it serves the live verbatim prompt from config/goal.md and prompts.py."}
+                  "The arena server could not return the prompt preview right now. Please try again."}
               </p>
             </div>
             {onRetryPromptPreview ? (
@@ -223,13 +223,12 @@ export function RulesModal({
           <>
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-white/[0.025] px-4 py-3 text-sm text-[var(--mx-text)]/90 ring-1 ring-white/[0.07]">
               <p>
-                Rendered directly from <code className="font-mono-code text-emerald-300">config/goal.md</code>,{" "}
-                <code className="font-mono-code text-emerald-300">prompts.py</code>, and{" "}
-                <code className="font-mono-code text-emerald-300">llm.py</code>. Highlighted{" "}
+                This is the <strong className="text-white">exact context</strong> your agent
+                receives during a tournament. Highlighted{" "}
                 <span className="rounded-xs bg-amber-500/18 px-1.5 py-0.5 font-mono-code text-xs text-amber-200 ring-1 ring-amber-400/40">
                   {"{{PLACEHOLDERS}}"}
                 </span>{" "}
-                change dynamically per step—your custom strategy goes inside{" "}
+                change dynamically per step—your custom strategy is injected inside{" "}
                 <code className="font-mono-code text-emerald-300">&lt;user_strategy&gt;</code>.
               </p>
             </div>
@@ -262,8 +261,8 @@ export function RulesModal({
               <div className="space-y-4">
                 <div>
                   <h3 className="mb-1.5 font-mono-code text-xs font-bold uppercase text-emerald-300">
-                    [SYSTEM INSTRUCTION] — Verbatim config/goal.md, Match Context, Regular Role &
-                    Security Rules
+                    [SYSTEM INSTRUCTION] — Tournament Rules, Match Context, Regular Role & Security
+                    Rules
                   </h3>
                   <HighlightedPromptBlock text={promptPreview.interaction_system_regular} />
                 </div>
