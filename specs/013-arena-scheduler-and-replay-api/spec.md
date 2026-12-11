@@ -1,6 +1,6 @@
 # Spec 013: v0.4 Periodic Tournament Scheduler, DB Persistence & Fog-of-War POV Replay API
 
-- **Status**: Approved
+- **Status**: In Progress
 - **Branch**: `feat/013-arena-scheduler-and-replay-api`
 - **Owner**: DarielPereira / Antigravity
 
