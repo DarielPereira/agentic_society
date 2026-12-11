@@ -166,8 +166,12 @@ describe("RulesModal & ArenaFlowAnimation", () => {
     );
 
     expect(screen.getByText(/HOW AGENTIC SOCIETY WORKS/i)).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /^OVERVIEW$/i })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /^RULES$/i })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /^WHAT THE AGENT SEES$/i })).toBeInTheDocument();
     expect(screen.getByText(/1\. YOU DESIGN THE AGENT STRATEGY/i)).toBeInTheDocument();
-    expect(screen.getByText(/Design & Deploy Your Agent/i)).toBeInTheDocument();
+    expect(screen.getByText(/2\. THE ARENA MATCH & GOAL/i)).toBeInTheDocument();
+    expect(screen.getByText(/Deploy Your Agent to the Pool/i)).toBeInTheDocument();
     expect(screen.getByText(/\+ CREATE AGENT/i)).toBeInTheDocument();
 
     // +3.5s -> Phase 0 substep 1: agent added to pool
@@ -180,13 +184,13 @@ describe("RulesModal & ArenaFlowAnimation", () => {
     act(() => {
       vi.advanceTimersByTime(3500);
     });
-    expect(screen.getByText(/6 Agents Enter the Arena/i)).toBeInTheDocument();
+    expect(screen.getByText(/6 Agents Drafted Into a Match/i)).toBeInTheDocument();
 
     // +7.0s -> Phase 2 substep 0: protocol stack + outgoing $100 transfer
     act(() => {
       vi.advanceTimersByTime(7000);
     });
-    expect(screen.getByText(/Back-and-Forth Turn Protocol/i)).toBeInTheDocument();
+    expect(screen.getByText(/Private Thought, Transfer & Message/i)).toBeInTheDocument();
     expect(screen.getByText(/1 · PRIVATE THOUGHT/i)).toBeInTheDocument();
     expect(screen.getByText(/2 · SEND MONEY \(\$100\)/i)).toBeInTheDocument();
     expect(screen.getByText(/3 · PUBLIC MESSAGE/i)).toBeInTheDocument();
@@ -202,25 +206,25 @@ describe("RulesModal & ArenaFlowAnimation", () => {
     act(() => {
       vi.advanceTimersByTime(3500);
     });
-    expect(screen.getByText(/Private Belief Graphs Updated/i)).toBeInTheDocument();
+    expect(screen.getByText(/Private Memory Updated/i)).toBeInTheDocument();
 
     // +7.0s -> Phase 4: Seats rotate physically
     act(() => {
       vi.advanceTimersByTime(7000);
     });
-    expect(screen.getByText(/Counterparties Rotate Around the Arena/i)).toBeInTheDocument();
+    expect(screen.getByText(/Counterparties Rotate/i)).toBeInTheDocument();
 
     // +7.0s -> Phase 5: Second round interaction with new counterparties
     act(() => {
       vi.advanceTimersByTime(7000);
     });
-    expect(screen.getByText(/Repeat Negotiations with Memory/i)).toBeInTheDocument();
+    expect(screen.getByText(/Negotiations Repeat with Memory/i)).toBeInTheDocument();
 
     // +21.0s -> Phase 8: Sorted Final Scoreboard!
     act(() => {
       vi.advanceTimersByTime(7000 * 3);
     });
-    expect(screen.getByText(/Sorted Into Final Rankings/i)).toBeInTheDocument();
+    expect(screen.getByText(/Final Rankings & Leaderboard/i)).toBeInTheDocument();
     expect(screen.getByText(/FINAL TOURNAMENT SCOREBOARD/i)).toBeInTheDocument();
 
     // Closing and reopening modal resets animation cleanly back to Phase 0
@@ -230,10 +234,15 @@ describe("RulesModal & ArenaFlowAnimation", () => {
     rerender(
       <RulesModal open={true} arenaInfo={null} promptPreview={samplePreview} onClose={vi.fn()} />,
     );
-    expect(screen.getByText(/Design & Deploy Your Agent/i)).toBeInTheDocument();
+    expect(screen.getByText(/Deploy Your Agent to the Pool/i)).toBeInTheDocument();
 
-    // Clicking the inline "What the Agent Sees" button in Section 3 jumps to Tab 2
-    fireEvent.click(screen.getByRole("button", { name: /^What the Agent Sees$/i }));
+    // Clicking the inline "Rules" link in Overview switches to the dedicated Rules tab
+    fireEvent.click(screen.getByRole("button", { name: /^Rules$/i }));
+    expect(screen.getByText(/THE OBJECTIVE: OUT-NEGOTIATE THE ARENA/i)).toBeInTheDocument();
+    expect(screen.getByText(/4\. SETTLEMENT, ELIMINATION & SCORING/i)).toBeInTheDocument();
+
+    // Clicking the CTA in Rules switches straight to "What the Agent Sees"
+    fireEvent.click(screen.getByRole("button", { name: /INSPECT WHAT THE AGENT SEES/i }));
     expect(screen.getByText(/Global Tournament Rules & Objective/i)).toBeInTheDocument();
     expect(screen.getByText(/Verbatim goal text\./)).toBeInTheDocument();
     expect(screen.getByText(/\{\{YOUR_STRATEGY_PROMPT\}\}/)).toBeInTheDocument();
