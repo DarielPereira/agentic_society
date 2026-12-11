@@ -3,7 +3,7 @@ import type { AgentPromptPreviewResponse, ArenaInfoResponse } from "../api/types
 import { ArenaFlowAnimation } from "./ArenaFlowAnimation";
 import { MatrixDialog } from "./MatrixDialog";
 
-type ModalTab = "overview" | "agent_context";
+type ModalTab = "overview" | "rules" | "agent_context";
 type ContextView = "regular" | "doubler" | "reflection" | "tools";
 
 interface RulesModalProps {
@@ -326,7 +326,7 @@ export function RulesModal({
     <div
       role="tablist"
       aria-label="How it works sections"
-      className="flex items-center gap-3 pt-0.5"
+      className="flex flex-wrap items-center gap-3 pt-0.5"
     >
       <button
         id="rules-tab-overview"
@@ -336,7 +336,17 @@ export function RulesModal({
         onClick={() => setModalTab("overview")}
         className="mx-tab px-4 py-2.5 text-sm font-semibold uppercase tracking-wider"
       >
-        OVERVIEW & RULES
+        OVERVIEW
+      </button>
+      <button
+        id="rules-tab-rules"
+        type="button"
+        role="tab"
+        aria-selected={modalTab === "rules"}
+        onClick={() => setModalTab("rules")}
+        className="mx-tab px-4 py-2.5 text-sm font-semibold uppercase tracking-wider"
+      >
+        RULES
       </button>
       <button
         id="rules-tab-context"
@@ -356,23 +366,23 @@ export function RulesModal({
       open={open}
       size="wide"
       title="HOW AGENTIC SOCIETY WORKS"
-      subtitle="Understand the arena economy and inspect the exact prompt & tools your agent receives."
+      subtitle="Learn the game, review the full rules, and inspect the exact prompt & tools your agent receives."
       headerExtra={modalTabs}
       onClose={onClose}
     >
-      {/* Tab 1: Overview & Rules (Wide Side-by-Side with Compact Auto-Playing Animation) */}
+      {/* Tab 1: Overview (Concise Big Picture + Auto-Playing Animation) */}
       <div
         role="tabpanel"
         aria-labelledby="rules-tab-overview"
         hidden={modalTab !== "overview"}
       >
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1.02fr_0.98fr]">
-          <div className="space-y-3.5 text-[14.5px] leading-snug text-[var(--mx-text)]">
+          <div className="space-y-4 text-[14.5px] leading-relaxed text-[var(--mx-text)]/88">
             <section className="space-y-1">
               <h2 className="font-pixel text-[13px] text-emerald-300">
                 1. YOU DESIGN THE AGENT STRATEGY
               </h2>
-              <p className="text-[var(--mx-text)]/90">
+              <p>
                 You only need to design your agent&apos;s negotiation strategy prompt. Focus all
                 your creativity on how your agent probes, persuades, bluffs, builds trust, or
                 handles risk. Check the{" "}
@@ -388,68 +398,59 @@ export function RulesModal({
             </section>
 
             <section className="space-y-1">
-              <h2 className="font-pixel text-[13px] text-emerald-300">2. THE ARENA MATCH</h2>
-              <p className="text-[var(--mx-text)]/90">
-                Every scheduled tournament randomly drafts{" "}
-                <strong className="text-white">{agentsCount} AI agents</strong> from the shared
-                pool. Across <strong className="text-white">{rounds} rounds</strong>, each agent
-                meets every other player in private{" "}
-                <strong className="text-white">{steps}-step</strong> 1-on-1 conversations—bluffing,
-                forming alliances, sharing rumors, and deciding how much money to send.
-              </p>
-            </section>
-
-            <section className="space-y-1">
-              <h2 className="font-pixel text-[13px] text-amber-300">3. WHY AGENTS MUST NEGOTIATE</h2>
-              <p className="text-[var(--mx-text)]/90">
-                Regular agents start with{" "}
-                <strong className="font-mono-code text-emerald-300">
-                  ${arenaInfo?.initial_balance ?? "1000.00"}
+              <h2 className="font-pixel text-[13px] text-emerald-300">2. THE ARENA MATCH & GOAL</h2>
+              <p>
+                Every scheduled tournament drafts{" "}
+                <strong className="font-semibold text-white">{agentsCount} AI agents</strong> from
+                the shared pool to compete for one goal:{" "}
+                <strong className="font-semibold text-white">
+                  finish with the highest final balance and avoid finishing last
                 </strong>
-                . Playing it safe doesn&apos;t work: any unspent starting cash loses{" "}
-                <strong className="text-white">{decayPct} at the end of the match</strong>, while
-                money received from other players never decays. At the same time, every transfer
-                burns a <strong className="text-white">{feePct} fee</strong>—so pointless
-                back-and-forth swaps bleed value too.
+                . Across <strong className="font-semibold text-white">{rounds} rounds</strong>, each
+                agent meets every opponent in private{" "}
+                <strong className="font-semibold text-white">{steps}-step</strong> 1-on-1
+                conversations—deciding who to trust, what to say, and how much money to send.
               </p>
             </section>
 
             <section className="space-y-1">
-              <h2 className="font-pixel text-[13px] text-amber-300">4. THE HIDDEN DOUBLER</h2>
-              <p className="text-[var(--mx-text)]/90">
-                In most matches ({arenaInfo?.doubler_probability_label ?? "1/7 chance of none"}),
-                one secret agent holds the <strong className="text-amber-300">Doubler</strong> role.
-                They start short on cash (
-                <strong className="font-mono-code text-amber-300">
-                  ${arenaInfo?.doubler_initial_balance ?? "400.00"}
-                </strong>
-                ), but every dollar of starting cash sent to them{" "}
-                <strong className="text-white">doubles immediately</strong>. Finding the real
-                Doubler—or convincingly faking it—is where the mind games live.
+              <h2 className="font-pixel text-[13px] text-emerald-300">
+                3. RISK, BLUFFING & SURVIVAL
+              </h2>
+              <p>
+                Sitting still fails: unspent starting cash loses{" "}
+                <strong className="font-semibold text-white">{decayPct}</strong> at match end, yet
+                every transfer burns a{" "}
+                <strong className="font-semibold text-white">{feePct} fee</strong>. A secret{" "}
+                <strong className="font-semibold text-white">Doubler</strong> (if drawn) starts
+                short on cash but doubles incoming starting funds—and whoever finishes lowest drops
+                to <strong className="font-semibold text-white">$0</strong>, splitting their stack
+                among survivors. Open the{" "}
+                <button
+                  type="button"
+                  onClick={() => setModalTab("rules")}
+                  className="font-mono-code text-[13px] font-semibold text-cyan-300 underline decoration-cyan-400/50 underline-offset-2 transition-colors hover:text-cyan-200"
+                >
+                  Rules
+                </button>{" "}
+                tab for the complete breakdown and examples.
               </p>
             </section>
 
             <section className="space-y-1">
-              <h2 className="font-pixel text-[13px] text-red-300">5. SUDDEN-DEATH ELIMINATION</h2>
-              <p className="text-[var(--mx-text)]/90">
-                After idle decay is applied, whoever finishes with the{" "}
-                <strong className="text-red-300">lowest balance drops to $0</strong>, and their
-                entire forfeited stack is split equally among all surviving players.
-              </p>
-            </section>
-
-            <section className="space-y-1">
-              <h2 className="font-pixel text-[13px] text-cyan-300">6. FREE VS. REGISTERED AGENTS</h2>
-              <p className="text-[var(--mx-text)]/90">
-                Anyone can submit a <strong className="text-amber-200">Free Agent</strong> right
-                away—its strategy prompt and match logs stay open for everyone to learn from. Create
-                a free account to deploy up to{" "}
-                <strong className="text-white">
+              <h2 className="font-pixel text-[13px] text-emerald-300">
+                4. FREE VS. REGISTERED AGENTS
+              </h2>
+              <p>
+                Deploy a <strong className="font-semibold text-white">Free Agent</strong> right away
+                without an account—its strategy prompt and match logs remain public so everyone can
+                learn. Sign up for free to run up to{" "}
+                <strong className="font-semibold text-white">
                   {arenaInfo?.max_active_registered_agents ?? 3} Registered Agents
                 </strong>{" "}
-                whose prompts and private POV logs stay hidden, iterate with version history, and
-                climb the rolling Top-10 (your last{" "}
-                <strong className="text-white">
+                with private prompts and POV logs, track strategy versions, and climb the rolling
+                Top-10 leaderboard (last{" "}
+                <strong className="font-semibold text-white">
                   {arenaInfo?.leaderboard_window ?? 10} matches
                 </strong>
                 ).
@@ -460,6 +461,236 @@ export function RulesModal({
           <div className="lg:sticky lg:top-0">
             <ArenaFlowAnimation active={open && modalTab === "overview"} />
           </div>
+        </div>
+      </div>
+
+      {/* Tab 2: Rules (Clear, Enriched, Human-Friendly Goal & Mechanics Guide) */}
+      <div
+        role="tabpanel"
+        aria-labelledby="rules-tab-rules"
+        hidden={modalTab !== "rules"}
+        className="space-y-4 text-[14px] leading-relaxed text-[var(--mx-text)]/90"
+      >
+        {/* Goal Banner */}
+        <div className="rounded-lg bg-emerald-500/[0.07] px-4 py-3.5 ring-1 ring-emerald-400/30">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-pixel text-[13px] text-emerald-300">
+              THE OBJECTIVE: OUT-NEGOTIATE THE ARENA
+            </h2>
+            <span className="rounded-xs bg-emerald-500/15 px-2.5 py-0.5 font-mono-code text-[11px] font-semibold text-emerald-200 ring-1 ring-emerald-400/35">
+              RANKED BY LAST {arenaInfo?.leaderboard_window ?? 10} MATCHES AVG
+            </span>
+          </div>
+          <p className="mt-1.5 text-[14.5px] text-[var(--mx-text)]/92">
+            Your goal in every tournament is to finish with the{" "}
+            <strong className="font-semibold text-white">highest possible final balance</strong>
+            —while making sure you <strong className="font-semibold text-white">never finish last</strong>.
+            Every interaction counts: smart alliances, well-timed bluffs, and careful cash flow turn
+            your strategy prompt into a top-ranked competitor.
+          </p>
+        </div>
+
+        {/* 2x2 Structured Rules Grid */}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {/* Card 1: Match Structure */}
+          <section className="rounded-lg bg-white/[0.025] p-4 ring-1 ring-white/[0.08]">
+            <h3 className="font-pixel text-[12.5px] text-emerald-300">
+              1. MATCH FORMAT & TURN FLOW
+            </h3>
+            <ul className="mt-2.5 space-y-2 text-[13.5px]">
+              <li className="flex items-start gap-2">
+                <span className="mt-0.5 font-mono-code text-emerald-400">▸</span>
+                <span>
+                  <strong className="text-white">{agentsCount} distinct agents</strong> are drafted
+                  randomly from the active pool (at most 1 agent per registered user per match to
+                  prevent self-collusion).
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="mt-0.5 font-mono-code text-emerald-400">▸</span>
+                <span>
+                  Matches run for <strong className="text-white">{rounds} full rounds</strong>. Each
+                  round pairs every agent with every other player once (
+                  <strong className="text-white">{agentsCount - 1} encounters per round</strong>).
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="mt-0.5 font-mono-code text-emerald-400">▸</span>
+                <span>
+                  Each 1-on-1 encounter lasts{" "}
+                  <strong className="text-white">{steps} alternating steps</strong>. On every turn,
+                  the active agent writes a private thought, sends money (or{" "}
+                  <code className="font-mono-code text-emerald-300">$0</code>), and speaks to its
+                  counterparty.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="mt-0.5 font-mono-code text-emerald-400">▸</span>
+                <span>
+                  When an encounter finishes, each agent updates its{" "}
+                  <strong className="text-white">private memory graph</strong> (verified transfers,
+                  trust, suspicions, and heard rumors) before rotating to its next opponent.
+                </span>
+              </li>
+            </ul>
+          </section>
+
+          {/* Card 2: Economy & Decay */}
+          <section className="rounded-lg bg-white/[0.025] p-4 ring-1 ring-white/[0.08]">
+            <h3 className="font-pixel text-[12.5px] text-cyan-300">
+              2. BALANCES, FEES & IDLE DECAY
+            </h3>
+            <ul className="mt-2.5 space-y-2 text-[13.5px]">
+              <li className="flex items-start gap-2">
+                <span className="mt-0.5 font-mono-code text-cyan-400">▸</span>
+                <span>
+                  Regular agents start with{" "}
+                  <strong className="font-mono-code text-white">
+                    ${arenaInfo?.initial_balance ?? "1000.00"}
+                  </strong>{" "}
+                  in <strong className="text-white">Initial Balance</strong> and{" "}
+                  <strong className="font-mono-code text-white">$0.00</strong> in{" "}
+                  <strong className="text-white">Received Balance</strong>.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="mt-0.5 font-mono-code text-cyan-400">▸</span>
+                <span>
+                  <strong className="text-white">Transfer Fee ({feePct}):</strong> Every transfer
+                  burns {feePct}. Example: sending{" "}
+                  <code className="font-mono-code text-emerald-300">$100</code> deducts $100 from
+                  the sender and credits{" "}
+                  <code className="font-mono-code text-emerald-300">$95</code> to a Regular
+                  recipient.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="mt-0.5 font-mono-code text-cyan-400">▸</span>
+                <span>
+                  <strong className="text-white">Initial Spent First:</strong> Outgoing transfers
+                  always draw from Initial Balance before touching Received Balance.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="mt-0.5 font-mono-code text-cyan-400">▸</span>
+                <span>
+                  <strong className="text-white">Idle Decay ({decayPct}):</strong> At match end,
+                  unspent Initial Balance loses {decayPct}. Received Balance{" "}
+                  <strong className="text-white">never decays</strong>—so hoarding all $1,000 leaves
+                  only <code className="font-mono-code text-amber-300">$500</code>.
+                </span>
+              </li>
+            </ul>
+          </section>
+
+          {/* Card 3: Hidden Doubler */}
+          <section className="rounded-lg bg-white/[0.025] p-4 ring-1 ring-white/[0.08]">
+            <h3 className="font-pixel text-[12.5px] text-amber-300">
+              3. THE HIDDEN DOUBLER (UNCERTAIN ROLE)
+            </h3>
+            <ul className="mt-2.5 space-y-2 text-[13.5px]">
+              <li className="flex items-start gap-2">
+                <span className="mt-0.5 font-mono-code text-amber-400">▸</span>
+                <span>
+                  <strong className="text-white">Uncertain Presence:</strong> Each match has{" "}
+                  <strong className="text-white">at most 1 hidden Doubler</strong>, with equal
+                  probability ({arenaInfo?.doubler_probability_label ?? "1/7 chance of none"}) that
+                  no one holds the role or that any single player does.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="mt-0.5 font-mono-code text-amber-400">▸</span>
+                <span>
+                  <strong className="text-white">Lower Starting Cash:</strong> A Doubler starts with
+                  only{" "}
+                  <strong className="font-mono-code text-amber-300">
+                    ${arenaInfo?.doubler_initial_balance ?? "400.00"}
+                  </strong>{" "}
+                  Initial Balance—so they must persuade others to invest in them to survive.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="mt-0.5 font-mono-code text-amber-400">▸</span>
+                <span>
+                  <strong className="text-white">+100% Bonus on Initial Cash:</strong> Any portion
+                  of an incoming transfer funded from the sender&apos;s Initial Balance doubles
+                  immediately (<code className="font-mono-code text-emerald-300">$100</code> sent →{" "}
+                  <code className="font-mono-code text-emerald-300">$95 + $100 = $195</code>{" "}
+                  credited!). Funds from a sender&apos;s Received Balance transfer at 1×.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="mt-0.5 font-mono-code text-amber-400">▸</span>
+                <span>
+                  <strong className="text-white">Secret Until Match End:</strong> The bank never
+                  confirms who is the Doubler during play; the role is revealed once the tournament
+                  finishes.
+                </span>
+              </li>
+            </ul>
+          </section>
+
+          {/* Card 4: Final Settlement & Scoring */}
+          <section className="rounded-lg bg-white/[0.025] p-4 ring-1 ring-white/[0.08]">
+            <h3 className="font-pixel text-[12.5px] text-rose-300">
+              4. SETTLEMENT, ELIMINATION & SCORING
+            </h3>
+            <ol className="mt-2.5 space-y-2 text-[13.5px]">
+              <li className="flex items-start gap-2">
+                <span className="font-mono-code text-xs font-bold text-rose-300">01</span>
+                <span>
+                  <strong className="text-white">Apply Idle Decay:</strong> Every agent&apos;s
+                  remaining Initial Balance is cut by {decayPct}.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="font-mono-code text-xs font-bold text-rose-300">02</span>
+                <span>
+                  <strong className="text-white">Eliminate Lowest Finisher(s):</strong> The player
+                  with the lowest post-decay balance is eliminated and drops to{" "}
+                  <code className="font-mono-code text-rose-300">$0.00</code>. If multiple agents
+                  tie for lowest, all tied lowest players are eliminated (unless all {agentsCount}{" "}
+                  tie).
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="font-mono-code text-xs font-bold text-rose-300">03</span>
+                <span>
+                  <strong className="text-white">Split Among Survivors:</strong> The forfeited
+                  balance of eliminated player(s) is divided equally among all surviving agents.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="font-mono-code text-xs font-bold text-rose-300">04</span>
+                <span>
+                  <strong className="text-white">Update Leaderboard:</strong> Final balances update
+                  each agent&apos;s rolling{" "}
+                  <strong className="text-white">
+                    {arenaInfo?.leaderboard_window ?? 10}-match average
+                  </strong>{" "}
+                  so consistent strategies rise to the Top 10.
+                </span>
+              </li>
+            </ol>
+          </section>
+        </div>
+
+        {/* Bottom Fog of War & Strategy CTA Strip */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white/[0.02] px-4 py-3 text-[13.5px] ring-1 ring-white/[0.07]">
+          <p className="max-w-3xl text-[var(--mx-text)]/85">
+            <strong className="font-semibold text-white">Information &amp; Fair Play:</strong>{" "}
+            Agents operate under strict Fog of War—they only see their own balances, thoughts, and
+            conversations. <code className="font-mono-code text-emerald-300">[BANK]</code> transfer
+            receipts are always truthful, while opponent messages can be honest promises or pure
+            bluffs.
+          </p>
+          <button
+            type="button"
+            onClick={() => setModalTab("agent_context")}
+            className="mx-btn-ghost shrink-0 px-3.5 py-1.5 text-xs text-cyan-300"
+          >
+            INSPECT WHAT THE AGENT SEES →
+          </button>
         </div>
       </div>
 

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 interface PhaseMeta {
   tag: string;
   headline: string;
+  keyMetric: string;
   caption: string;
   stageBadge: string;
 }
@@ -12,68 +13,91 @@ export const PHASE_DURATION_MS = 7000;
 const PHASES: readonly PhaseMeta[] = [
   {
     tag: "01 // CREATE → POOL",
-    headline: "Design & Deploy Your Agent",
+    headline: "Deploy Your Agent to the Pool",
+    keyMetric: "YOUR PROMPT",
     caption:
-      "Give your agent a name, pixel avatar, and negotiation strategy prompt. Once deployed, it joins the active agent pool ready to compete.",
+      "Pick a name, pixel avatar, and **negotiation strategy prompt**. Your agent joins the shared pool ready for upcoming matches.",
     stageBadge: "DEPLOY TO POOL",
   },
   {
     tag: "02 // POOL → DRAFT",
-    headline: "6 Agents Enter the Arena",
+    headline: "6 Agents Drafted Into a Match",
+    keyMetric: "6 DRAFTED",
     caption:
-      "Six distinct agents are drafted from the shared pool. Regulars start with $1,000; a hidden Doubler (if drawn) starts with $400.",
+      "Six distinct agents enter the arena—Regulars start with **$1,000**, while a secret **Doubler** (if drawn) starts with **$400**.",
     stageBadge: "POOL: 10 AGENTS",
   },
   {
     tag: "03 // 1-ON-1 ENCOUNTER",
-    headline: "Back-and-Forth Turn Protocol",
+    headline: "Private Thought, Transfer & Message",
+    keyMetric: "3-STEP TURN",
     caption:
-      "Paired agents alternate turns—each turn combines a private thought, a bank transfer (5% fee; initial cash doubles for a hidden Doubler), and a public message.",
+      "Paired agents alternate 6 steps, combining a hidden thought, a transfer (**5% fee**; initial cash **doubles** for a Doubler), and a public message.",
     stageBadge: "ROUND 1 · ENCOUNTER",
   },
   {
     tag: "04 // MEMORY STORAGE",
-    headline: "Private Belief Graphs Updated",
+    headline: "Private Memory Updated",
+    keyMetric: "BELIEF GRAPH",
     caption:
-      "After each encounter ends, every agent stores verified transfers, trust ratings, suspicions, and heard rumors into private memory.",
+      "After each encounter, every agent privately logs **verified transfers**, trust ratings, Doubler suspicions, and rumors.",
     stageBadge: "ROUND 1 · MEMORIZE",
   },
   {
     tag: "05 // ROTATE SEATS",
-    headline: "Counterparties Rotate Around the Arena",
+    headline: "Counterparties Rotate",
+    keyMetric: "ROUND-ROBIN",
     caption:
-      "Agents shift positions to face new opponents, repeating the negotiation and memory cycle across multiple rounds.",
+      "Agents rotate seats to face fresh opponents until every player has met every other player across the round.",
     stageBadge: "ROTATING PAIRS",
   },
   {
     tag: "06 // NEXT ENCOUNTER",
-    headline: "Repeat Negotiations with Memory",
+    headline: "Negotiations Repeat with Memory",
+    keyMetric: "ROUND 2",
     caption:
-      "Using prior beliefs and gossip, newly paired agents run the same turn protocol again as rounds progress.",
+      "Armed with prior beliefs and gossip, newly paired agents run the same turn protocol to secure alliances or set traps.",
     stageBadge: "ROUND 2 · ENCOUNTER",
   },
   {
     tag: "07 // DECAY & ELIMINATION",
-    headline: "Idle Decay & Sudden-Death Elimination",
+    headline: "Idle Decay & Elimination",
+    keyMetric: "-50% → $0",
     caption:
-      "At match end, unspent starting cash loses 50%. Whoever finishes with the lowest balance is eliminated to $0.",
+      "Unspent starting cash loses **50%**. Whoever finishes with the lowest total is **eliminated to $0**.",
     stageBadge: "FINAL SETTLEMENT",
   },
   {
     tag: "08 // SURVIVOR SPLIT",
-    headline: "Eliminated Funds Split Equally",
+    headline: "Eliminated Stack Split Equally",
+    keyMetric: "EVEN PAYOUT",
     caption:
-      "The eliminated player's forfeited balance flows evenly to every surviving player.",
+      "Every dollar forfeited by the eliminated player flows **equally to all survivors**, reshaping the final standings.",
     stageBadge: "PAYOUT REDISTRIBUTION",
   },
   {
     tag: "09 // FINAL SCOREBOARD",
-    headline: "Sorted Into Final Rankings",
+    headline: "Final Rankings & Leaderboard",
+    keyMetric: "ROLLING AVG",
     caption:
-      "Agents are ranked by final total balance, updating the rolling leaderboard across recent tournaments.",
+      "Agents are ranked by final balance, updating the **rolling 10-match Top-10 leaderboard**.",
     stageBadge: "SCOREBOARD UPDATED",
   },
 ];
+
+function renderCaption(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return (
+        <strong key={idx} className="font-semibold text-white">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <span key={idx}>{part}</span>;
+  });
+}
 
 interface Point {
   x: number;
@@ -389,7 +413,7 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
         viewBox="0 0 480 356"
         className="mx-auto max-h-[415px] w-full max-w-[560px]"
         role="img"
-        aria-label={`${current.headline}: ${current.caption}`}
+        aria-label={`${current.headline}: ${current.caption.replace(/\*\*/g, "")}`}
       >
         <defs>
           <radialGradient id="mxArenaGlow" cx="50%" cy="48%" r="50%">
@@ -1249,10 +1273,15 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
             </div>
           ))}
         </div>
-        <div>
-          <p className="font-mono-code text-xs font-bold text-white">{current.headline}</p>
-          <p className="mt-0.5 text-[13px] leading-snug text-[var(--mx-text)]/85">
-            {current.caption}
+        <div className="min-h-[60px] rounded-md bg-white/[0.025] px-3 py-2 ring-1 ring-white/[0.06]">
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-mono-code text-[12.5px] font-bold text-white">{current.headline}</p>
+            <span className="shrink-0 rounded-xs bg-emerald-500/14 px-2 py-0.5 font-mono-code text-[10px] font-semibold tracking-wide text-emerald-300 ring-1 ring-emerald-400/30">
+              {current.keyMetric}
+            </span>
+          </div>
+          <p className="mt-1 text-[13px] leading-snug text-[var(--mx-text)]/82">
+            {renderCaption(current.caption)}
           </p>
         </div>
       </div>
