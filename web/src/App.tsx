@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ApiError, arenaApi } from "./api/client";
 import type {
   AgentDetail,
+  AgentPromptPreviewResponse,
   AgentStatus,
   AgentSummary,
   ArenaInfoResponse,
@@ -31,6 +32,7 @@ export function App() {
   );
 
   const [arenaInfo, setArenaInfo] = useState<ArenaInfoResponse | null>(null);
+  const [promptPreview, setPromptPreview] = useState<AgentPromptPreviewResponse | null>(null);
   const [icons, setIcons] = useState<IconInfo[]>([]);
   const [leaderboard, setLeaderboard] = useState<LeaderboardResponse | null>(null);
   const [user, setUser] = useState<UserPublic | null>(null);
@@ -177,6 +179,27 @@ export function App() {
       cancelled = true;
     };
   }, [urlState.matchId, user?.id]);
+
+  // Lazy-fetch verbatim agent prompt & tool preview the first time HOW IT WORKS is opened
+  useEffect(() => {
+    if (!rulesOpen || promptPreview !== null) {
+      return;
+    }
+    let cancelled = false;
+    void arenaApi
+      .getPromptPreview()
+      .then((preview) => {
+        if (!cancelled) {
+          setPromptPreview(preview);
+        }
+      })
+      .catch(() => {
+        // RulesModal falls back gracefully if offline
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [rulesOpen, promptPreview]);
 
   function handleSelectTab(tab: ArenaTab) {
     updateUrl((prev) => ({ ...prev, tab }));
@@ -362,7 +385,12 @@ export function App() {
       </main>
 
       {/* Native <dialog> Modals */}
-      <RulesModal open={rulesOpen} arenaInfo={arenaInfo} onClose={() => setRulesOpen(false)} />
+      <RulesModal
+        open={rulesOpen}
+        arenaInfo={arenaInfo}
+        promptPreview={promptPreview}
+        onClose={() => setRulesOpen(false)}
+      />
       <AuthModal
         open={authOpen}
         onClose={() => setAuthOpen(false)}

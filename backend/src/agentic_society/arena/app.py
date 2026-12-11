@@ -22,6 +22,7 @@ from agentic_society.arena.icons import ICON_CATALOGUE
 from agentic_society.arena.models import (
     AgentCreateRequest,
     AgentDetail,
+    AgentPromptPreviewResponse,
     AgentStatus,
     AgentStatusUpdateRequest,
     AgentSummary,
@@ -157,6 +158,10 @@ def create_app(config: ArenaConfig | None = None) -> FastAPI:
     @app.get("/api/arena/info", response_model=ArenaInfoResponse)
     def arena_info() -> ArenaInfoResponse:
         return service.get_arena_info(scheduler=scheduler.get_status())
+
+    @app.get("/api/arena/prompt-preview", response_model=AgentPromptPreviewResponse)
+    def arena_prompt_preview() -> AgentPromptPreviewResponse:
+        return service.get_agent_prompt_preview()
 
     @app.get("/api/icons", response_model=list[IconInfo])
     def list_icons() -> list[IconInfo]:

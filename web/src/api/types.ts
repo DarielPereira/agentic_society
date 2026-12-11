@@ -196,3 +196,12 @@ export interface SchedulerTriggerResponse {
   is_spending_cap: boolean;
   scheduler: SchedulerStatus;
 }
+
+export interface AgentPromptPreviewResponse {
+  interaction_system_regular: string;
+  interaction_system_doubler: string;
+  interaction_user_template: string;
+  reflection_system_template: string;
+  reflection_user_template: string;
+  tools: Record<string, Record<string, unknown>>;
+}

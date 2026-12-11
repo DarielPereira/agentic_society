@@ -1,5 +1,6 @@
 import type {
   AgentDetail,
+  AgentPromptPreviewResponse,
   AgentStatus,
   AgentSummary,
   AgentTier,
@@ -73,6 +74,10 @@ export interface ListAgentsParams {
 export const arenaApi = {
   getArenaInfo(): Promise<ArenaInfoResponse> {
     return requestJson<ArenaInfoResponse>("/api/arena/info");
+  },
+
+  getPromptPreview(): Promise<AgentPromptPreviewResponse> {
+    return requestJson<AgentPromptPreviewResponse>("/api/arena/prompt-preview");
   },
 
   listIcons(): Promise<IconInfo[]> {

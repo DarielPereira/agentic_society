@@ -139,22 +139,46 @@ describe("RulesModal & ArenaFlowAnimation", () => {
     vi.useRealTimers();
   });
 
-  it("renders friendly rules alongside auto-playing tournament animation that advances phases", () => {
+  it("restarts animation from Phase 0 on open, paces at 4.8s/step, and shows What the Agent Sees tab", () => {
     vi.useFakeTimers();
-    render(<RulesModal open={true} arenaInfo={null} onClose={vi.fn()} />);
+    const { rerender } = render(
+      <RulesModal open={true} arenaInfo={null} promptPreview={null} onClose={vi.fn()} />,
+    );
 
     expect(screen.getByText(/HOW AGENTIC SOCIETY WORKS/i)).toBeInTheDocument();
-    expect(screen.getByText(/1\. THE ARENA MATCH/i)).toBeInTheDocument();
-    expect(screen.getByText(/6 Agents Summoned/i)).toBeInTheDocument();
+    expect(screen.getByText(/6 Agents Drafted from the Pool/i)).toBeInTheDocument();
 
+    // At 3.2s (old duration), it must STILL be on Phase 0 (50% longer = 4.8s)
     act(() => {
-      vi.advanceTimersByTime(3300);
+      vi.advanceTimersByTime(3200);
     });
-    expect(screen.getByText(/Think, Speak & Send/i)).toBeInTheDocument();
+    expect(screen.getByText(/6 Agents Drafted from the Pool/i)).toBeInTheDocument();
 
+    // At 4.8s total, advances to Phase 1 with concrete $100 transfer & Doubler bonus
     act(() => {
-      vi.advanceTimersByTime(3300 * 3);
+      vi.advanceTimersByTime(1700);
     });
-    expect(screen.getByText(/Survivors Split the Pool/i)).toBeInTheDocument();
+    expect(screen.getByText(/Think, Speak & Send Money/i)).toBeInTheDocument();
+    expect(screen.getByText(/SEND \$100/i)).toBeInTheDocument();
+
+    // Advance 3 more phases to Phase 4 (survivor split)
+    act(() => {
+      vi.advanceTimersByTime(4800 * 3);
+    });
+    expect(screen.getByText(/Eliminated Stack Splits Equally/i)).toBeInTheDocument();
+    expect(screen.getByText(/\$500 ÷ 5 SURVIVORS/i)).toBeInTheDocument();
+
+    // Closing and reopening modal resets animation cleanly back to Phase 0
+    rerender(<RulesModal open={false} arenaInfo={null} promptPreview={null} onClose={vi.fn()} />);
+    rerender(<RulesModal open={true} arenaInfo={null} promptPreview={null} onClose={vi.fn()} />);
+    expect(screen.getByText(/6 Agents Drafted from the Pool/i)).toBeInTheDocument();
+
+    // Switch to "What the Agent Sees" tab and inspect verbatim prompt + tool schemas
+    fireEvent.click(screen.getByRole("tab", { name: /WHAT THE AGENT SEES/i }));
+    expect(screen.getByText(/\{\{YOUR_STRATEGY_PROMPT\}\}/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /TOOLS \(EXACT SCHEMAS\)/i }));
+    expect(screen.getByText(/TOOL \/\/ take_turn/i)).toBeInTheDocument();
+    expect(screen.getByText(/TOOL \/\/ update_beliefs/i)).toBeInTheDocument();
   });
 });

@@ -191,6 +191,18 @@ _COUNTERPARTY_HEADER_RE = re.compile(
     r"Counterparty:\s*(?:[^\n(]+\(([a-z0-9][a-z0-9_-]{0,31})\)|([a-z0-9][a-z0-9_-]{0,31}))"
 )
 
+
+def get_agent_tool_schemas() -> dict[str, dict[str, Any]]:
+    """Return deep-copied public definitions of the exact LLM tools exposed to agents."""
+    import copy
+
+    return {
+        "take_turn": copy.deepcopy(_TAKE_TURN_TOOL),
+        "speak": copy.deepcopy(_SPEAK_TOOL),
+        "update_beliefs": copy.deepcopy(_UPDATE_BELIEFS_TOOL),
+    }
+
+
 TransferExecutor = Callable[[object], TransferResult]
 
 
