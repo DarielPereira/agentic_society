@@ -90,7 +90,7 @@ All frontend tests run 100% offline in Vitest (`jsdom` + `@testing-library/react
 - [x] **T1**: Upgrade `web/` to React 19 + Vite + Tailwind CSS v4 + Vitest (`jsdom` + Testing Library), configure `vite.config.ts` (`/api` proxy), `tsconfig.json`, `eslint.config.js`, `index.html`, and `src/styles/matrix.css` (`AC-1`).
 - [x] **T2**: Implement typed API client (`src/api/types.ts`, `src/api/client.ts`) and URL query sync (`src/lib/urlState.ts`) with TDD unit tests (`AC-1`, `AC-4`).
 - [x] **T3**: Implement 16-icon Matrix-bit pixel-art SVG catalogue (`src/components/AgentIcon.tsx`) and native `<dialog>` wrapper (`src/components/MatrixDialog.tsx`) with TDD tests (`AC-1`, `AC-3`).
-- [ ] **T4**: Implement `TopBlock.tsx` (slim header, Arena Pulse, economy strip, 2-column Top-10 Leaderboard) and modals (`RulesModal.tsx`, `AuthModal.tsx`, `CreateAgentModal.tsx`, `DevSchedulerModal.tsx`) with TDD RTL tests (`AC-2`, `AC-3`).
+- [x] **T4**: Implement `TopBlock.tsx` (slim header, Arena Pulse, economy strip, 2-column Top-10 Leaderboard) and modals (`RulesModal.tsx`, `AuthModal.tsx`, `CreateAgentModal.tsx`, `DevSchedulerModal.tsx`) with TDD RTL tests (`AC-2`, `AC-3`).
 - [ ] **T5**: Implement Bottom Block tabs (`AgentsTab.tsx` directory + visibility-scoped detail/version editor/history + `TournamentsPreviewTab.tsx` standings preview shell) with TDD RTL tests (`AC-4`, `AC-5`).
 - [ ] **T6**: Wire `App.tsx` + `main.tsx` (bootstrap, polling, URL sync, cross-tab navigation, error/retry banner), write end-to-end `tests/App.test.tsx`, and validate full `web/` + `backend/` CI gates (`AC-1`–`AC-6`).
 
