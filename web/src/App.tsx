@@ -33,6 +33,8 @@ export function App() {
 
   const [arenaInfo, setArenaInfo] = useState<ArenaInfoResponse | null>(null);
   const [promptPreview, setPromptPreview] = useState<AgentPromptPreviewResponse | null>(null);
+  const [loadingPromptPreview, setLoadingPromptPreview] = useState(false);
+  const [promptPreviewError, setPromptPreviewError] = useState<string | null>(null);
   const [icons, setIcons] = useState<IconInfo[]>([]);
   const [leaderboard, setLeaderboard] = useState<LeaderboardResponse | null>(null);
   const [user, setUser] = useState<UserPublic | null>(null);
@@ -180,26 +182,30 @@ export function App() {
     };
   }, [urlState.matchId, user?.id]);
 
-  // Lazy-fetch verbatim agent prompt & tool preview the first time HOW IT WORKS is opened
+  const loadPromptPreview = useCallback(async () => {
+    setLoadingPromptPreview(true);
+    setPromptPreviewError(null);
+    try {
+      const preview = await arenaApi.getPromptPreview();
+      setPromptPreview(preview);
+    } catch (err) {
+      setPromptPreviewError(
+        err instanceof Error
+          ? `${err.message} — restart agentic-society-api if it was started before this update.`
+          : "Unable to load live prompt preview.",
+      );
+    } finally {
+      setLoadingPromptPreview(false);
+    }
+  }, []);
+
+  // Lazy-fetch verbatim agent prompt & tool preview when HOW IT WORKS is opened
   useEffect(() => {
     if (!rulesOpen || promptPreview !== null) {
       return;
     }
-    let cancelled = false;
-    void arenaApi
-      .getPromptPreview()
-      .then((preview) => {
-        if (!cancelled) {
-          setPromptPreview(preview);
-        }
-      })
-      .catch(() => {
-        // RulesModal falls back gracefully if offline
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [rulesOpen, promptPreview]);
+    void loadPromptPreview();
+  }, [rulesOpen, promptPreview, loadPromptPreview]);
 
   function handleSelectTab(tab: ArenaTab) {
     updateUrl((prev) => ({ ...prev, tab }));
@@ -389,6 +395,9 @@ export function App() {
         open={rulesOpen}
         arenaInfo={arenaInfo}
         promptPreview={promptPreview}
+        loadingPromptPreview={loadingPromptPreview}
+        promptPreviewError={promptPreviewError}
+        onRetryPromptPreview={() => void loadPromptPreview()}
         onClose={() => setRulesOpen(false)}
       />
       <AuthModal
