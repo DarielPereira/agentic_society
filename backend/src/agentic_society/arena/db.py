@@ -93,6 +93,67 @@ CREATE INDEX IF NOT EXISTS idx_tournament_participants_agent
     ON tournament_participants(agent_id, tournament_id);
 CREATE INDEX IF NOT EXISTS idx_tournament_participants_version
     ON tournament_participants(agent_version_id);
+
+CREATE TABLE IF NOT EXISTS tournament_encounters (
+    tournament_id TEXT NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+    round_num INTEGER NOT NULL CHECK (round_num >= 1),
+    encounter_num INTEGER NOT NULL CHECK (encounter_num >= 1),
+    opener_agent_id TEXT NOT NULL REFERENCES agents(id) ON DELETE RESTRICT,
+    responder_agent_id TEXT NOT NULL REFERENCES agents(id) ON DELETE RESTRICT,
+    started_at TEXT NOT NULL,
+    completed_at TEXT,
+    PRIMARY KEY (tournament_id, round_num, encounter_num)
+);
+
+CREATE INDEX IF NOT EXISTS idx_tournament_encounters_participants
+    ON tournament_encounters(tournament_id, opener_agent_id, responder_agent_id);
+
+CREATE TABLE IF NOT EXISTS tournament_steps (
+    tournament_id TEXT NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+    round_num INTEGER NOT NULL CHECK (round_num >= 1),
+    encounter_num INTEGER NOT NULL CHECK (encounter_num >= 1),
+    step INTEGER NOT NULL CHECK (step >= 1),
+    speaker_agent_id TEXT NOT NULL REFERENCES agents(id) ON DELETE RESTRICT,
+    counterparty_agent_id TEXT NOT NULL REFERENCES agents(id) ON DELETE RESTRICT,
+    private_thought TEXT NOT NULL,
+    public_message TEXT NOT NULL,
+    transfer_status TEXT NOT NULL CHECK (transfer_status IN ('none', 'succeeded', 'rejected')),
+    transfer_amount TEXT,
+    fee_amount TEXT,
+    minted_bonus TEXT,
+    credited_amount TEXT,
+    rejection_reason TEXT,
+    fallback_reason TEXT,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (tournament_id, round_num, encounter_num, step)
+);
+
+CREATE INDEX IF NOT EXISTS idx_tournament_steps_encounter
+    ON tournament_steps(tournament_id, round_num, encounter_num, step);
+
+CREATE TABLE IF NOT EXISTS tournament_belief_snapshots (
+    tournament_id TEXT NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+    round_num INTEGER NOT NULL CHECK (round_num >= 1),
+    encounter_num INTEGER NOT NULL CHECK (encounter_num >= 1),
+    agent_id TEXT NOT NULL REFERENCES agents(id) ON DELETE RESTRICT,
+    belief_graph_json TEXT NOT NULL,
+    truncated INTEGER NOT NULL DEFAULT 0 CHECK (truncated IN (0, 1)),
+    fallback_reason TEXT,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (tournament_id, round_num, encounter_num, agent_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_tournament_belief_agent
+    ON tournament_belief_snapshots(tournament_id, agent_id, round_num, encounter_num);
+
+CREATE TABLE IF NOT EXISTS scheduler_state (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    paused INTEGER NOT NULL DEFAULT 0 CHECK (paused IN (0, 1)),
+    pause_reason TEXT,
+    next_run_at TEXT,
+    last_run_at TEXT,
+    updated_at TEXT NOT NULL
+);
 """
 
 
@@ -152,6 +213,37 @@ class ArenaDatabase:
             conn.executescript(SCHEMA_SQL)
         finally:
             conn.close()
+
+        now = utc_now_iso()
+        with self.transaction() as conn:
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO scheduler_state (
+                    id, paused, pause_reason, next_run_at, last_run_at, updated_at
+                )
+                VALUES (1, 0, NULL, NULL, NULL, ?)
+                """,
+                (now,),
+            )
+
+    def recover_stale_running_tournaments(self) -> int:
+        """Mark any leftover 'running' tournaments from a previous server crash as 'failed'."""
+        now = utc_now_iso()
+        with self.transaction() as conn:
+            cursor = conn.execute(
+                """
+                UPDATE tournaments
+                SET status = 'failed',
+                    completed_at = ?,
+                    error_message = COALESCE(
+                        error_message,
+                        'Server restarted during tournament execution.'
+                    )
+                WHERE status = 'running'
+                """,
+                (now,),
+            )
+            return int(cursor.rowcount)
 
     def seed_house_agents(self, config_dir: Path) -> int:
         """Idempotently seed default house personas from config/roster.json as system agents."""
