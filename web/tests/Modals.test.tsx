@@ -139,7 +139,7 @@ describe("RulesModal & ArenaFlowAnimation", () => {
     vi.useRealTimers();
   });
 
-  it("restarts animation from Phase 0 on open, shows back-and-forth exchange, memory, rotation, and What the Agent Sees tab", () => {
+  it("restarts animation from Phase 0 on open, shows back-and-forth exchange, memory, rotation, scoreboard, and What the Agent Sees tab", () => {
     vi.useFakeTimers();
     const { rerender } = render(
       <RulesModal open={true} arenaInfo={null} promptPreview={null} onClose={vi.fn()} />,
@@ -148,48 +148,49 @@ describe("RulesModal & ArenaFlowAnimation", () => {
     expect(screen.getByText(/HOW AGENTIC SOCIETY WORKS/i)).toBeInTheDocument();
     expect(screen.getByText(/6 Agents Enter the Arena/i)).toBeInTheDocument();
 
-    // At 3.2s, still on Phase 0 (4.8s/step)
+    // At 5.0s, still on Phase 0 (7.0s/step)
     act(() => {
-      vi.advanceTimersByTime(3200);
+      vi.advanceTimersByTime(5000);
     });
     expect(screen.getByText(/6 Agents Enter the Arena/i)).toBeInTheDocument();
 
-    // At 4.8s, Phase 1 substep 0: outgoing speech + $100 transfer
+    // At 7.0s, Phase 1 substep 0: outgoing speech + $100 transfer
     act(() => {
-      vi.advanceTimersByTime(1700);
+      vi.advanceTimersByTime(2100);
     });
     expect(screen.getByText(/Back-and-Forth Speech & Transfers/i)).toBeInTheDocument();
     expect(screen.getByText(/STEP 1: SEND \$100/i)).toBeInTheDocument();
 
-    // +2.4s -> Phase 1 substep 1: counterparty reply speech + transfer back
+    // +3.5s -> Phase 1 substep 1: counterparty reply speech + transfer back
     act(() => {
-      vi.advanceTimersByTime(2400);
+      vi.advanceTimersByTime(3500);
     });
     expect(screen.getByText(/STEP 2: REPLY \$50/i)).toBeInTheDocument();
 
-    // +2.4s -> Phase 2: Private memory / belief graph stored
+    // +3.5s -> Phase 2: Private memory / belief graph stored
     act(() => {
-      vi.advanceTimersByTime(2400);
+      vi.advanceTimersByTime(3500);
     });
     expect(screen.getByText(/Private Belief Graphs Updated/i)).toBeInTheDocument();
 
-    // +4.8s -> Phase 3: Seats rotate physically
+    // +7.0s -> Phase 3: Seats rotate physically
     act(() => {
-      vi.advanceTimersByTime(4800);
+      vi.advanceTimersByTime(7000);
     });
     expect(screen.getByText(/Counterparties Rotate Around the Arena/i)).toBeInTheDocument();
 
-    // +4.8s -> Phase 4: Second round interaction with new counterparties
+    // +7.0s -> Phase 4: Second round interaction with new counterparties
     act(() => {
-      vi.advanceTimersByTime(4800);
+      vi.advanceTimersByTime(7000);
     });
     expect(screen.getByText(/Repeat Negotiations with Memory/i)).toBeInTheDocument();
 
-    // +9.6s -> Phase 6: Survivor payout split
+    // +21.0s -> Phase 7: Sorted Final Scoreboard!
     act(() => {
-      vi.advanceTimersByTime(4800 * 2);
+      vi.advanceTimersByTime(7000 * 3);
     });
-    expect(screen.getByText(/Eliminated Funds Split Equally/i)).toBeInTheDocument();
+    expect(screen.getByText(/Sorted Into Final Rankings/i)).toBeInTheDocument();
+    expect(screen.getByText(/FINAL TOURNAMENT SCOREBOARD/i)).toBeInTheDocument();
 
     // Closing and reopening modal resets animation cleanly back to Phase 0
     rerender(<RulesModal open={false} arenaInfo={null} promptPreview={null} onClose={vi.fn()} />);
