@@ -166,50 +166,57 @@ describe("RulesModal & ArenaFlowAnimation", () => {
     );
 
     expect(screen.getByText(/HOW AGENTIC SOCIETY WORKS/i)).toBeInTheDocument();
-    expect(screen.getByText(/3\. YOU ONLY DESIGN THE STRATEGY/i)).toBeInTheDocument();
-    expect(screen.getByText(/6 Agents Enter the Arena/i)).toBeInTheDocument();
+    expect(screen.getByText(/1\. YOU DESIGN THE AGENT STRATEGY/i)).toBeInTheDocument();
+    expect(screen.getByText(/Design & Deploy Your Agent/i)).toBeInTheDocument();
+    expect(screen.getByText(/\+ CREATE AGENT/i)).toBeInTheDocument();
 
-    // At 5.0s, still on Phase 0 (7.0s/step)
+    // +3.5s -> Phase 0 substep 1: agent added to pool
     act(() => {
-      vi.advanceTimersByTime(5000);
+      vi.advanceTimersByTime(3600);
+    });
+    expect(screen.getByText(/✓ ADDED TO POOL/i)).toBeInTheDocument();
+
+    // +3.5s -> Phase 1: 6 agents drafted from pool
+    act(() => {
+      vi.advanceTimersByTime(3500);
     });
     expect(screen.getByText(/6 Agents Enter the Arena/i)).toBeInTheDocument();
 
-    // At 7.0s, Phase 1 substep 0: protocol stack + outgoing $100 transfer
+    // +7.0s -> Phase 2 substep 0: protocol stack + outgoing $100 transfer
     act(() => {
-      vi.advanceTimersByTime(2100);
+      vi.advanceTimersByTime(7000);
     });
     expect(screen.getByText(/Back-and-Forth Turn Protocol/i)).toBeInTheDocument();
     expect(screen.getByText(/1 · PRIVATE THOUGHT/i)).toBeInTheDocument();
     expect(screen.getByText(/2 · SEND MONEY \(\$100\)/i)).toBeInTheDocument();
     expect(screen.getByText(/3 · PUBLIC MESSAGE/i)).toBeInTheDocument();
 
-    // +3.5s -> Phase 1 substep 1: counterparty reply protocol stack + transfer back
+    // +3.5s -> Phase 2 substep 1: counterparty reply protocol stack + transfer back
     act(() => {
       vi.advanceTimersByTime(3500);
     });
     expect(screen.getByText(/REPLY PROTOCOL/i)).toBeInTheDocument();
     expect(screen.getByText(/2 · SEND MONEY \(\$50\)/i)).toBeInTheDocument();
 
-    // +3.5s -> Phase 2: Private memory / belief graph stored
+    // +3.5s -> Phase 3: Private memory / belief graph stored
     act(() => {
       vi.advanceTimersByTime(3500);
     });
     expect(screen.getByText(/Private Belief Graphs Updated/i)).toBeInTheDocument();
 
-    // +7.0s -> Phase 3: Seats rotate physically
+    // +7.0s -> Phase 4: Seats rotate physically
     act(() => {
       vi.advanceTimersByTime(7000);
     });
     expect(screen.getByText(/Counterparties Rotate Around the Arena/i)).toBeInTheDocument();
 
-    // +7.0s -> Phase 4: Second round interaction with new counterparties
+    // +7.0s -> Phase 5: Second round interaction with new counterparties
     act(() => {
       vi.advanceTimersByTime(7000);
     });
     expect(screen.getByText(/Repeat Negotiations with Memory/i)).toBeInTheDocument();
 
-    // +21.0s -> Phase 7: Sorted Final Scoreboard!
+    // +21.0s -> Phase 8: Sorted Final Scoreboard!
     act(() => {
       vi.advanceTimersByTime(7000 * 3);
     });
@@ -223,7 +230,7 @@ describe("RulesModal & ArenaFlowAnimation", () => {
     rerender(
       <RulesModal open={true} arenaInfo={null} promptPreview={samplePreview} onClose={vi.fn()} />,
     );
-    expect(screen.getByText(/6 Agents Enter the Arena/i)).toBeInTheDocument();
+    expect(screen.getByText(/Design & Deploy Your Agent/i)).toBeInTheDocument();
 
     // Clicking the inline "What the Agent Sees" button in Section 3 jumps to Tab 2
     fireEvent.click(screen.getByRole("button", { name: /^What the Agent Sees$/i }));

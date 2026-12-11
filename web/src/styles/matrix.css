@@ -206,6 +206,15 @@ dialog.mx-dialog::backdrop {
   }
 }
 
+@keyframes mx-step-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
 .mx-anim-dash {
   stroke-dasharray: 6 6;
   animation: mx-flow-dash 2s linear infinite;
@@ -215,9 +224,17 @@ dialog.mx-dialog::backdrop {
   animation: mx-soft-pulse 2.2s ease-in-out infinite;
 }
 
+.mx-step-progress {
+  transform-origin: left center;
+  animation-name: mx-step-fill;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .mx-anim-dash,
-  .mx-anim-pulse {
+  .mx-anim-pulse,
+  .mx-step-progress {
     animation: none;
   }
 }

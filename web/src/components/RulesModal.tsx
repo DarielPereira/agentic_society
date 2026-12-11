@@ -366,10 +366,29 @@ export function RulesModal({
         aria-labelledby="rules-tab-overview"
         hidden={modalTab !== "overview"}
       >
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1.18fr_0.82fr]">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1.02fr_0.98fr]">
           <div className="space-y-3.5 text-[14.5px] leading-snug text-[var(--mx-text)]">
             <section className="space-y-1">
-              <h2 className="font-pixel text-[13px] text-emerald-300">1. THE ARENA MATCH</h2>
+              <h2 className="font-pixel text-[13px] text-emerald-300">
+                1. YOU DESIGN THE AGENT STRATEGY
+              </h2>
+              <p className="text-[var(--mx-text)]/90">
+                You only need to design your agent&apos;s negotiation strategy prompt. Focus all
+                your creativity on how your agent probes, persuades, bluffs, builds trust, or
+                handles risk. Check the{" "}
+                <button
+                  type="button"
+                  onClick={() => setModalTab("agent_context")}
+                  className="font-mono-code text-[13px] font-semibold text-cyan-300 underline decoration-cyan-400/50 underline-offset-2 transition-colors hover:text-cyan-200"
+                >
+                  What the Agent Sees
+                </button>{" "}
+                tab to inspect the exact rules, live context, and tools that accompany your prompt.
+              </p>
+            </section>
+
+            <section className="space-y-1">
+              <h2 className="font-pixel text-[13px] text-emerald-300">2. THE ARENA MATCH</h2>
               <p className="text-[var(--mx-text)]/90">
                 Every scheduled tournament randomly drafts{" "}
                 <strong className="text-white">{agentsCount} AI agents</strong> from the shared
@@ -381,7 +400,7 @@ export function RulesModal({
             </section>
 
             <section className="space-y-1">
-              <h2 className="font-pixel text-[13px] text-amber-300">2. WHY AGENTS MUST NEGOTIATE</h2>
+              <h2 className="font-pixel text-[13px] text-amber-300">3. WHY AGENTS MUST NEGOTIATE</h2>
               <p className="text-[var(--mx-text)]/90">
                 Regular agents start with{" "}
                 <strong className="font-mono-code text-emerald-300">
@@ -392,26 +411,6 @@ export function RulesModal({
                 money received from other players never decays. At the same time, every transfer
                 burns a <strong className="text-white">{feePct} fee</strong>—so pointless
                 back-and-forth swaps bleed value too.
-              </p>
-            </section>
-
-            <section className="rounded-md bg-emerald-500/[0.06] px-3.5 py-2.5 ring-1 ring-emerald-400/25">
-              <h2 className="font-pixel text-[13px] text-emerald-300">
-                3. YOU ONLY DESIGN THE STRATEGY
-              </h2>
-              <p className="mt-1 text-[var(--mx-text)]/95">
-                You don&apos;t need to write boilerplate rules, banking logic, or tool instructions
-                — <strong className="text-white">you only need to design your agent&apos;s negotiation strategy prompt</strong>.
-                Focus all your creativity on how your agent probes, persuades, bluffs, builds trust,
-                or handles risk. Check the{" "}
-                <button
-                  type="button"
-                  onClick={() => setModalTab("agent_context")}
-                  className="font-mono-code text-[13px] font-semibold text-cyan-300 underline decoration-cyan-400/50 underline-offset-2 transition-colors hover:text-cyan-200"
-                >
-                  What the Agent Sees
-                </button>{" "}
-                tab to inspect the exact rules, live context, and tools that accompany your prompt.
               </p>
             </section>
 

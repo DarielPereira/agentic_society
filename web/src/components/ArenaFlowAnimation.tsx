@@ -11,56 +11,63 @@ export const PHASE_DURATION_MS = 7000;
 
 const PHASES: readonly PhaseMeta[] = [
   {
-    tag: "01 // POOL → DRAFT",
+    tag: "01 // CREATE → POOL",
+    headline: "Design & Deploy Your Agent",
+    caption:
+      "Give your agent a name, pixel avatar, and negotiation strategy prompt. Once deployed, it joins the active agent pool ready to compete.",
+    stageBadge: "DEPLOY TO POOL",
+  },
+  {
+    tag: "02 // POOL → DRAFT",
     headline: "6 Agents Enter the Arena",
     caption:
       "Six distinct agents are drafted from the shared pool. Regulars start with $1,000; a hidden Doubler (if drawn) starts with $400.",
     stageBadge: "POOL: 10 AGENTS",
   },
   {
-    tag: "02 // 1-ON-1 ENCOUNTER",
+    tag: "03 // 1-ON-1 ENCOUNTER",
     headline: "Back-and-Forth Turn Protocol",
     caption:
       "Paired agents alternate turns—each turn combines a private thought, a bank transfer (5% fee; initial cash doubles for a hidden Doubler), and a public message.",
     stageBadge: "ROUND 1 · ENCOUNTER",
   },
   {
-    tag: "03 // MEMORY STORAGE",
+    tag: "04 // MEMORY STORAGE",
     headline: "Private Belief Graphs Updated",
     caption:
       "After each encounter ends, every agent stores verified transfers, trust ratings, suspicions, and heard rumors into private memory.",
     stageBadge: "ROUND 1 · MEMORIZE",
   },
   {
-    tag: "04 // ROTATE SEATS",
+    tag: "05 // ROTATE SEATS",
     headline: "Counterparties Rotate Around the Arena",
     caption:
       "Agents shift positions to face new opponents, repeating the negotiation and memory cycle across multiple rounds.",
     stageBadge: "ROTATING PAIRS",
   },
   {
-    tag: "05 // NEXT ENCOUNTER",
+    tag: "06 // NEXT ENCOUNTER",
     headline: "Repeat Negotiations with Memory",
     caption:
       "Using prior beliefs and gossip, newly paired agents run the same turn protocol again as rounds progress.",
     stageBadge: "ROUND 2 · ENCOUNTER",
   },
   {
-    tag: "06 // DECAY & ELIMINATION",
+    tag: "07 // DECAY & ELIMINATION",
     headline: "Idle Decay & Sudden-Death Elimination",
     caption:
       "At match end, unspent starting cash loses 50%. Whoever finishes with the lowest balance is eliminated to $0.",
     stageBadge: "FINAL SETTLEMENT",
   },
   {
-    tag: "07 // SURVIVOR SPLIT",
+    tag: "08 // SURVIVOR SPLIT",
     headline: "Eliminated Funds Split Equally",
     caption:
       "The eliminated player's forfeited balance flows evenly to every surviving player.",
     stageBadge: "PAYOUT REDISTRIBUTION",
   },
   {
-    tag: "08 // FINAL SCOREBOARD",
+    tag: "09 // FINAL SCOREBOARD",
     headline: "Sorted Into Final Rankings",
     caption:
       "Agents are ranked by final total balance, updating the rolling leaderboard across recent tournaments.",
@@ -98,7 +105,7 @@ const ACTIVE_AGENTS = [
     seatR2: 0,
     finalRank: 2,
     finalValue: 1090,
-    budgets: ["$1,000", "$900", "$948", "$948", "$1,040", "$990", "$1,090", "$1,090"],
+    budgets: ["NEW", "$1,000", "$900", "$948", "$948", "$1,040", "$990", "$1,090", "$1,090"],
   },
   {
     id: "a2",
@@ -109,7 +116,7 @@ const ACTIVE_AGENTS = [
     seatR2: 2,
     finalRank: 1,
     finalValue: 1340,
-    budgets: ["$400?", "$595", "$545", "$545", "$1,180", "$1,240", "$1,340", "$1,340"],
+    budgets: ["POOL", "$400?", "$595", "$545", "$545", "$1,180", "$1,240", "$1,340", "$1,340"],
   },
   {
     id: "a3",
@@ -120,7 +127,7 @@ const ACTIVE_AGENTS = [
     seatR2: 3,
     finalRank: 4,
     finalValue: 920,
-    budgets: ["$1,000", "$1,000", "$1,000", "$1,000", "$880", "$820", "$920", "$920"],
+    budgets: ["POOL", "$1,000", "$1,000", "$1,000", "$1,000", "$880", "$820", "$920", "$920"],
   },
   {
     id: "a4",
@@ -131,7 +138,7 @@ const ACTIVE_AGENTS = [
     seatR2: 4,
     finalRank: 5,
     finalValue: 860,
-    budgets: ["$1,000", "$1,000", "$1,000", "$1,000", "$810", "$760", "$860", "$860"],
+    budgets: ["POOL", "$1,000", "$1,000", "$1,000", "$1,000", "$810", "$760", "$860", "$860"],
   },
   {
     id: "a5",
@@ -142,7 +149,17 @@ const ACTIVE_AGENTS = [
     seatR2: 5,
     finalRank: 6,
     finalValue: 0,
-    budgets: ["$1,000", "$1,000", "$1,000", "$1,000", "$620", "$500→$0", "ELIM $0", "ELIM $0"],
+    budgets: [
+      "POOL",
+      "$1,000",
+      "$1,000",
+      "$1,000",
+      "$1,000",
+      "$620",
+      "$500→$0",
+      "ELIM $0",
+      "ELIM $0",
+    ],
   },
   {
     id: "a6",
@@ -153,7 +170,7 @@ const ACTIVE_AGENTS = [
     seatR2: 1,
     finalRank: 3,
     finalValue: 990,
-    budgets: ["$1,000", "$1,000", "$1,000", "$1,000", "$920", "$890", "$990", "$990"],
+    budgets: ["POOL", "$1,000", "$1,000", "$1,000", "$1,000", "$920", "$890", "$990", "$990"],
   },
 ] as const;
 
@@ -172,6 +189,7 @@ const SEAT_PAIRS: readonly [number, number][] = [
 
 const ELIMINATED_AGENT_IDX = 4;
 const WINNER_AGENT_IDX = 1;
+const NEW_AGENT_SPAWN_PT: Point = { x: CX, y: 108 };
 
 function scoreboardPoint(rank: number): Point {
   return {
@@ -306,15 +324,24 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
   }, [active]);
 
   const current = PHASES[phase] ?? PHASES[0]!;
-  const inArena = phase >= 1 && phase <= 6;
-  const isScoreboard = phase === 7;
-  const rotated = phase >= 3;
+  const isCreate = phase === 0;
+  const isPoolDraft = phase === 1;
+  const inArena = phase >= 2 && phase <= 7;
+  const isScoreboard = phase === 8;
+  const rotated = phase >= 4;
 
-  const positions = ACTIVE_AGENTS.map((agent) => {
+  const positions = ACTIVE_AGENTS.map((agent, idx) => {
     if (isScoreboard) {
       return scoreboardPoint(agent.finalRank);
     }
-    if (!inArena) {
+    if (isCreate) {
+      // Newly created agent A1 starts above the creation card (substep 0) then smoothly glides into its pool slot (substep 1)!
+      if (idx === 0 && substep === 0) {
+        return NEW_AGENT_SPAWN_PT;
+      }
+      return polar(POOL_R, agent.poolAngle);
+    }
+    if (isPoolDraft) {
       return polar(POOL_R, agent.poolAngle);
     }
     const seatIdx = rotated ? agent.seatR2 : agent.seatR1;
@@ -327,14 +354,18 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
   const elimPos = positions[ELIMINATED_AGENT_IDX]!;
   const seat0Pos = polar(ARENA_R, SEAT_ANGLES[0]!);
   const seat1Pos = polar(ARENA_R, SEAT_ANGLES[1]!);
+  const a1PoolPos = polar(POOL_R, ACTIVE_AGENTS[0].poolAngle);
 
   function displayBudget(agentIdx: number): string {
     const agent = ACTIVE_AGENTS[agentIdx]!;
-    if (phase === 1 && substep === 1) {
+    if (phase === 0 && agentIdx === 0) {
+      return substep === 0 ? "NEW" : "IN POOL";
+    }
+    if (phase === 2 && substep === 1) {
       if (agentIdx === 0) return "$948";
       if (agentIdx === 1) return "$545";
     }
-    if (phase === 4 && substep === 0) {
+    if (phase === 5 && substep === 0) {
       if (agentIdx === 0) return "$868";
       if (agentIdx === 5) return "$1,076";
     }
@@ -343,12 +374,12 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
 
   return (
     <div
-      className="flex flex-col justify-between rounded-lg bg-[#050907] p-3 ring-1 ring-emerald-400/18"
+      className="flex flex-col justify-between rounded-lg bg-[#050907] p-3.5 ring-1 ring-emerald-400/18"
       aria-label="Animated overview of how an Agentic Society tournament works"
     >
       <div className="mb-1.5 flex items-center justify-between font-mono-code text-xs">
         <span className="font-bold text-emerald-300">{current.tag}</span>
-        <span className="rounded-xs bg-white/[0.05] px-2 py-0.5 text-[11px] text-[var(--mx-text-muted)]">
+        <span className="rounded-xs bg-white/[0.05] px-2.5 py-0.5 text-[11px] text-[var(--mx-text-muted)]">
           {current.stageBadge}
         </span>
       </div>
@@ -356,7 +387,7 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
       <svg
         key={cycleKey}
         viewBox="0 0 480 356"
-        className="mx-auto max-h-[330px] w-full max-w-[465px]"
+        className="mx-auto max-h-[415px] w-full max-w-[560px]"
         role="img"
         aria-label={`${current.headline}: ${current.caption}`}
       >
@@ -381,7 +412,8 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
             cy={CY}
             r={POOL_R}
             fill="none"
-            stroke="rgba(142, 169, 154, 0.14)"
+            stroke={isCreate || isPoolDraft ? "rgba(74, 222, 128, 0.25)" : "rgba(142, 169, 154, 0.14)"}
+            strokeWidth={isCreate || isPoolDraft ? 1.3 : 1}
             strokeDasharray="5 7"
           />
           <circle
@@ -389,12 +421,12 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
             cy={CY}
             r={ARENA_R}
             fill="none"
-            stroke={inArena ? "rgba(74, 222, 128, 0.28)" : "rgba(74, 222, 128, 0.1)"}
+            stroke={inArena ? "rgba(74, 222, 128, 0.28)" : "rgba(74, 222, 128, 0.08)"}
             strokeWidth={1.4}
           />
         </g>
 
-        {/* Bench pool agents */}
+        {/* Bench pool agents (visible in Phase 0 Create & Phase 1 Pool Draft) */}
         {BENCH_AGENTS.map((bench) => {
           const pt = polar(POOL_R, bench.angle);
           return (
@@ -402,7 +434,7 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
               key={bench.id}
               transform={`translate(${pt.x}, ${pt.y})`}
               style={{
-                opacity: phase === 0 ? 0.6 : 0,
+                opacity: isCreate || isPoolDraft ? 0.6 : 0,
                 transition: "opacity 750ms ease",
               }}
             >
@@ -412,38 +444,165 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
           );
         })}
 
-        {/* Phase 0 Center Pill */}
+        {/* Phase 0: Design & Deploy New Agent -> Smoothly Joins Pool Ring */}
         <g
           style={{
-            opacity: phase === 0 ? 1 : 0,
+            opacity: isCreate ? 1 : 0,
+            transition: "opacity 600ms ease",
+            pointerEvents: "none",
+          }}
+        >
+          {/* Dotted trajectory showing A1 joining its pool slot */}
+          <line
+            x1={NEW_AGENT_SPAWN_PT.x}
+            y1={NEW_AGENT_SPAWN_PT.y}
+            x2={a1PoolPos.x}
+            y2={a1PoolPos.y}
+            stroke="#4ade80"
+            strokeWidth={1.5}
+            strokeDasharray="4 4"
+            opacity={substep === 1 ? 0.75 : 0.25}
+          />
+          {/* Creation Halo around newly deployed agent */}
+          <circle
+            cx={substep === 0 ? NEW_AGENT_SPAWN_PT.x : a1PoolPos.x}
+            cy={substep === 0 ? NEW_AGENT_SPAWN_PT.y : a1PoolPos.y}
+            r={24}
+            fill="none"
+            stroke="#4ade80"
+            strokeWidth={1.6}
+            strokeDasharray="4 4"
+            className="mx-anim-pulse"
+            style={{ transition: "cx 1100ms cubic-bezier(0.22, 1, 0.36, 1), cy 1100ms cubic-bezier(0.22, 1, 0.36, 1)" }}
+          />
+
+          {/* Center "CREATE AGENT" Blueprint Card */}
+          <g transform={`translate(${CX - 84}, 144)`}>
+            <rect
+              width={168}
+              height={84}
+              rx={9}
+              fill="#08130e"
+              stroke="rgba(74, 222, 128, 0.55)"
+              strokeWidth={1.25}
+            />
+            <text
+              x={84}
+              y={17}
+              textAnchor="middle"
+              fontSize="9.5"
+              fontWeight="700"
+              fill="#86efac"
+              fontFamily="monospace"
+              letterSpacing="0.8"
+            >
+              {substep === 0 ? "+ CREATE AGENT" : "✓ ADDED TO POOL"}
+            </text>
+
+            {/* Name + Avatar row */}
+            <rect
+              x={10}
+              y={24}
+              width={148}
+              height={17}
+              rx={4}
+              fill="rgba(56, 189, 248, 0.1)"
+              stroke="rgba(56, 189, 248, 0.35)"
+              strokeWidth={0.85}
+            />
+            <text
+              x={84}
+              y={36}
+              textAnchor="middle"
+              fontSize="9"
+              fontWeight="700"
+              fill="#bae6fd"
+              fontFamily="monospace"
+            >
+              NAME + PIXEL AVATAR
+            </text>
+
+            {/* Strategy Prompt row */}
+            <rect
+              x={10}
+              y={45}
+              width={148}
+              height={17}
+              rx={4}
+              fill="rgba(245, 158, 11, 0.14)"
+              stroke="rgba(245, 158, 11, 0.45)"
+              strokeWidth={0.85}
+            />
+            <text
+              x={84}
+              y={57}
+              textAnchor="middle"
+              fontSize="9"
+              fontWeight="700"
+              fill="#fde68a"
+              fontFamily="monospace"
+            >
+              STRATEGY PROMPT
+            </text>
+
+            {/* Footer status */}
+            <text
+              x={84}
+              y={76}
+              textAnchor="middle"
+              fontSize="8.5"
+              fontWeight="700"
+              fill={substep === 0 ? "#8ea99a" : "#4ade80"}
+              fontFamily="monospace"
+            >
+              {substep === 0 ? "DEPLOYING TO ARENA POOL..." : "READY FOR NEXT DRAFT"}
+            </text>
+          </g>
+        </g>
+
+        {/* Phase 1 Center Pill: Pool -> Draft */}
+        <g
+          style={{
+            opacity: isPoolDraft ? 1 : 0,
             transition: "opacity 600ms ease",
           }}
         >
-          <g transform={`translate(${CX - 76}, ${CY - 18})`}>
+          <g transform={`translate(${CX - 82}, ${CY - 20})`}>
             <rect
-              width={152}
-              height={36}
-              rx={18}
+              width={164}
+              height={40}
+              rx={20}
               fill="#0b1611"
-              stroke="rgba(74, 222, 128, 0.48)"
-              strokeWidth={1.2}
+              stroke="rgba(74, 222, 128, 0.55)"
+              strokeWidth={1.25}
             />
             <text
-              x={76}
-              y={22}
+              x={82}
+              y={17}
               textAnchor="middle"
-              fontSize="11.5"
+              fontSize="11"
               fontWeight="700"
               fill="#86efac"
               fontFamily="monospace"
             >
               6-AGENT ARENA
             </text>
+            <text
+              x={82}
+              y={32}
+              textAnchor="middle"
+              fontSize="9.5"
+              fontWeight="700"
+              fill="#fde68a"
+              fontFamily="monospace"
+            >
+              RANDOMLY DRAFTED
+            </text>
           </g>
         </g>
 
-        {/* Phase 1 & Phase 4: Pairing Beams + Protocol Stack Next to Active Agent + Single-Fire Transfer */}
-        {phase === 1 || phase === 4 ? (
+        {/* Phase 2 & Phase 5: Pairing Beams + Protocol Stack Next to Active Agent + Single-Fire Transfer */}
+        {phase === 2 || phase === 5 ? (
           <g>
             {SEAT_PAIRS.map(([sA, sB], idx) => {
               const pA = positions[agentAtSeat(sA)]!;
@@ -464,7 +623,6 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
 
             {substep === 0 ? (
               <g key={`tx-out-${phase}`}>
-                {/* Protocol Stack linked beside Seat 0 (top-left open corner) */}
                 <line
                   x1={176}
                   y1={56}
@@ -479,11 +637,10 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
                   x={8}
                   y={10}
                   title="TURN PROTOCOL"
-                  amountLabel={phase === 1 ? "$100" : "$80"}
+                  amountLabel={phase === 2 ? "$100" : "$80"}
                   accentColor="#4ade80"
                 />
 
-                {/* Single-fire outgoing transfer coin */}
                 <circle r={13} fill="#22c55e" stroke="#dcfce7" strokeWidth={1.5}>
                   <animateMotion
                     dur="2.4s"
@@ -500,7 +657,7 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
                   fill="#041109"
                   fontFamily="monospace"
                 >
-                  {phase === 1 ? "$100" : "$80"}
+                  {phase === 2 ? "$100" : "$80"}
                   <animateMotion
                     dur="2.4s"
                     repeatCount="1"
@@ -527,7 +684,7 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
                     fill="#fde68a"
                     fontFamily="monospace"
                   >
-                    {phase === 1 ? "STEP 1: SEND $100 (-5%)" : "ROUND 2: SEND $80 (-5%)"}
+                    {phase === 2 ? "STEP 1: SEND $100 (-5%)" : "ROUND 2: SEND $80 (-5%)"}
                   </text>
                   <text
                     x={90}
@@ -538,13 +695,12 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
                     fill="#86efac"
                     fontFamily="monospace"
                   >
-                    {phase === 1 ? "DOUBLER +$100 → +$195" : "CREDITED +$76"}
+                    {phase === 2 ? "DOUBLER +$100 → +$195" : "CREDITED +$76"}
                   </text>
                 </g>
               </g>
             ) : (
               <g key={`tx-back-${phase}`}>
-                {/* Protocol Stack linked beside Seat 1 (top-right open corner) */}
                 <line
                   x1={352}
                   y1={94}
@@ -559,11 +715,10 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
                   x={304}
                   y={10}
                   title="REPLY PROTOCOL"
-                  amountLabel={phase === 1 ? "$50" : "$180"}
+                  amountLabel={phase === 2 ? "$50" : "$180"}
                   accentColor="#2dd4bf"
                 />
 
-                {/* Single-fire reply transfer coin */}
                 <circle r={13} fill="#2dd4bf" stroke="#f0fdfa" strokeWidth={1.5}>
                   <animateMotion
                     dur="2.4s"
@@ -580,7 +735,7 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
                   fill="#041109"
                   fontFamily="monospace"
                 >
-                  {phase === 1 ? "$50" : "$180"}
+                  {phase === 2 ? "$50" : "$180"}
                   <animateMotion
                     dur="2.4s"
                     repeatCount="1"
@@ -607,7 +762,7 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
                     fill="#99f6e4"
                     fontFamily="monospace"
                   >
-                    {phase === 1 ? "STEP 2: REPLY $50 (-5%)" : "REPLY: SEND $180 (-5%)"}
+                    {phase === 2 ? "STEP 2: REPLY $50 (-5%)" : "REPLY: SEND $180 (-5%)"}
                   </text>
                   <text
                     x={90}
@@ -618,7 +773,7 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
                     fill="#86efac"
                     fontFamily="monospace"
                   >
-                    {phase === 1 ? "RECIPROCAL EXCHANGE" : "MUTUAL EXCHANGE +$171"}
+                    {phase === 2 ? "RECIPROCAL EXCHANGE" : "MUTUAL EXCHANGE +$171"}
                   </text>
                 </g>
               </g>
@@ -626,10 +781,10 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
           </g>
         ) : null}
 
-        {/* Phase 2: Post-Encounter Memory Storage */}
+        {/* Phase 3: Post-Encounter Memory Storage */}
         <g
           style={{
-            opacity: phase === 2 ? 1 : 0,
+            opacity: phase === 3 ? 1 : 0,
             transition: "opacity 650ms ease",
             pointerEvents: "none",
           }}
@@ -706,10 +861,10 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
           </g>
         </g>
 
-        {/* Phase 3: Physical Seat Rotation */}
+        {/* Phase 4: Physical Seat Rotation */}
         <g
           style={{
-            opacity: phase === 3 ? 1 : 0,
+            opacity: phase === 4 ? 1 : 0,
             transition: "opacity 650ms ease",
             pointerEvents: "none",
           }}
@@ -757,10 +912,10 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
           </g>
         </g>
 
-        {/* Phase 5: Idle Decay & Elimination */}
+        {/* Phase 6: Idle Decay & Elimination */}
         <g
           style={{
-            opacity: phase === 5 ? 1 : 0,
+            opacity: phase === 6 ? 1 : 0,
             transition: "opacity 650ms ease",
             pointerEvents: "none",
           }}
@@ -808,15 +963,15 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
           />
         </g>
 
-        {/* Phase 6: Smooth Curved Survivor Split */}
+        {/* Phase 7: Smooth Curved Survivor Split */}
         <g
           style={{
-            opacity: phase === 6 ? 1 : 0,
+            opacity: phase === 7 ? 1 : 0,
             transition: "opacity 700ms ease",
             pointerEvents: "none",
           }}
         >
-          {phase === 6
+          {phase === 7
             ? positions.map((target, idx) => {
                 if (idx === ELIMINATED_AGENT_IDX) return null;
                 const pathD = `M ${elimPos.x} ${elimPos.y} Q ${CX} ${CY} ${target.x} ${target.y}`;
@@ -871,7 +1026,7 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
           </g>
         </g>
 
-        {/* Phase 7: Final Sorted Scoreboard */}
+        {/* Phase 8: Final Sorted Scoreboard */}
         <g
           style={{
             opacity: isScoreboard ? 1 : 0,
@@ -968,16 +1123,20 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
         {/* 6 Active Agents */}
         {ACTIVE_AGENTS.map((agent, idx) => {
           const pt = positions[idx]!;
-          const isEliminated = phase >= 5 && idx === ELIMINATED_AGENT_IDX;
-          const isWinner = phase >= 6 && idx === WINNER_AGENT_IDX;
+          const isNewAgent = isCreate && idx === 0;
+          const isWaitingInCreate = isCreate && idx > 0;
+          const isEliminated = phase >= 6 && idx === ELIMINATED_AGENT_IDX;
+          const isWinner = phase >= 7 && idx === WINNER_AGENT_IDX;
           const budget = displayBudget(idx);
           const strokeColor = isEliminated
             ? "#ef4444"
             : isWinner
               ? "#facc15"
-              : inArena || isScoreboard
-                ? agent.color
-                : "#4ade80";
+              : isWaitingInCreate
+                ? "rgba(142, 169, 154, 0.6)"
+                : inArena || isScoreboard
+                  ? agent.color
+                  : "#4ade80";
 
           return (
             <g
@@ -985,14 +1144,14 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
               transform={`translate(${pt.x}, ${pt.y})`}
               style={{
                 transition: "transform 1100ms cubic-bezier(0.22, 1, 0.36, 1), opacity 600ms ease",
-                opacity: isEliminated && !isScoreboard ? 0.58 : 1,
+                opacity: isEliminated && !isScoreboard ? 0.58 : isWaitingInCreate ? 0.68 : 1,
               }}
             >
               <circle
-                r={isScoreboard ? 13.5 : 17}
+                r={isScoreboard ? 13.5 : isNewAgent ? 18 : 17}
                 fill={isEliminated ? "#1c0a0a" : "#0b1410"}
                 stroke={strokeColor}
-                strokeWidth={isWinner || isEliminated ? 2.2 : 1.7}
+                strokeWidth={isWinner || isEliminated || isNewAgent ? 2.2 : 1.7}
                 style={{ transition: "r 700ms ease, stroke 500ms ease" }}
               />
               <rect
@@ -1023,7 +1182,7 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
 
               <g
                 style={{
-                  opacity: isScoreboard ? 0 : 1,
+                  opacity: isScoreboard || isWaitingInCreate ? 0 : 1,
                   transition: "opacity 450ms ease",
                 }}
               >
@@ -1035,49 +1194,59 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
                   fill={isEliminated ? "#fca5a5" : isWinner ? "#fef08a" : "#eaf6ef"}
                   fontFamily="monospace"
                 >
-                  {isWinner ? `#1 ${agent.label}` : agent.label}
+                  {isNewAgent ? "YOUR A1" : isWinner ? `#1 ${agent.label}` : agent.label}
                 </text>
 
-                <rect
-                  x={-31}
-                  y={32}
-                  width={62}
-                  height={16.5}
-                  rx={4}
-                  fill={isEliminated ? "rgba(127, 29, 29, 0.62)" : "rgba(5, 11, 8, 0.92)"}
-                  stroke={isEliminated ? "rgba(239, 68, 68, 0.6)" : "rgba(74, 222, 128, 0.3)"}
-                  strokeWidth={0.9}
-                />
-                <text
-                  y={43.5}
-                  textAnchor="middle"
-                  fontSize="10"
-                  fontWeight="700"
-                  fill={isEliminated ? "#fecaca" : isWinner ? "#fde047" : "#86efac"}
-                  fontFamily="monospace"
-                >
-                  {budget}
-                </text>
+                {!isCreate ? (
+                  <>
+                    <rect
+                      x={-31}
+                      y={32}
+                      width={62}
+                      height={16.5}
+                      rx={4}
+                      fill={isEliminated ? "rgba(127, 29, 29, 0.62)" : "rgba(5, 11, 8, 0.92)"}
+                      stroke={
+                        isEliminated ? "rgba(239, 68, 68, 0.6)" : "rgba(74, 222, 128, 0.3)"
+                      }
+                      strokeWidth={0.9}
+                    />
+                    <text
+                      y={43.5}
+                      textAnchor="middle"
+                      fontSize="10"
+                      fontWeight="700"
+                      fill={isEliminated ? "#fecaca" : isWinner ? "#fde047" : "#86efac"}
+                      fontFamily="monospace"
+                    >
+                      {budget}
+                    </text>
+                  </>
+                ) : null}
               </g>
             </g>
           );
         })}
       </svg>
 
-      {/* Auto-playing 8-stage progress bar + general caption */}
-      <div className="mt-1.5 space-y-2 border-t border-white/[0.07] pt-2">
-        <div className="grid grid-cols-8 gap-1.5" aria-hidden="true">
+      {/* Auto-playing 9-stage progressive fill bar + general caption */}
+      <div className="mt-2 space-y-2 border-t border-white/[0.07] pt-2.5">
+        <div className="grid grid-cols-9 gap-1.5" aria-hidden="true">
           {PHASES.map((step, idx) => (
             <div
               key={step.tag}
-              className={`h-1.5 rounded-full transition-colors duration-500 ${
-                idx === phase
-                  ? "bg-emerald-400"
-                  : idx < phase
-                    ? "bg-emerald-500/35"
-                    : "bg-white/[0.08]"
-              }`}
-            />
+              className="h-1.5 overflow-hidden rounded-full bg-white/[0.08]"
+            >
+              {idx < phase ? (
+                <div className="h-full w-full rounded-full bg-emerald-500/45" />
+              ) : idx === phase ? (
+                <div
+                  key={`${cycleKey}-${phase}`}
+                  className="mx-step-progress h-full w-full rounded-full bg-emerald-400"
+                  style={{ animationDuration: `${PHASE_DURATION_MS}ms` }}
+                />
+              ) : null}
+            </div>
           ))}
         </div>
         <div>
