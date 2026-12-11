@@ -1,7 +1,7 @@
 # Plan 013: v0.4 Periodic Tournament Scheduler, DB Persistence & Fog-of-War POV Replay API
 
 - **Spec**: [spec.md](./spec.md)
-- **Status**: Approved
+- **Status**: Done
 
 ## 1. Technical Design & Trade-offs
 
