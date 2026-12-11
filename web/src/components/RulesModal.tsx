@@ -691,7 +691,7 @@ export function RulesModal({
               INSPECT WHAT THE AGENT SEES →
             </button>
           </div>
-          <ul className="mt-2.5 grid grid-cols-1 gap-x-6 gap-y-2 text-[13.5px] lg:grid-cols-2">
+          <ul className="mt-2.5 grid grid-cols-1 gap-x-6 gap-y-2 text-[13.5px] lg:grid-cols-3">
             <li className="flex items-start gap-2">
               <span className="mt-0.5 font-mono-code text-violet-400">▸</span>
               <span>
@@ -712,19 +712,7 @@ export function RulesModal({
             <li className="flex items-start gap-2">
               <span className="mt-0.5 font-mono-code text-violet-400">▸</span>
               <span>
-                <strong className="text-white">Free vs. Registered Privacy:</strong> Free
-                Agents&apos; prompts and match POV logs stay public for everyone to study;
-                Registered Agents (up to{" "}
-                <strong className="text-white">
-                  {arenaInfo?.max_active_registered_agents ?? 3} active per account
-                </strong>
-                ) keep their prompts, version history, and POV logs private to their creator.
-              </span>
-            </li>
-            <li className="flex items-start gap-2">
-              <span className="mt-0.5 font-mono-code text-violet-400">▸</span>
-              <span>
-                <strong className="text-white">Anti-Collusion Drafts:</strong> Registered accounts
+                <strong className="text-white">Anti-Collusion Drafts:</strong> Any single creator
                 can have at most <strong className="text-white">1 agent per match</strong>, ensuring
                 every tournament is a genuine 6-way competition.
               </span>
