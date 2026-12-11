@@ -12,37 +12,51 @@ export const PHASE_DURATION_MS = 4800;
 const PHASES: readonly PhaseMeta[] = [
   {
     tag: "01 // POOL → DRAFT",
-    headline: "6 Agents Drafted from the Pool",
+    headline: "6 Agents Enter the Arena",
     caption:
-      "Regular agents start with $1,000. One hidden Doubler (if drawn) starts short with $400.",
+      "Six distinct agents are drafted from the shared pool. Regulars start with $1,000; a hidden Doubler (if drawn) starts with $400.",
     stageBadge: "POOL: 10 AGENTS",
   },
   {
-    tag: "02 // NEGOTIATE & TRANSFER",
-    headline: "Think, Speak & Send Money",
+    tag: "02 // 1-ON-1 ENCOUNTER",
+    headline: "Back-and-Forth Speech & Transfers",
     caption:
-      "VIPER sends $100 (-$5 fee). Because FOX is the hidden Doubler, FOX receives +$100 bonus ($595)!",
-    stageBadge: "ROUND 1 / 2",
+      "Paired agents alternate private thoughts, public messages, and transfers (5% fee; incoming initial cash doubles for a hidden Doubler).",
+    stageBadge: "ROUND 1 · ENCOUNTER",
   },
   {
-    tag: "03 // ROTATE & REMEMBER",
-    headline: "Counterparties Change Each Round",
+    tag: "03 // MEMORY STORAGE",
+    headline: "Private Belief Graphs Updated",
     caption:
-      "Every pair meets 1-on-1 across rounds while agents update their private trust & suspicion graphs.",
-    stageBadge: "ROUND 2 / 2",
+      "After each encounter ends, every agent records verified transfers, trust levels, suspicions, and heard rumors into private memory.",
+    stageBadge: "ROUND 1 · MEMORIZE",
   },
   {
-    tag: "04 // DECAY & ELIMINATION",
-    headline: "Idle Decay (-50%) & Sudden Death",
+    tag: "04 // ROTATE SEATS",
+    headline: "Counterparties Rotate Around the Arena",
     caption:
-      "Unspent starting cash decays 50%. Lowest stack (SKULL at $500) is eliminated to $0.",
+      "Agents shift positions to face new opponents, repeating the negotiation and memory cycle across multiple rounds.",
+    stageBadge: "ROTATING PAIRS",
+  },
+  {
+    tag: "05 // NEXT ENCOUNTER",
+    headline: "Repeat Negotiations with Memory",
+    caption:
+      "Using prior beliefs and gossip, newly paired agents trade messages and money again as the match progresses.",
+    stageBadge: "ROUND 2 · ENCOUNTER",
+  },
+  {
+    tag: "06 // DECAY & ELIMINATION",
+    headline: "Idle Decay & Sudden-Death Elimination",
+    caption:
+      "At match end, unspent starting cash loses 50%. Whoever finishes with the lowest balance is eliminated to $0.",
     stageBadge: "FINAL SETTLEMENT",
   },
   {
-    tag: "05 // SURVIVOR PAYOUT SPLIT",
-    headline: "Eliminated Stack Splits Equally",
+    tag: "07 // SURVIVOR SPLIT",
+    headline: "Eliminated Funds Split Equally",
     caption:
-      "SKULL's forfeited $500 splits evenly ($500 ÷ 5 = +$100 each) to every survivor. FOX wins #1!",
+      "The eliminated player's forfeited balance is divided equally among all survivors, finalizing the rankings.",
     stageBadge: "FINAL STANDINGS",
   },
 ];
@@ -57,6 +71,9 @@ const CY = 216;
 const ARENA_R = 132;
 const POOL_R = 176;
 
+// 6 fixed hexagon seat angles: top, top-right, bottom-right, bottom, bottom-left, top-left
+const SEAT_ANGLES = [-90, -30, 30, 90, 150, 210] as const;
+
 function polar(radius: number, angleDeg: number): Point {
   const rad = (angleDeg * Math.PI) / 180;
   return {
@@ -65,54 +82,61 @@ function polar(radius: number, angleDeg: number): Point {
   };
 }
 
+// Each agent's seat index before rotation (phases 1-2) and after clockwise Berger rotation (phases 3-6)
 const ACTIVE_AGENTS = [
   {
-    id: "a0",
-    label: "VIPER",
-    color: "#4ade80",
-    poolAngle: -104,
-    arenaAngle: -90,
-    budgets: ["$1,000", "$900", "$940", "$980", "$1,080"],
-  },
-  {
     id: "a1",
-    label: "FOX",
-    color: "#f59e0b",
-    poolAngle: -36,
-    arenaAngle: -30,
-    budgets: ["$400?", "$595", "$1,120", "$1,240", "$1,340"],
+    label: "A1",
+    color: "#4ade80",
+    poolAngle: -106,
+    seatR1: 0,
+    seatR2: 0, // Anchor seat stays fixed while A2..A6 rotate clockwise
+    budgets: ["$1,000", "$900", "$948", "$948", "$1,040", "$990", "$1,090"],
   },
   {
     id: "a2",
-    label: "OWL",
-    color: "#22d3ee",
-    poolAngle: 20,
-    arenaAngle: 30,
-    budgets: ["$1,000", "$1,000", "$860", "$820", "$920"],
+    label: "A2",
+    color: "#f59e0b",
+    poolAngle: -38,
+    seatR1: 1,
+    seatR2: 2,
+    budgets: ["$400?", "$595", "$545", "$545", "$1,180", "$1,240", "$1,340"],
   },
   {
     id: "a3",
-    label: "KNIGHT",
-    color: "#94a3b8",
-    poolAngle: 84,
-    arenaAngle: 90,
-    budgets: ["$1,000", "$1,000", "$780", "$760", "$860"],
+    label: "A3",
+    color: "#22d3ee",
+    poolAngle: 20,
+    seatR1: 2,
+    seatR2: 3,
+    budgets: ["$1,000", "$1,000", "$1,000", "$1,000", "$880", "$820", "$920"],
   },
   {
     id: "a4",
-    label: "SKULL",
-    color: "#a78bfa",
-    poolAngle: 146,
-    arenaAngle: 150,
-    budgets: ["$1,000", "$1,000", "$620", "$500→$0", "ELIM $0"],
+    label: "A4",
+    color: "#94a3b8",
+    poolAngle: 84,
+    seatR1: 3,
+    seatR2: 4,
+    budgets: ["$1,000", "$1,000", "$1,000", "$1,000", "$810", "$760", "$860"],
   },
   {
     id: "a5",
-    label: "HAWK",
+    label: "A5",
+    color: "#a78bfa",
+    poolAngle: 146,
+    seatR1: 4,
+    seatR2: 5,
+    budgets: ["$1,000", "$1,000", "$1,000", "$1,000", "$620", "$500→$0", "ELIM $0"],
+  },
+  {
+    id: "a6",
+    label: "A6",
     color: "#34d399",
     poolAngle: 204,
-    arenaAngle: 210,
-    budgets: ["$1,000", "$1,000", "$910", "$890", "$990"],
+    seatR1: 5,
+    seatR2: 1, // Rotated into top-right seat to face A1 in Round 2!
+    budgets: ["$1,000", "$1,000", "$1,000", "$1,000", "$920", "$890", "$990"],
   },
 ] as const;
 
@@ -123,20 +147,15 @@ const BENCH_AGENTS = [
   { id: "b3", angle: 118 },
 ] as const;
 
-const ROUND_1_PAIRS: readonly [number, number][] = [
+// Horizontal/adjacent visual pairings by current seat index: (seat 0 <-> 1), (seat 2 <-> 3), (seat 4 <-> 5)
+const SEAT_PAIRS: readonly [number, number][] = [
   [0, 1],
   [2, 3],
   [4, 5],
 ];
 
-const ROUND_2_PAIRS: readonly [number, number][] = [
-  [0, 3],
-  [1, 4],
-  [2, 5],
-];
-
-const ELIMINATED_INDEX = 4;
-const WINNER_INDEX = 1;
+const ELIMINATED_AGENT_IDX = 4; // A5
+const WINNER_AGENT_IDX = 1; // A2
 
 interface ArenaFlowAnimationProps {
   active?: boolean;
@@ -144,16 +163,20 @@ interface ArenaFlowAnimationProps {
 
 export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
   const [phase, setPhase] = useState(0);
+  // Substep 0 = first half of phase (outgoing turn A->B), Substep 1 = second half (reply B->A)
+  const [substep, setSubstep] = useState<0 | 1>(0);
   const [cycleKey, setCycleKey] = useState(0);
 
   useEffect(() => {
     if (!active) {
       setPhase(0);
+      setSubstep(0);
       return;
     }
 
-    // Always restart from origin (Phase 0) when activated / modal opened
+    // Always start cleanly from Phase 0 when modal opens
     setPhase(0);
+    setSubstep(0);
     setCycleKey((k) => k + 1);
 
     const prefersReduced =
@@ -164,18 +187,52 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
       return;
     }
 
+    let tick = 0;
+    const halfStepMs = PHASE_DURATION_MS / 2;
     const timer = window.setInterval(() => {
-      setPhase((prev) => (prev + 1) % PHASES.length);
-    }, PHASE_DURATION_MS);
+      tick += 1;
+      const nextPhase = Math.floor(tick / 2) % PHASES.length;
+      const nextSubstep: 0 | 1 = tick % 2 === 0 ? 0 : 1;
+      setPhase(nextPhase);
+      setSubstep(nextSubstep);
+    }, halfStepMs);
+
     return () => window.clearInterval(timer);
   }, [active]);
 
   const current = PHASES[phase] ?? PHASES[0]!;
   const inArena = phase >= 1;
-  const positions = ACTIVE_AGENTS.map((agent) =>
-    inArena ? polar(ARENA_R, agent.arenaAngle) : polar(POOL_R, agent.poolAngle),
-  );
-  const elimPos = positions[ELIMINATED_INDEX]!;
+  const rotated = phase >= 3;
+
+  const positions = ACTIVE_AGENTS.map((agent) => {
+    if (!inArena) {
+      return polar(POOL_R, agent.poolAngle);
+    }
+    const seatIdx = rotated ? agent.seatR2 : agent.seatR1;
+    return polar(ARENA_R, SEAT_ANGLES[seatIdx]!);
+  });
+
+  // Lookup agent currently occupying each seat (0..5)
+  const agentAtSeat = (seatIdx: number): number =>
+    ACTIVE_AGENTS.findIndex((a) => (rotated ? a.seatR2 : a.seatR1) === seatIdx);
+
+  const elimPos = positions[ELIMINATED_AGENT_IDX]!;
+  const seat0Pos = polar(ARENA_R, SEAT_ANGLES[0]!);
+  const seat1Pos = polar(ARENA_R, SEAT_ANGLES[1]!);
+
+  // Dynamic budget override during Phase 1 substep 1 (after reply transfer completes)
+  function displayBudget(agentIdx: number): string {
+    const agent = ACTIVE_AGENTS[agentIdx]!;
+    if (phase === 1 && substep === 1) {
+      if (agentIdx === 0) return "$948";
+      if (agentIdx === 1) return "$545";
+    }
+    if (phase === 4 && substep === 0) {
+      if (agentIdx === 0) return "$868";
+      if (agentIdx === 5) return "$1,076";
+    }
+    return agent.budgets[phase] ?? agent.budgets[0];
+  }
 
   return (
     <div
@@ -241,7 +298,7 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
           );
         })}
 
-        {/* Phase 0 Center Pill */}
+        {/* Phase 0: Pool -> Draft */}
         {phase === 0 ? (
           <g transform={`translate(${CX - 76}, ${CY - 18})`}>
             <rect
@@ -266,174 +323,365 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
           </g>
         ) : null}
 
-        {/* Phase 1: Round 1 1-on-1 Pairing + Concrete $100 Transfer & Doubler Example */}
-        {phase === 1 ? (
+        {/* Phase 1 (Round 1) & Phase 4 (Round 2): Back-and-Forth Speak + Single Transfer Per Turn */}
+        {phase === 1 || phase === 4 ? (
           <g>
-            {ROUND_1_PAIRS.map(([a, b], idx) => {
-              const p1 = positions[a]!;
-              const p2 = positions[b]!;
+            {SEAT_PAIRS.map(([sA, sB], idx) => {
+              const pA = positions[agentAtSeat(sA)]!;
+              const pB = positions[agentAtSeat(sB)]!;
               return (
                 <line
-                  key={`r1-${a}-${b}`}
-                  x1={p1.x}
-                  y1={p1.y}
-                  x2={p2.x}
-                  y2={p2.y}
-                  stroke={idx === 0 ? "#4ade80" : "rgba(74, 222, 128, 0.4)"}
-                  strokeWidth={idx === 0 ? 3 : 1.6}
+                  key={`pair-${phase}-${sA}-${sB}`}
+                  x1={pA.x}
+                  y1={pA.y}
+                  x2={pB.x}
+                  y2={pB.y}
+                  stroke={idx === 0 ? "#4ade80" : "rgba(74, 222, 128, 0.35)"}
+                  strokeWidth={idx === 0 ? 2.8 : 1.6}
                   className="mx-anim-dash"
                 />
               );
             })}
 
-            {/* Moving $100 coin from VIPER (0) to FOX (1) */}
-            <g>
-              <circle r={14} fill="#22c55e" stroke="#dcfce7" strokeWidth={1.6}>
-                <animateMotion
-                  dur="2.6s"
-                  repeatCount="indefinite"
-                  path={`M ${positions[0]!.x} ${positions[0]!.y} L ${positions[1]!.x} ${positions[1]!.y}`}
-                />
-              </circle>
-              <text
-                textAnchor="middle"
-                dy="4"
-                fontSize="10.5"
-                fontWeight="700"
-                fill="#041109"
-                fontFamily="monospace"
-              >
-                $100
-                <animateMotion
-                  dur="2.6s"
-                  repeatCount="indefinite"
-                  path={`M ${positions[0]!.x} ${positions[0]!.y} L ${positions[1]!.x} ${positions[1]!.y}`}
-                />
-              </text>
-            </g>
+            {/* Single-direction animated coin per substep: Substep 0 = Seat 0 → Seat 1; Substep 1 = Seat 1 → Seat 0 */}
+            {substep === 0 ? (
+              <g key={`tx-out-${phase}`}>
+                <circle r={14} fill="#22c55e" stroke="#dcfce7" strokeWidth={1.6}>
+                  <animateMotion
+                    dur="1.8s"
+                    repeatCount="1"
+                    fill="freeze"
+                    path={`M ${seat0Pos.x} ${seat0Pos.y} L ${seat1Pos.x} ${seat1Pos.y}`}
+                  />
+                </circle>
+                <text
+                  textAnchor="middle"
+                  dy="4"
+                  fontSize="10"
+                  fontWeight="700"
+                  fill="#041109"
+                  fontFamily="monospace"
+                >
+                  {phase === 1 ? "$100" : "$80"}
+                  <animateMotion
+                    dur="1.8s"
+                    repeatCount="1"
+                    fill="freeze"
+                    path={`M ${seat0Pos.x} ${seat0Pos.y} L ${seat1Pos.x} ${seat1Pos.y}`}
+                  />
+                </text>
 
-            {/* Private Thought Pill above VIPER */}
-            <g transform={`translate(${positions[0]!.x - 142}, ${positions[0]!.y - 48})`}>
-              <rect
-                width={136}
-                height={28}
-                rx={7}
-                fill="#0d1b16"
-                stroke="rgba(34, 211, 238, 0.65)"
-                strokeWidth={1.2}
-              />
-              <text
-                x={68}
-                y={18}
-                textAnchor="middle"
-                fontSize="11"
-                fontWeight="600"
-                fill="#a5f3fc"
-                fontFamily="monospace"
-              >
-                💭 Test Fox?
-              </text>
-            </g>
+                {/* Outgoing speech + private thought callout */}
+                <g transform={`translate(${seat0Pos.x - 166}, ${seat0Pos.y - 46})`}>
+                  <rect
+                    width={158}
+                    height={40}
+                    rx={7}
+                    fill="#0d1b16"
+                    stroke="rgba(34, 211, 238, 0.65)"
+                    strokeWidth={1.2}
+                  />
+                  <text
+                    x={79}
+                    y={16}
+                    textAnchor="middle"
+                    fontSize="10.5"
+                    fill="#a5f3fc"
+                    fontFamily="monospace"
+                  >
+                    {phase === 1 ? "💭 Test if Doubler?" : "💭 Ally this round"}
+                  </text>
+                  <text
+                    x={79}
+                    y={32}
+                    textAnchor="middle"
+                    fontSize="10.5"
+                    fontWeight="700"
+                    fill="#eaf6ef"
+                    fontFamily="monospace"
+                  >
+                    {phase === 1 ? '💬 "Sending $100"' : '💬 "Deal! +$80"'}
+                  </text>
+                </g>
 
-            {/* Fee & Doubler Breakdown Pill in center */}
-            <g transform={`translate(${CX - 104}, ${CY - 22})`}>
-              <rect
-                width={208}
-                height={44}
-                rx={10}
-                fill="#0b1511"
-                stroke="rgba(245, 158, 11, 0.65)"
-                strokeWidth={1.3}
-              />
-              <text
-                x={104}
-                y={18}
-                textAnchor="middle"
-                fontSize="11.5"
-                fontWeight="700"
-                fill="#fde68a"
-                fontFamily="monospace"
-              >
-                SEND $100 → -$5 FEE
-              </text>
-              <text
-                x={104}
-                y={35}
-                textAnchor="middle"
-                fontSize="11.5"
-                fontWeight="700"
-                fill="#86efac"
-                fontFamily="monospace"
-              >
-                DOUBLER +$100 → +$195
-              </text>
-            </g>
+                <g transform={`translate(${CX - 104}, ${CY - 22})`}>
+                  <rect
+                    width={208}
+                    height={44}
+                    rx={10}
+                    fill="#0b1511"
+                    stroke="rgba(245, 158, 11, 0.65)"
+                    strokeWidth={1.3}
+                  />
+                  <text
+                    x={104}
+                    y={18}
+                    textAnchor="middle"
+                    fontSize="11.5"
+                    fontWeight="700"
+                    fill="#fde68a"
+                    fontFamily="monospace"
+                  >
+                    {phase === 1 ? "STEP 1: SEND $100 (-5%)" : "ROUND 2: SEND $80 (-5%)"}
+                  </text>
+                  <text
+                    x={104}
+                    y={35}
+                    textAnchor="middle"
+                    fontSize="11.5"
+                    fontWeight="700"
+                    fill="#86efac"
+                    fontFamily="monospace"
+                  >
+                    {phase === 1 ? "DOUBLER +$100 → +$195" : "CREDITED +$76"}
+                  </text>
+                </g>
+              </g>
+            ) : (
+              <g key={`tx-back-${phase}`}>
+                <circle r={14} fill="#22d3ee" stroke="#ecfeff" strokeWidth={1.6}>
+                  <animateMotion
+                    dur="1.8s"
+                    repeatCount="1"
+                    fill="freeze"
+                    path={`M ${seat1Pos.x} ${seat1Pos.y} L ${seat0Pos.x} ${seat0Pos.y}`}
+                  />
+                </circle>
+                <text
+                  textAnchor="middle"
+                  dy="4"
+                  fontSize="10"
+                  fontWeight="700"
+                  fill="#041109"
+                  fontFamily="monospace"
+                >
+                  {phase === 1 ? "$50" : "$180"}
+                  <animateMotion
+                    dur="1.8s"
+                    repeatCount="1"
+                    fill="freeze"
+                    path={`M ${seat1Pos.x} ${seat1Pos.y} L ${seat0Pos.x} ${seat0Pos.y}`}
+                  />
+                </text>
+
+                {/* Reply speech + private thought callout */}
+                <g transform={`translate(${seat1Pos.x - 142}, ${seat1Pos.y - 78})`}>
+                  <rect
+                    width={158}
+                    height={40}
+                    rx={7}
+                    fill="#121712"
+                    stroke="rgba(245, 158, 11, 0.65)"
+                    strokeWidth={1.2}
+                  />
+                  <text
+                    x={79}
+                    y={16}
+                    textAnchor="middle"
+                    fontSize="10.5"
+                    fill="#fde68a"
+                    fontFamily="monospace"
+                  >
+                    {phase === 1 ? "💭 Build trust back" : "💭 Reciprocate trade"}
+                  </text>
+                  <text
+                    x={79}
+                    y={32}
+                    textAnchor="middle"
+                    fontSize="10.5"
+                    fontWeight="700"
+                    fill="#eaf6ef"
+                    fontFamily="monospace"
+                  >
+                    {phase === 1 ? '💬 "Here is $50!"' : '💬 "Back at you $180"'}
+                  </text>
+                </g>
+
+                <g transform={`translate(${CX - 104}, ${CY - 22})`}>
+                  <rect
+                    width={208}
+                    height={44}
+                    rx={10}
+                    fill="#0b1511"
+                    stroke="rgba(34, 211, 238, 0.65)"
+                    strokeWidth={1.3}
+                  />
+                  <text
+                    x={104}
+                    y={18}
+                    textAnchor="middle"
+                    fontSize="11.5"
+                    fontWeight="700"
+                    fill="#67e8f9"
+                    fontFamily="monospace"
+                  >
+                    {phase === 1 ? "STEP 2: REPLY $50 (-5%)" : "REPLY: SEND $180 (-5%)"}
+                  </text>
+                  <text
+                    x={104}
+                    y={35}
+                    textAnchor="middle"
+                    fontSize="11.5"
+                    fontWeight="700"
+                    fill="#86efac"
+                    fontFamily="monospace"
+                  >
+                    {phase === 1 ? "SPEAK + TRANSFER BACK" : "MUTUAL EXCHANGE +$171"}
+                  </text>
+                </g>
+              </g>
+            )}
           </g>
         ) : null}
 
-        {/* Phase 2: Round 2 Counterparties Rotate & Beliefs Update */}
+        {/* Phase 2: Post-Encounter Memory & Belief Graph Storage */}
         {phase === 2 ? (
           <g>
-            {ROUND_2_PAIRS.map(([a, b], idx) => {
-              const p1 = positions[a]!;
-              const p2 = positions[b]!;
-              const stroke = idx === 1 ? "#f59e0b" : "#22d3ee";
-              return (
-                <line
-                  key={`r2-${a}-${b}`}
-                  x1={p1.x}
-                  y1={p1.y}
-                  x2={p2.x}
-                  y2={p2.y}
-                  stroke={stroke}
-                  strokeWidth={2.2}
-                  className="mx-anim-dash"
-                />
-              );
-            })}
-            <g transform={`translate(${CX - 86}, ${CY - 22})`}>
+            {/* Subtle subjective belief graph edges weaving across the arena */}
+            <line
+              x1={positions[0]!.x}
+              y1={positions[0]!.y}
+              x2={positions[1]!.x}
+              y2={positions[1]!.y}
+              stroke="#4ade80"
+              strokeWidth={1.8}
+              strokeDasharray="3 4"
+            />
+            <line
+              x1={positions[2]!.x}
+              y1={positions[2]!.y}
+              x2={positions[3]!.x}
+              y2={positions[3]!.y}
+              stroke="#f59e0b"
+              strokeWidth={1.6}
+              strokeDasharray="3 4"
+            />
+            <line
+              x1={positions[4]!.x}
+              y1={positions[4]!.y}
+              x2={positions[5]!.x}
+              y2={positions[5]!.y}
+              stroke="#22d3ee"
+              strokeWidth={1.6}
+              strokeDasharray="3 4"
+            />
+
+            {/* Pulsing memory halo around every agent */}
+            {positions.map((pt, idx) => (
+              <circle
+                key={`mem-${idx}`}
+                cx={pt.x}
+                cy={pt.y}
+                r={30}
+                fill="none"
+                stroke="#22d3ee"
+                strokeWidth={1.6}
+                strokeDasharray="4 4"
+                className="mx-anim-pulse"
+              />
+            ))}
+
+            <g transform={`translate(${CX - 104}, ${CY - 28})`}>
               <rect
-                width={172}
-                height={44}
+                width={208}
+                height={56}
                 rx={10}
-                fill="#0b1511"
-                stroke="rgba(34, 211, 238, 0.6)"
-                strokeWidth={1.3}
+                fill="#091618"
+                stroke="rgba(34, 211, 238, 0.7)"
+                strokeWidth={1.4}
               />
               <text
-                x={86}
-                y={18}
+                x={104}
+                y={20}
                 textAnchor="middle"
                 fontSize="12"
                 fontWeight="700"
                 fill="#67e8f9"
                 fontFamily="monospace"
               >
-                ROUND 1 → ROUND 2
+                MEMORY STORED
               </text>
               <text
-                x={86}
-                y={35}
+                x={104}
+                y={37}
                 textAnchor="middle"
-                fontSize="11"
+                fontSize="10.5"
                 fill="#86efac"
                 fontFamily="monospace"
               >
-                NEW PAIRS · BELIEFS
+                TRUST · LEDGER · RUMORS
+              </text>
+              <text
+                x={104}
+                y={50}
+                textAnchor="middle"
+                fontSize="10"
+                fill="#fde68a"
+                fontFamily="monospace"
+              >
+                DOUBLER SUSPICIONS SAVED
               </text>
             </g>
           </g>
         ) : null}
 
-        {/* Phase 3: Idle Decay & Lowest Balance Eliminated */}
+        {/* Phase 3: Physical Seat Rotation Around the Hexagon */}
         {phase === 3 ? (
+          <g>
+            {/* Curved clockwise rotation arc indicator */}
+            <circle
+              cx={CX}
+              cy={CY}
+              r={ARENA_R}
+              fill="none"
+              stroke="#4ade80"
+              strokeWidth={2.4}
+              strokeDasharray="14 14"
+              className="mx-anim-dash"
+            />
+            <g transform={`translate(${CX - 94}, ${CY - 22})`}>
+              <rect
+                width={188}
+                height={44}
+                rx={10}
+                fill="#0b1511"
+                stroke="rgba(74, 222, 128, 0.65)"
+                strokeWidth={1.3}
+              />
+              <text
+                x={94}
+                y={18}
+                textAnchor="middle"
+                fontSize="12"
+                fontWeight="700"
+                fill="#86efac"
+                fontFamily="monospace"
+              >
+                ↻ ROTATING SEATS
+              </text>
+              <text
+                x={94}
+                y={35}
+                textAnchor="middle"
+                fontSize="11"
+                fill="#67e8f9"
+                fontFamily="monospace"
+              >
+                NEW COUNTERPARTIES
+              </text>
+            </g>
+          </g>
+        ) : null}
+
+        {/* Phase 5: Idle Decay & Lowest Balance Eliminated */}
+        {phase === 5 ? (
           <g>
             <g transform={`translate(${CX - 94}, ${CY - 22})`}>
               <rect
                 width={188}
                 height={44}
                 rx={10}
-                fill="rgba(127, 29, 29, 0.35)"
+                fill="rgba(127, 29, 29, 0.38)"
                 stroke="rgba(239, 68, 68, 0.72)"
                 strokeWidth={1.3}
               />
@@ -472,11 +720,11 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
           </g>
         ) : null}
 
-        {/* Phase 4: Eliminated $500 Splits Equally Among 5 Survivors (+$100 each) */}
-        {phase === 4 ? (
+        {/* Phase 6: Eliminated Pool Splits Equally Among 5 Survivors */}
+        {phase === 6 ? (
           <g>
             {positions.map((target, idx) => {
-              if (idx === ELIMINATED_INDEX) return null;
+              if (idx === ELIMINATED_AGENT_IDX) return null;
               return (
                 <g key={`split-${idx}`}>
                   <line
@@ -492,7 +740,8 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
                     <circle r={11} fill="#4ade80" stroke="#ecfdf5" strokeWidth={1.2}>
                       <animateMotion
                         dur="2.4s"
-                        repeatCount="indefinite"
+                        repeatCount="1"
+                        fill="freeze"
                         path={`M ${elimPos.x} ${elimPos.y} L ${target.x} ${target.y}`}
                       />
                     </circle>
@@ -507,7 +756,8 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
                       +$100
                       <animateMotion
                         dur="2.4s"
-                        repeatCount="indefinite"
+                        repeatCount="1"
+                        fill="freeze"
                         path={`M ${elimPos.x} ${elimPos.y} L ${target.x} ${target.y}`}
                       />
                     </text>
@@ -520,7 +770,7 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
                 width={188}
                 height={44}
                 rx={10}
-                fill="rgba(20, 83, 45, 0.42)"
+                fill="rgba(20, 83, 45, 0.45)"
                 stroke="rgba(74, 222, 128, 0.72)"
                 strokeWidth={1.3}
               />
@@ -544,18 +794,18 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
                 fill="#4ade80"
                 fontFamily="monospace"
               >
-                +$100 EACH · FOX #1
+                +$100 EACH · RANKED
               </text>
             </g>
           </g>
         ) : null}
 
-        {/* The 6 Active Arena Agents with Live Budgets */}
+        {/* The 6 Active Arena Agents with Live Budgets & Smooth Physical Seat Rotation */}
         {ACTIVE_AGENTS.map((agent, idx) => {
           const pt = positions[idx]!;
-          const isEliminated = phase >= 3 && idx === ELIMINATED_INDEX;
-          const isWinner = phase === 4 && idx === WINNER_INDEX;
-          const budget = agent.budgets[phase] ?? agent.budgets[0];
+          const isEliminated = phase >= 5 && idx === ELIMINATED_AGENT_IDX;
+          const isWinner = phase === 6 && idx === WINNER_AGENT_IDX;
+          const budget = displayBudget(idx);
           const strokeColor = isEliminated
             ? "#ef4444"
             : isWinner
@@ -579,12 +829,18 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
                 stroke={strokeColor}
                 strokeWidth={isWinner || isEliminated ? 2.6 : 1.9}
               />
-              {/* Crisp Matrix-bit avatar glyph */}
               <rect x={-8} y={-8} width={6.5} height={6.5} fill={strokeColor} rx={1} />
               <rect x={1.5} y={-8} width={6.5} height={6.5} fill={strokeColor} rx={1} />
-              <rect x={-6} y={1.5} width={12} height={5.5} fill={strokeColor} opacity={0.85} rx={1} />
+              <rect
+                x={-6}
+                y={1.5}
+                width={12}
+                height={5.5}
+                fill={strokeColor}
+                opacity={0.85}
+                rx={1}
+              />
 
-              {/* Agent Name */}
               <text
                 y={36}
                 textAnchor="middle"
@@ -596,7 +852,6 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
                 {isWinner ? `#1 ${agent.label}` : agent.label}
               </text>
 
-              {/* Live Budget Pill */}
               <rect
                 x={-34}
                 y={41}
@@ -622,9 +877,9 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
         })}
       </svg>
 
-      {/* Auto-playing progress indicator + bigger readable caption */}
+      {/* Auto-playing 7-stage progress bar + general agent-agnostic caption */}
       <div className="mt-2 space-y-2.5 border-t border-white/[0.07] pt-3">
-        <div className="grid grid-cols-5 gap-1.5" aria-hidden="true">
+        <div className="grid grid-cols-7 gap-1.5" aria-hidden="true">
           {PHASES.map((step, idx) => (
             <div
               key={step.tag}

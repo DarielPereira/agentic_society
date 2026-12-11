@@ -139,39 +139,62 @@ describe("RulesModal & ArenaFlowAnimation", () => {
     vi.useRealTimers();
   });
 
-  it("restarts animation from Phase 0 on open, paces at 4.8s/step, and shows What the Agent Sees tab", () => {
+  it("restarts animation from Phase 0 on open, shows back-and-forth exchange, memory, rotation, and What the Agent Sees tab", () => {
     vi.useFakeTimers();
     const { rerender } = render(
       <RulesModal open={true} arenaInfo={null} promptPreview={null} onClose={vi.fn()} />,
     );
 
     expect(screen.getByText(/HOW AGENTIC SOCIETY WORKS/i)).toBeInTheDocument();
-    expect(screen.getByText(/6 Agents Drafted from the Pool/i)).toBeInTheDocument();
+    expect(screen.getByText(/6 Agents Enter the Arena/i)).toBeInTheDocument();
 
-    // At 3.2s (old duration), it must STILL be on Phase 0 (50% longer = 4.8s)
+    // At 3.2s, still on Phase 0 (4.8s/step)
     act(() => {
       vi.advanceTimersByTime(3200);
     });
-    expect(screen.getByText(/6 Agents Drafted from the Pool/i)).toBeInTheDocument();
+    expect(screen.getByText(/6 Agents Enter the Arena/i)).toBeInTheDocument();
 
-    // At 4.8s total, advances to Phase 1 with concrete $100 transfer & Doubler bonus
+    // At 4.8s, Phase 1 substep 0: outgoing speech + $100 transfer
     act(() => {
       vi.advanceTimersByTime(1700);
     });
-    expect(screen.getByText(/Think, Speak & Send Money/i)).toBeInTheDocument();
-    expect(screen.getByText(/SEND \$100/i)).toBeInTheDocument();
+    expect(screen.getByText(/Back-and-Forth Speech & Transfers/i)).toBeInTheDocument();
+    expect(screen.getByText(/STEP 1: SEND \$100/i)).toBeInTheDocument();
 
-    // Advance 3 more phases to Phase 4 (survivor split)
+    // +2.4s -> Phase 1 substep 1: counterparty reply speech + transfer back
     act(() => {
-      vi.advanceTimersByTime(4800 * 3);
+      vi.advanceTimersByTime(2400);
     });
-    expect(screen.getByText(/Eliminated Stack Splits Equally/i)).toBeInTheDocument();
-    expect(screen.getByText(/\$500 ÷ 5 SURVIVORS/i)).toBeInTheDocument();
+    expect(screen.getByText(/STEP 2: REPLY \$50/i)).toBeInTheDocument();
+
+    // +2.4s -> Phase 2: Private memory / belief graph stored
+    act(() => {
+      vi.advanceTimersByTime(2400);
+    });
+    expect(screen.getByText(/Private Belief Graphs Updated/i)).toBeInTheDocument();
+
+    // +4.8s -> Phase 3: Seats rotate physically
+    act(() => {
+      vi.advanceTimersByTime(4800);
+    });
+    expect(screen.getByText(/Counterparties Rotate Around the Arena/i)).toBeInTheDocument();
+
+    // +4.8s -> Phase 4: Second round interaction with new counterparties
+    act(() => {
+      vi.advanceTimersByTime(4800);
+    });
+    expect(screen.getByText(/Repeat Negotiations with Memory/i)).toBeInTheDocument();
+
+    // +9.6s -> Phase 6: Survivor payout split
+    act(() => {
+      vi.advanceTimersByTime(4800 * 2);
+    });
+    expect(screen.getByText(/Eliminated Funds Split Equally/i)).toBeInTheDocument();
 
     // Closing and reopening modal resets animation cleanly back to Phase 0
     rerender(<RulesModal open={false} arenaInfo={null} promptPreview={null} onClose={vi.fn()} />);
     rerender(<RulesModal open={true} arenaInfo={null} promptPreview={null} onClose={vi.fn()} />);
-    expect(screen.getByText(/6 Agents Drafted from the Pool/i)).toBeInTheDocument();
+    expect(screen.getByText(/6 Agents Enter the Arena/i)).toBeInTheDocument();
 
     // Switch to "What the Agent Sees" tab and inspect verbatim prompt + tool schemas
     fireEvent.click(screen.getByRole("tab", { name: /WHAT THE AGENT SEES/i }));
