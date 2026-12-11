@@ -472,9 +472,13 @@ _NON_TRANSIENT_QUOTA_MARKERS = (
 )
 
 
-def _is_non_transient_quota_error(exc: BaseException) -> bool:
+def is_spending_cap_error(exc: BaseException) -> bool:
+    """Return True if an exception indicates a hard billing or monthly spending-cap error."""
     detail = f"{exc} {getattr(exc, 'body', '')}".lower()
     return any(marker in detail for marker in _NON_TRANSIENT_QUOTA_MARKERS)
+
+
+_is_non_transient_quota_error = is_spending_cap_error
 
 
 def _is_retryable_error(exc: BaseException) -> bool:

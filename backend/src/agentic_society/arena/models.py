@@ -5,10 +5,13 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from agentic_society.arena.config import ScoringMode
+from agentic_society.models import AgentBeliefGraph
 
 AgentTier = Literal["system", "free", "registered"]
 AgentStatus = Literal["active", "retired"]
 ParticipantRole = Literal["regular", "doubler"]
+TournamentStatus = Literal["running", "completed", "failed"]
+TransferStatus = Literal["none", "succeeded", "rejected"]
 
 
 class RegisterRequest(BaseModel):
@@ -180,6 +183,20 @@ class ArenaPoolCounts(BaseModel):
     completed_tournaments: int
 
 
+class SchedulerStatus(BaseModel):
+    """Public live status of the periodic server-side tournament scheduler."""
+
+    enabled: bool
+    paused: bool
+    pause_reason: str | None
+    running_tournament_id: str | None
+    next_run_at: str | None
+    last_run_at: str | None
+    interval_minutes: int
+    live_matches_today: int
+    max_live_matches_per_day: int
+
+
 class ArenaInfoResponse(BaseModel):
     """Single-source-of-truth arena configuration, economy rules, and pool stats."""
 
@@ -201,3 +218,172 @@ class ArenaInfoResponse(BaseModel):
     max_prompt_chars: int
     max_active_registered_agents: int
     pool: ArenaPoolCounts
+    scheduler: SchedulerStatus | None = None
+
+
+class TournamentParticipantSummary(BaseModel):
+    """Per-participant standing and visibility-gated role/POV metadata."""
+
+    seat_index: int
+    agent_id: str
+    name: str
+    icon_id: str
+    tier: AgentTier
+    owner_username: str | None
+    version_number: int
+    initial_balance: str
+    final_balance: str | None
+    final_rank: int | None
+    eliminated: bool
+    idle_decay_amount: str | None
+    role: ParticipantRole | None
+    pov_accessible: bool
+
+
+class TournamentListItem(BaseModel):
+    """Compact tournament feed row returned by GET /api/tournaments."""
+
+    id: str
+    mode: ScoringMode
+    status: TournamentStatus
+    seed: int | None
+    started_at: str
+    completed_at: str | None
+    doubler_agent_id: str | None
+    winner_agent_id: str | None
+    winner_name: str | None
+    winner_balance: str | None
+    participants: list[TournamentParticipantSummary]
+
+
+class TournamentDetail(BaseModel):
+    """Public tournament summary returned by GET /api/tournaments/{id}."""
+
+    id: str
+    mode: ScoringMode
+    status: TournamentStatus
+    seed: int | None
+    started_at: str
+    completed_at: str | None
+    num_rounds: int
+    interactions_per_encounter: int
+    total_encounters: int
+    completed_encounters: int
+    doubler_agent_id: str | None
+    error_message: str | None
+    participants: list[TournamentParticipantSummary]
+
+
+class ReplayStep(BaseModel):
+    """Single interaction step inside a POV or omniscient tournament replay."""
+
+    step: int
+    speaker_agent_id: str
+    speaker_name: str
+    counterparty_agent_id: str
+    counterparty_name: str
+    private_thought: str | None
+    public_message: str
+    transfer_status: TransferStatus
+    transfer_amount: str | None
+    fee_amount: str | None
+    minted_bonus: str | None
+    credited_amount: str | None
+    rejection_reason: str | None
+    fallback_reason: str | None
+    created_at: str
+
+
+class BeliefSnapshotRecord(BaseModel):
+    """Persisted post-encounter subjective belief graph snapshot for one agent."""
+
+    round_num: int
+    encounter_num: int
+    agent_id: str
+    belief_graph: AgentBeliefGraph
+    truncated: bool
+    fallback_reason: str | None
+    created_at: str
+
+
+class ReplayEncounter(BaseModel):
+    """Single 1-on-1 encounter inside an agent's Fog-of-War POV replay."""
+
+    round_num: int
+    encounter_num: int
+    opener_agent_id: str
+    opener_name: str
+    responder_agent_id: str
+    responder_name: str
+    started_at: str
+    completed_at: str | None
+    steps: list[ReplayStep]
+    belief_snapshot: BeliefSnapshotRecord | None = None
+
+
+class TournamentPovReplay(BaseModel):
+    """Strict server-side Fog-of-War POV replay for a single participant."""
+
+    tournament_id: str
+    status: TournamentStatus
+    agent_id: str
+    agent_name: str
+    agent_icon_id: str
+    agent_tier: AgentTier
+    version_number: int
+    role: ParticipantRole
+    initial_balance: str
+    final_balance: str | None
+    final_rank: int | None
+    eliminated: bool
+    participants: list[TournamentParticipantSummary]
+    encounters: list[ReplayEncounter]
+
+
+class OmniscientEncounter(BaseModel):
+    """Unredacted encounter payload for developer omniscient inspection."""
+
+    round_num: int
+    encounter_num: int
+    opener_agent_id: str
+    opener_name: str
+    responder_agent_id: str
+    responder_name: str
+    started_at: str
+    completed_at: str | None
+    steps: list[ReplayStep]
+    belief_snapshots: dict[str, BeliefSnapshotRecord]
+
+
+class TournamentOmniscientReplay(BaseModel):
+    """Developer-only unredacted full tournament replay."""
+
+    tournament: TournamentDetail
+    encounters: list[OmniscientEncounter]
+
+
+class SchedulerPauseRequest(BaseModel):
+    """Optional pause reason for POST /api/dev/scheduler/pause."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str | None = None
+
+
+class SchedulerTriggerRequest(BaseModel):
+    """Optional seed override for POST /api/dev/scheduler/trigger."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    seed: int | None = None
+
+
+class SchedulerTriggerResponse(BaseModel):
+    """Outcome of a developer-triggered tournament run."""
+
+    tournament_id: str
+    status: Literal["completed", "failed"]
+    seed: int | None
+    error_message: str | None
+    is_spending_cap: bool
+    scheduler: SchedulerStatus
