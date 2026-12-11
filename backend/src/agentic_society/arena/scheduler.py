@@ -216,21 +216,27 @@ class ArenaScheduler:
 
     async def start(self) -> None:
         """Start the periodic background scheduler loop if enabled in config."""
-        if not self._config.scheduler_enabled or self._task is not None:
+        if not self._config.scheduler_enabled:
+            return
+        if self._task is not None and not self._task.done():
             return
         self._stop_event = asyncio.Event()
         self._task = asyncio.create_task(self._background_loop())
 
     async def stop(self) -> None:
-        """Stop the background scheduler loop cleanly."""
+        """Stop the background scheduler loop cleanly on its owning event loop."""
+        task = self._task
+        if task is None:
+            return
+        if task.get_loop() is not asyncio.get_running_loop():
+            return
         if self._stop_event is not None:
             self._stop_event.set()
-        if self._task is not None:
-            self._task.cancel()
-            with suppress(asyncio.CancelledError):
-                await self._task
-            self._task = None
-            self._stop_event = None
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
+        self._task = None
+        self._stop_event = None
 
     async def _background_loop(self) -> None:
         assert self._stop_event is not None
