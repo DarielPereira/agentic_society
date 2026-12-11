@@ -69,14 +69,14 @@ uv run --directory backend agentic-society --help
 
 *(You can also invoke the CLI via `uv run --directory backend python -m agentic_society`.)*
 
-### 4. Run the v0.4 Arena Web API (Backend Foundation — Spec 012)
+### 4. Run the v0.4 Arena Web API (Backend Complete — Specs 012–013)
 ```bash
 # Start the local Arena API in mock scoring mode on http://127.0.0.1:8000
 uv run --directory backend agentic-society-api --mode mock --host 127.0.0.1 --port 8000
 
 # Inspect interactive OpenAPI docs at http://127.0.0.1:8000/docs
 ```
-The API initializes a WAL-mode SQLite database (`state/arena.db` by default), idempotently seeds the 6 default house personas from `config/roster.json` as public `system` agents, and serves `/api/auth/*`, `/api/icons`, `/api/agents*`, `/api/leaderboard`, and `/api/arena/info` (configure via `ARENA_*` variables in `.env.example`). *(The Matrix-bit web UI in `web/` launches in Specs 014–015.)*
+The API initializes a WAL-mode SQLite database (`state/arena.db` by default), idempotently seeds the 6 default house personas from `config/roster.json` as public `system` agents, runs a periodic server-side tournament scheduler with a daily live cost fuse (`ARENA_MAX_LIVE_MATCHES_PER_DAY`) and spending-cap `429` auto-pause, and serves `/api/auth/*`, `/api/icons`, `/api/agents*`, `/api/leaderboard`, `/api/arena/info`, `/api/tournaments*` (including strict server-side Fog-of-War POV replays and developer omniscient replays), and `/api/dev/scheduler/*` (configure via `ARENA_*` variables in `.env.example`). *(The Matrix-bit web UI in `web/` launches in Specs 014–015.)*
 
 ## CLI Flags & Configuration
 
@@ -146,10 +146,10 @@ Reset fresh at the start of every tournament:
 │   │   ├── engine.py                # Synchronous Round->Encounter->Step tournament orchestrator
 │   │   ├── ui.py                    # RichTournamentObserver (--compact, ranked leaderboard & belief matrix)
 │   │   ├── cli.py                   # Stdlib argparse CLI & side-effect-free .env loader
-│   │   └── arena/                   # v0.4 FastAPI server, SQLite WAL persistence, scrypt auth & agent pool
-│   └── tests/                       # Deterministic offline unit, service & FastAPI integration test suite
+│   │   └── arena/                   # v0.4 FastAPI server, SQLite WAL persistence, scheduler & FoW replay API
+│   └── tests/                       # Deterministic offline unit, service, FoW & FastAPI integration suite
 ├── web/                             # TypeScript workspace (Matrix-bit SPA arriving in Specs 014–015)
-├── specs/                           # Spec-Driven Development specs & plans (001–012)
+├── specs/                           # Spec-Driven Development specs & plans (001–013)
 └── docs/                            # Internal vision, roadmap, decisions & engineering principles
 ```
 
@@ -160,7 +160,8 @@ Reset fresh at the start of every tournament:
 - **v0.3 (Done)**: Per-agent two-layer subjective belief graphs separating verified ledger transfers from attributed unverified dialogue claims, Python-merged delta patches (`update_beliefs`), `--memory-mode graph|markdown` toggle, audit snapshots, and Rich Belief & Suspicion Matrix (`specs/010`–`011`).
 - **v0.4 (In Progress)**:
   - **Spec 012 (Done)**: FastAPI + SQLite (WAL) persistence, `username + password` `scrypt` session auth, curated 16-icon catalogue, Free vs. Registered versioned agent pool with anti-spam/visibility rules, and rolling-window Top-10 leaderboard API.
-  - **Specs 013–015 (Next)**: Periodic server-side tournament scheduler & Fog-of-War POV replay API (`013`), Matrix-bit React/Vite/Tailwind SPA shell & Agents tab (`014`), and Tournament Logs tab + animated SVG Belief Graph viewer (`015`).
+  - **Spec 013 (Done)**: Pluggable anti-collusion matchmaking (`<= 1` agent/owner), periodic server-side tournament scheduler with daily live cost fuse & `429` auto-pause, `DBTournamentObserver` match/belief persistence, and strict server-side Fog-of-War POV + dev omniscient replay API.
+  - **Specs 014–015 (Next)**: Matrix-bit React/Vite/Tailwind SPA shell & Agents tab (`014`), and Tournament Logs tab + interactive SVG Belief Graph viewer (`015`).
 
 ## Development & Testing
 

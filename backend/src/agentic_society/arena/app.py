@@ -13,7 +13,11 @@ from fastapi.responses import JSONResponse
 from agentic_society.arena.auth import AuthService, AuthUser, hash_password
 from agentic_society.arena.config import ArenaConfig, ScoringMode, load_arena_config
 from agentic_society.arena.db import ArenaDatabase
-from agentic_society.arena.errors import ArenaError
+from agentic_society.arena.errors import (
+    ArenaError,
+    AuthenticationError,
+    PermissionDeniedError,
+)
 from agentic_society.arena.icons import ICON_CATALOGUE
 from agentic_society.arena.models import (
     AgentCreateRequest,
@@ -29,8 +33,19 @@ from agentic_society.arena.models import (
     LeaderboardResponse,
     LoginRequest,
     RegisterRequest,
+    SchedulerPauseRequest,
+    SchedulerStatus,
+    SchedulerTriggerRequest,
+    SchedulerTriggerResponse,
+    TournamentDetail,
+    TournamentListItem,
+    TournamentOmniscientReplay,
+    TournamentPovReplay,
+    TournamentStatus,
     UserPublic,
 )
+from agentic_society.arena.replay import TournamentReplayService
+from agentic_society.arena.scheduler import ArenaScheduler
 from agentic_society.arena.service import ArenaService
 
 
@@ -62,14 +77,21 @@ def create_app(config: ArenaConfig | None = None) -> FastAPI:
     db = ArenaDatabase(cfg.db_path)
     auth = AuthService(db, session_ttl_days=cfg.session_ttl_days)
     service = ArenaService(db, cfg)
+    replay = TournamentReplayService(db, cfg)
+    scheduler = ArenaScheduler(db, cfg)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         db.initialize()
+        db.recover_stale_running_tournaments()
         db.seed_house_agents(cfg.config_dir)
         if cfg.dev_username and cfg.dev_password:
             db.seed_developer_account(cfg.dev_username, hash_password(cfg.dev_password))
-        yield
+        await scheduler.start()
+        try:
+            yield
+        finally:
+            await scheduler.stop()
 
     app = FastAPI(
         title="Agentic Society Arena API",
@@ -80,6 +102,8 @@ def create_app(config: ArenaConfig | None = None) -> FastAPI:
     app.state.db = db
     app.state.auth = auth
     app.state.service = service
+    app.state.replay = replay
+    app.state.scheduler = scheduler
 
     if cfg.cors_origins:
         app.add_middleware(
@@ -97,6 +121,14 @@ def create_app(config: ArenaConfig | None = None) -> FastAPI:
     def get_current_user(request: Request) -> AuthUser | None:
         raw_token = request.cookies.get(cfg.cookie_name)
         return auth.resolve_session(raw_token)
+
+    def require_developer(request: Request) -> AuthUser:
+        user = get_current_user(request)
+        if user is None:
+            raise AuthenticationError("Authentication required for developer controls.")
+        if not user.is_developer:
+            raise PermissionDeniedError("Developer role required.")
+        return user
 
     def set_session_cookie(response: Response, raw_token: str) -> None:
         response.set_cookie(
@@ -124,7 +156,7 @@ def create_app(config: ArenaConfig | None = None) -> FastAPI:
 
     @app.get("/api/arena/info", response_model=ArenaInfoResponse)
     def arena_info() -> ArenaInfoResponse:
-        return service.get_arena_info()
+        return service.get_arena_info(scheduler=scheduler.get_status())
 
     @app.get("/api/icons", response_model=list[IconInfo])
     def list_icons() -> list[IconInfo]:
@@ -224,6 +256,74 @@ def create_app(config: ArenaConfig | None = None) -> FastAPI:
         active_only: bool = False,
     ) -> LeaderboardResponse:
         return service.get_leaderboard(limit=limit, active_only=active_only)
+
+    @app.get("/api/tournaments", response_model=list[TournamentListItem])
+    def list_tournaments(
+        request: Request,
+        limit: int = Query(default=30, ge=1, le=100),
+        status: TournamentStatus | None = None,
+    ) -> list[TournamentListItem]:
+        viewer = get_current_user(request)
+        return replay.list_tournaments(viewer=viewer, limit=limit, status=status)
+
+    @app.get("/api/tournaments/{tournament_id}", response_model=TournamentDetail)
+    def get_tournament(tournament_id: str, request: Request) -> TournamentDetail:
+        viewer = get_current_user(request)
+        return replay.get_tournament_detail(tournament_id, viewer=viewer)
+
+    @app.get(
+        "/api/tournaments/{tournament_id}/pov/{agent_id}",
+        response_model=TournamentPovReplay,
+    )
+    def get_tournament_pov(
+        tournament_id: str,
+        agent_id: str,
+        request: Request,
+    ) -> TournamentPovReplay:
+        viewer = get_current_user(request)
+        return replay.get_agent_pov(tournament_id, agent_id, viewer=viewer)
+
+    @app.get(
+        "/api/tournaments/{tournament_id}/omniscient",
+        response_model=TournamentOmniscientReplay,
+    )
+    def get_tournament_omniscient(
+        tournament_id: str,
+        request: Request,
+    ) -> TournamentOmniscientReplay:
+        viewer = get_current_user(request)
+        return replay.get_omniscient_replay(tournament_id, viewer=viewer)
+
+    @app.post("/api/dev/scheduler/pause", response_model=SchedulerStatus)
+    def pause_scheduler(
+        request: Request,
+        payload: SchedulerPauseRequest | None = None,
+    ) -> SchedulerStatus:
+        require_developer(request)
+        reason = payload.reason if payload is not None else None
+        return scheduler.pause(reason)
+
+    @app.post("/api/dev/scheduler/resume", response_model=SchedulerStatus)
+    def resume_scheduler(request: Request) -> SchedulerStatus:
+        require_developer(request)
+        return scheduler.resume()
+
+    @app.post("/api/dev/scheduler/trigger", response_model=SchedulerTriggerResponse)
+    async def trigger_scheduler(
+        request: Request,
+        payload: SchedulerTriggerRequest | None = None,
+    ) -> SchedulerTriggerResponse:
+        require_developer(request)
+        seed = payload.seed if payload is not None else None
+        outcome = await scheduler.trigger_once(seed=seed)
+        return SchedulerTriggerResponse(
+            tournament_id=outcome.tournament_id,
+            status=outcome.status,
+            seed=outcome.seed,
+            error_message=outcome.error_message,
+            is_spending_cap=outcome.is_spending_cap,
+            scheduler=scheduler.get_status(),
+        )
 
     return app
 

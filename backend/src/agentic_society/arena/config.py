@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Literal
 
 from agentic_society.cli import detect_default_base_dir, parse_dotenv
+from agentic_society.llm import DEFAULT_GEMINI_MODEL
 from agentic_society.models import (
     parse_decay_rate,
     parse_positive_money,
@@ -43,6 +44,13 @@ class ArenaConfig:
     trust_proxy_headers: bool = False
     dev_username: str | None = None
     dev_password: str | None = None
+    # Server-side periodic tournament scheduler & LLM runner settings (Spec 013)
+    scheduler_enabled: bool = True
+    tournament_interval_minutes: int = 60
+    max_live_matches_per_day: int = 12
+    gemini_api_key: str | None = None
+    gemini_model: str = DEFAULT_GEMINI_MODEL
+    interaction_delay_sec: float = 3.0
     # Tournament economy parameters (single source of truth for /api/arena/info)
     agents_per_tournament: int = 6
     num_rounds: int = 2
@@ -72,6 +80,16 @@ def _parse_positive_int(raw: str, name: str, *, minimum: int = 1) -> int:
         raise ValueError(f"Invalid integer for {name}: {raw!r}.") from exc
     if value < minimum:
         raise ValueError(f"{name} must be >= {minimum}, got {value}.")
+    return value
+
+
+def _parse_non_negative_float(raw: str, name: str) -> float:
+    try:
+        value = float(raw.strip())
+    except ValueError as exc:
+        raise ValueError(f"Invalid float for {name}: {raw!r}.") from exc
+    if value < 0.0:
+        raise ValueError(f"{name} must be >= 0.0, got {value}.")
     return value
 
 
@@ -125,6 +143,10 @@ def load_arena_config(
         raw = get_val(key)
         return default if raw is None else _parse_bool(raw, key)
 
+    def opt_float(key: str, default: float) -> float:
+        raw = get_val(key)
+        return default if raw is None else _parse_non_negative_float(raw, key)
+
     initial_balance = (
         parse_positive_money(get_val("INITIAL_BALANCE"))
         if get_val("INITIAL_BALANCE") is not None
@@ -166,6 +188,12 @@ def load_arena_config(
         trust_proxy_headers=opt_bool("ARENA_TRUST_PROXY_HEADERS", False),
         dev_username=get_val("ARENA_DEV_USERNAME"),
         dev_password=get_val("ARENA_DEV_PASSWORD"),
+        scheduler_enabled=opt_bool("ARENA_SCHEDULER_ENABLED", True),
+        tournament_interval_minutes=opt_int("ARENA_TOURNAMENT_INTERVAL_MINUTES", 60, minimum=1),
+        max_live_matches_per_day=opt_int("ARENA_MAX_LIVE_MATCHES_PER_DAY", 12, minimum=1),
+        gemini_api_key=get_val("GEMINI_API_KEY"),
+        gemini_model=get_val("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL,
+        interaction_delay_sec=opt_float("INTERACTION_DELAY_SEC", 3.0),
         agents_per_tournament=opt_int("ARENA_AGENTS_PER_TOURNAMENT", 6, minimum=2),
         num_rounds=opt_int("NUM_ROUNDS", 2, minimum=1),
         interactions_per_encounter=opt_int("INTERACTIONS_PER_ENCOUNTER", 6, minimum=1),
