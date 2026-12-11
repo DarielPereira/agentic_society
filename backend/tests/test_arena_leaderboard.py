@@ -295,3 +295,22 @@ def test_leaderboard_tie_breakers_min_matches_and_active_only(tmp_path: Path) ->
     service.update_agent_status(b.id, status="retired", actor=owner)
     assert [e.agent_id for e in service.get_leaderboard(active_only=False).entries] == [b.id, a.id]
     assert [e.agent_id for e in service.get_leaderboard(active_only=True).entries] == [a.id]
+
+
+def test_agent_prompt_preview_contains_verbatim_sections_and_tools(tmp_path: Path) -> None:
+    config_dir = tmp_path / "config"
+    config_dir.mkdir(parents=True)
+    (config_dir / "goal.md").write_text(
+        "# Global Tournament Rules & Objective\nTest goal.", encoding="utf-8"
+    )
+    _, _, service = _setup_arena(tmp_path)
+
+    preview = service.get_agent_prompt_preview()
+    assert "# Global Tournament Rules & Objective" in preview.interaction_system_regular
+    assert "Role: Regular." in preview.interaction_system_regular
+    assert "Role: Doubler." in preview.interaction_system_doubler
+    assert "FINAL STEP" in preview.interaction_system_doubler
+    assert "<user_strategy>" in preview.interaction_user_template
+    assert "{{YOUR_STRATEGY_PROMPT}}" in preview.interaction_user_template
+    assert "update_beliefs" in preview.reflection_system_template
+    assert set(preview.tools.keys()) == {"take_turn", "speak", "update_beliefs"}

@@ -21,6 +21,7 @@ from agentic_society.arena.errors import (
 from agentic_society.arena.icons import is_valid_icon_id
 from agentic_society.arena.models import (
     AgentDetail,
+    AgentPromptPreviewResponse,
     AgentStats,
     AgentStatus,
     AgentSummary,
@@ -33,7 +34,9 @@ from agentic_society.arena.models import (
     LeaderboardResponse,
     SchedulerStatus,
 )
-from agentic_society.models import CENT
+from agentic_society.llm import get_agent_tool_schemas
+from agentic_society.models import CENT, AgentRole
+from agentic_society.prompts import build_belief_reflection_prompt, build_interaction_prompt
 
 _AGENT_NAME_RE = re.compile(r"^[A-Za-z0-9 _-]{3,24}$")
 
@@ -713,4 +716,147 @@ class ArenaService:
                 completed_tournaments=completed_tournaments,
             ),
             scheduler=scheduler,
+        )
+
+    def get_agent_prompt_preview(self) -> AgentPromptPreviewResponse:
+        """Assemble verbatim prompt templates with explicit dynamic placeholders and exact tools."""
+        cfg = self._config
+        goal_path = cfg.config_dir / "goal.md"
+        goal_text = (
+            goal_path.read_text(encoding="utf-8").strip()
+            if goal_path.is_file()
+            else "# Global Tournament Rules & Objective\n{{GLOBAL_GOAL_RULES}}"
+        )
+
+        roster_ids = [f"agent_{i}" for i in range(1, cfg.agents_per_tournament + 1)]
+        agent_names = {
+            "agent_1": "{{YOUR_AGENT_NAME}}",
+            "agent_2": "{{COUNTERPARTY_NAME}}",
+            **{
+                f"agent_{i}": f"{{{{OPPONENT_{i}}}}}"
+                for i in range(3, cfg.agents_per_tournament + 1)
+            },
+        }
+        encounters_per_round = cfg.agents_per_tournament * (cfg.agents_per_tournament - 1) // 2
+
+        bank_placeholder = (
+            "{{LIVE_BANK_REPORT: your current Initial Balance, Received Balance, Total Balance, "
+            "idle-decay projection, and verified transfers involving you}}"
+        )
+        belief_placeholder = (
+            "{{SUBJECTIVE_BELIEF_GRAPH:\n"
+            "  ### Verified Ledger Relations (Bank Ground Truth)\n"
+            "  ### Subjective Opponent Beliefs (trust, suspected_role, note)\n"
+            "  ### Attributed Claims & Rumors (Unverified Dialogue)\n"
+            "  ### Strategic Plan\n"
+            "}}"
+        )
+        strategy_placeholder = "{{YOUR_STRATEGY_PROMPT}}"
+
+        interaction_regular = build_interaction_prompt(
+            goal_text=goal_text,
+            active_agent="agent_1",
+            counterparty="agent_2",
+            turn=1,
+            num_turns=cfg.num_rounds,
+            encounter=1,
+            encounters_per_round=encounters_per_round,
+            step=1,
+            interactions_per_turn=cfg.interactions_per_encounter,
+            bank_report=bank_placeholder,
+            memory_text=belief_placeholder,
+            user_strategy=strategy_placeholder,
+            current_turn=[],
+            agent_names=agent_names,
+            roster=roster_ids,
+            agent_role=AgentRole.REGULAR,
+            num_doublers=cfg.num_doublers,
+            uncertain_doubler=cfg.uncertain_doubler,
+            doubler_initial_balance=cfg.doubler_initial_balance,
+            transfer_fee_rate=cfg.transfer_fee_rate,
+            idle_decay_rate=cfg.idle_decay_rate,
+            loser_redistribution=cfg.loser_redistribution,
+        )
+        interaction_doubler = build_interaction_prompt(
+            goal_text=goal_text,
+            active_agent="agent_1",
+            counterparty="agent_2",
+            turn=1,
+            num_turns=cfg.num_rounds,
+            encounter=1,
+            encounters_per_round=encounters_per_round,
+            step=cfg.interactions_per_encounter,
+            interactions_per_turn=cfg.interactions_per_encounter,
+            bank_report=bank_placeholder,
+            memory_text=belief_placeholder,
+            user_strategy=strategy_placeholder,
+            current_turn=[],
+            agent_names=agent_names,
+            roster=roster_ids,
+            agent_role=AgentRole.DOUBLER,
+            num_doublers=cfg.num_doublers,
+            uncertain_doubler=cfg.uncertain_doubler,
+            doubler_initial_balance=cfg.doubler_initial_balance,
+            transfer_fee_rate=cfg.transfer_fee_rate,
+            idle_decay_rate=cfg.idle_decay_rate,
+            loser_redistribution=cfg.loser_redistribution,
+        )
+
+        # Replace static "No interactions yet..." with explicit transcript placeholder
+        user_template = interaction_regular.user_content.replace(
+            "No interactions yet in this encounter.",
+            "{{CURRENT_ENCOUNTER_TRANSCRIPT: for each step so far, a deterministic "
+            "[BANK] line ('[BANK] <sender> transferred $<amount> to <recipient>.' or "
+            "'[BANK] No transfer executed.') followed by [Step k | Speaker]: <public_message>}}",
+        )
+        regular_system = interaction_regular.system_instruction.replace(
+            f"Round 1 of {cfg.num_rounds}, Encounter 1 of {encounters_per_round}, "
+            f"Step 1 of {cfg.interactions_per_encounter}",
+            f"Round {{{{ROUND}}}} of {cfg.num_rounds}, "
+            f"Encounter {{{{ENCOUNTER}}}} of {encounters_per_round}, "
+            f"Step {{{{STEP}}}} of {cfg.interactions_per_encounter}",
+        )
+        doubler_system = interaction_doubler.system_instruction.replace(
+            f"Round 1 of {cfg.num_rounds}, Encounter 1 of {encounters_per_round}, "
+            f"Step {cfg.interactions_per_encounter} of {cfg.interactions_per_encounter}",
+            f"Round {{{{ROUND}}}} of {cfg.num_rounds}, "
+            f"Encounter {{{{ENCOUNTER}}}} of {encounters_per_round}, "
+            f"Step {cfg.interactions_per_encounter} of {cfg.interactions_per_encounter} "
+            "(shown with FINAL STEP notice)",
+        )
+
+        reflection_prompt = build_belief_reflection_prompt(
+            active_agent="agent_1",
+            counterparty="agent_2",
+            turn=1,
+            encounter=1,
+            rendered_belief_graph=belief_placeholder,
+            bank_report=bank_placeholder,
+            user_strategy=strategy_placeholder,
+            completed_encounter=[],
+            agent_names=agent_names,
+            roster=roster_ids,
+            agent_role=AgentRole.REGULAR,
+            num_doublers=cfg.num_doublers,
+            uncertain_doubler=cfg.uncertain_doubler,
+            doubler_initial_balance=cfg.doubler_initial_balance,
+        )
+        reflection_system = reflection_prompt.system_instruction.replace(
+            "End of Round 1, Encounter 1.",
+            "End of Round {{ROUND}}, Encounter {{ENCOUNTER}}.",
+        )
+        reflection_user = reflection_prompt.user_content.replace(
+            "No interactions occurred in this encounter.",
+            "{{COMPLETED_ENCOUNTER_TRANSCRIPT: deterministic [BANK] lines, YOUR OWN "
+            "[Step k | YOUR PRIVATE THOUGHT] lines (never opponent thoughts), and "
+            "[Step k | Speaker]: <public_message>}}",
+        )
+
+        return AgentPromptPreviewResponse(
+            interaction_system_regular=regular_system,
+            interaction_system_doubler=doubler_system,
+            interaction_user_template=user_template,
+            reflection_system_template=reflection_system,
+            reflection_user_template=reflection_user,
+            tools=get_agent_tool_schemas(),
         )

@@ -221,6 +221,17 @@ class ArenaInfoResponse(BaseModel):
     scheduler: SchedulerStatus | None = None
 
 
+class AgentPromptPreviewResponse(BaseModel):
+    """Verbatim prompt templates and exact tool schemas sent to an agent during a tournament."""
+
+    interaction_system_regular: str
+    interaction_system_doubler: str
+    interaction_user_template: str
+    reflection_system_template: str
+    reflection_user_template: str
+    tools: dict[str, dict[str, object]]
+
+
 class TournamentParticipantSummary(BaseModel):
     """Per-participant standing and visibility-gated role/POV metadata."""
 
