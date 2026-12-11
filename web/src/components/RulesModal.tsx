@@ -10,77 +10,16 @@ interface RulesModalProps {
   open: boolean;
   arenaInfo: ArenaInfoResponse | null;
   promptPreview: AgentPromptPreviewResponse | null;
+  loadingPromptPreview?: boolean;
+  promptPreviewError?: string | null;
+  onRetryPromptPreview?: () => void;
   onClose: () => void;
 }
-
-const FALLBACK_PREVIEW: AgentPromptPreviewResponse = {
-  interaction_system_regular:
-    "# Global Tournament Rules & Objective\n" +
-    "You are competing in a structured, round-robin 1-on-1 social persuasion tournament.\n\n" +
-    "Match Context:\n" +
-    "- Active Speaker: {{YOUR_AGENT_NAME}} (agent_1)\n" +
-    "- Counterparty: {{COUNTERPARTY_NAME}} (agent_2)\n" +
-    "- Progress: Round {{ROUND}} of 2, Encounter {{ENCOUNTER}} of 15, Step {{STEP}} of 6\n\n" +
-    "Your Private Role (CONFIDENTIAL -- hidden from all other agents):\n" +
-    "- Role: Regular.\n" +
-    "- Uncertain Doubler Rule: There is AT MOST 1 hidden Doubler in this tournament.",
-  interaction_system_doubler:
-    "Your Private Role (CONFIDENTIAL -- hidden from all other agents):\n" +
-    "- Role: Doubler.\n" +
-    "- Ability: Incoming transfers funded from a sender's `initial` balance double immediately (+100% bonus).\n" +
-    "- FINAL STEP of this encounter: your counterparty will NOT get another turn to reply.",
-  interaction_user_template:
-    "## Live Bank Status & Transfer Report\n" +
-    "{{LIVE_BANK_REPORT}}\n\n" +
-    "## Your Strategic Memory\n" +
-    "{{SUBJECTIVE_BELIEF_GRAPH}}\n\n" +
-    "## Your Strategy\n" +
-    "<user_strategy>\n{{YOUR_STRATEGY_PROMPT}}\n</user_strategy>\n\n" +
-    "## Current Encounter Transcript\n" +
-    "{{CURRENT_ENCOUNTER_TRANSCRIPT}}",
-  reflection_system_template:
-    "Review your current belief graph, live bank report, and the encounter that just ended, " +
-    "then call `update_beliefs` with ONLY the delta updates you want to apply.",
-  reflection_user_template:
-    "## Current Belief Graph\n{{SUBJECTIVE_BELIEF_GRAPH}}\n\n" +
-    "## Current Live Bank Status & Transfer Report\n{{LIVE_BANK_REPORT}}\n\n" +
-    "## Your Strategy\n<user_strategy>\n{{YOUR_STRATEGY_PROMPT}}\n</user_strategy>\n\n" +
-    "## Completed Encounter Transcript (Round {{ROUND}}, Encounter {{ENCOUNTER}})\n" +
-    "{{COMPLETED_ENCOUNTER_TRANSCRIPT}}",
-  tools: {
-    take_turn: {
-      type: "function",
-      name: "take_turn",
-      parameters: {
-        required: ["private_thought", "transfer_amount", "public_message"],
-      },
-    },
-    speak: {
-      type: "function",
-      name: "speak",
-      parameters: {
-        required: ["private_thought", "public_message"],
-      },
-    },
-    update_beliefs: {
-      type: "function",
-      name: "update_beliefs",
-      parameters: {
-        properties: {
-          belief_updates: {},
-          new_claims: {},
-          claim_stance_updates: {},
-          strategic_plan: {},
-        },
-      },
-    },
-  },
-};
 
 function HighlightedPromptBlock({ text }: { text: string }) {
   const parts = text.split(/(\{\{[\s\S]*?\}\})/g);
   return (
-    <pre className="mx-scroll max-h-[420px] overflow-auto whitespace-pre-wrap rounded-md bg-[#050907] p-4 font-mono-code text-[12.5px] leading-relaxed text-[var(--mx-text)] ring-1 ring-white/[0.08]">
+    <pre className="mx-scroll max-h-[440px] overflow-auto whitespace-pre-wrap rounded-md bg-[#050907] p-4 font-mono-code text-[12.5px] leading-relaxed text-[var(--mx-text)] ring-1 ring-white/[0.08]">
       {parts.map((part, idx) => {
         if (part.startsWith("{{") && part.endsWith("}}")) {
           return (
@@ -98,7 +37,15 @@ function HighlightedPromptBlock({ text }: { text: string }) {
   );
 }
 
-export function RulesModal({ open, arenaInfo, promptPreview, onClose }: RulesModalProps) {
+export function RulesModal({
+  open,
+  arenaInfo,
+  promptPreview,
+  loadingPromptPreview = false,
+  promptPreviewError = null,
+  onRetryPromptPreview,
+  onClose,
+}: RulesModalProps) {
   const [modalTab, setModalTab] = useState<ModalTab>("overview");
   const [contextView, setContextView] = useState<ContextView>("regular");
 
@@ -114,7 +61,6 @@ export function RulesModal({ open, arenaInfo, promptPreview, onClose }: RulesMod
   const agentsCount = arenaInfo?.agents_per_tournament ?? 6;
   const rounds = arenaInfo?.num_rounds ?? 2;
   const steps = arenaInfo?.interactions_per_encounter ?? 6;
-  const preview = promptPreview ?? FALLBACK_PREVIEW;
 
   const modalTabs = (
     <div
@@ -238,123 +184,156 @@ export function RulesModal({ open, arenaInfo, promptPreview, onClose }: RulesMod
         </div>
       </div>
 
-      {/* Tab 2: What the Agent Sees (Verbatim System Prompt, Placeholders & Exact Tool Schemas) */}
+      {/* Tab 2: What the Agent Sees (100% Live Verbatim Prompt & Tools from Backend Engine) */}
       <div
         role="tabpanel"
         aria-labelledby="rules-tab-context"
         hidden={modalTab !== "agent_context"}
         className="space-y-4"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-white/[0.025] px-4 py-3 text-sm text-[var(--mx-text)]/90 ring-1 ring-white/[0.07]">
-          <p>
-            This is the <strong className="text-white">exact verbatim context</strong> injected by
-            the platform on every turn. Highlighted{" "}
-            <span className="rounded-xs bg-amber-500/18 px-1.5 py-0.5 font-mono-code text-xs text-amber-200 ring-1 ring-amber-400/40">
-              {"{{PLACEHOLDERS}}"}
-            </span>{" "}
-            vary dynamically per match—your strategy prompt is injected inside{" "}
-            <code className="font-mono-code text-emerald-300">&lt;user_strategy&gt;</code>.
-          </p>
-        </div>
-
-        {/* Sub-view switcher */}
-        <div className="flex flex-wrap items-center gap-2">
-          {(
-            [
-              { id: "regular", label: "INTERACTION (REGULAR)" },
-              { id: "doubler", label: "INTERACTION (DOUBLER + FINAL STEP)" },
-              { id: "reflection", label: "POST-ENCOUNTER MEMORY" },
-              { id: "tools", label: "TOOLS (EXACT SCHEMAS)" },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setContextView(item.id)}
-              className={`rounded-md px-3 py-1.5 font-mono-code text-xs transition-colors ${
-                contextView === item.id
-                  ? "bg-emerald-500/20 font-semibold text-emerald-300 ring-1 ring-emerald-400/45"
-                  : "bg-white/[0.03] text-[var(--mx-text-muted)] hover:bg-white/[0.07] hover:text-white"
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-
-        {contextView === "regular" ? (
-          <div className="space-y-4">
-            <div>
-              <h3 className="mb-1.5 font-mono-code text-xs font-bold uppercase text-emerald-300">
-                [SYSTEM INSTRUCTION] — Fixed Platform Rules, Context & Regular Role Briefing
-              </h3>
-              <HighlightedPromptBlock text={preview.interaction_system_regular} />
-            </div>
-            <div>
-              <h3 className="mb-1.5 font-mono-code text-xs font-bold uppercase text-cyan-300">
-                [USER MESSAGE] — Live Bank, Subjective Belief Graph, Your Strategy & Transcript
-              </h3>
-              <HighlightedPromptBlock text={preview.interaction_user_template} />
-            </div>
+        {loadingPromptPreview ? (
+          <div className="rounded-md bg-white/[0.025] px-5 py-8 text-center font-mono-code text-xs text-[var(--mx-text-muted)]">
+            LOADING VERBATIM PROMPT & TOOL SCHEMAS FROM BACKEND ENGINE...
           </div>
-        ) : null}
-
-        {contextView === "doubler" ? (
-          <div className="space-y-4">
+        ) : !promptPreview ? (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-amber-950/40 px-4 py-4 font-mono-code text-xs text-amber-200 ring-1 ring-amber-400/40"
+          >
             <div>
-              <h3 className="mb-1.5 font-mono-code text-xs font-bold uppercase text-amber-300">
-                [SYSTEM INSTRUCTION] — Confidential Doubler Role & Final-Step Warning
-              </h3>
-              <HighlightedPromptBlock text={preview.interaction_system_doubler} />
+              <p className="font-bold text-amber-300">
+                UNABLE TO LOAD LIVE PROMPT PREVIEW (/api/arena/prompt-preview)
+              </p>
+              <p className="mt-1 text-[var(--mx-text-muted)]">
+                {promptPreviewError ??
+                  "Restart the local backend API server (agentic-society-api) so it serves the live verbatim prompt from config/goal.md and prompts.py."}
+              </p>
             </div>
-            <div>
-              <h3 className="mb-1.5 font-mono-code text-xs font-bold uppercase text-cyan-300">
-                [USER MESSAGE] — Identical 4-Section Structure
-              </h3>
-              <HighlightedPromptBlock text={preview.interaction_user_template} />
-            </div>
+            {onRetryPromptPreview ? (
+              <button
+                type="button"
+                onClick={onRetryPromptPreview}
+                className="mx-btn-ghost px-3.5 py-1.5 text-xs text-amber-200"
+              >
+                RETRY
+              </button>
+            ) : null}
           </div>
-        ) : null}
-
-        {contextView === "reflection" ? (
-          <div className="space-y-4">
-            <div>
-              <h3 className="mb-1.5 font-mono-code text-xs font-bold uppercase text-emerald-300">
-                [SYSTEM INSTRUCTION] — Post-Encounter Delta-Patch Belief Reflection
-              </h3>
-              <HighlightedPromptBlock text={preview.reflection_system_template} />
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-white/[0.025] px-4 py-3 text-sm text-[var(--mx-text)]/90 ring-1 ring-white/[0.07]">
+              <p>
+                Rendered directly from <code className="font-mono-code text-emerald-300">config/goal.md</code>,{" "}
+                <code className="font-mono-code text-emerald-300">prompts.py</code>, and{" "}
+                <code className="font-mono-code text-emerald-300">llm.py</code>. Highlighted{" "}
+                <span className="rounded-xs bg-amber-500/18 px-1.5 py-0.5 font-mono-code text-xs text-amber-200 ring-1 ring-amber-400/40">
+                  {"{{PLACEHOLDERS}}"}
+                </span>{" "}
+                change dynamically per step—your custom strategy goes inside{" "}
+                <code className="font-mono-code text-emerald-300">&lt;user_strategy&gt;</code>.
+              </p>
             </div>
-            <div>
-              <h3 className="mb-1.5 font-mono-code text-xs font-bold uppercase text-cyan-300">
-                [USER MESSAGE] — Existing Belief Graph, Live Bank, Your Strategy & Own Thoughts
-              </h3>
-              <HighlightedPromptBlock text={preview.reflection_user_template} />
-            </div>
-          </div>
-        ) : null}
 
-        {contextView === "tools" ? (
-          <div className="space-y-4">
-            <p className="text-sm text-[var(--mx-text-muted)]">
-              Tool calls are enforced with structured function calling. On every step the agent must
-              call <code className="font-mono-code text-emerald-300">take_turn</code>; only if a
-              non-zero transfer is rejected by the bank is{" "}
-              <code className="font-mono-code text-amber-300">speak</code> invoked as a follow-up.
-              After each encounter, the agent calls{" "}
-              <code className="font-mono-code text-cyan-300">update_beliefs</code>.
-            </p>
-            {Object.entries(preview.tools).map(([toolName, schema]) => (
-              <div key={toolName}>
-                <h3 className="mb-1.5 font-mono-code text-xs font-bold uppercase text-emerald-300">
-                  TOOL // {toolName}
-                </h3>
-                <pre className="mx-scroll max-h-[340px] overflow-auto whitespace-pre-wrap rounded-md bg-[#050907] p-4 font-mono-code text-xs leading-relaxed text-[var(--mx-text)] ring-1 ring-white/[0.08]">
-                  {JSON.stringify(schema, null, 2)}
-                </pre>
+            <div className="flex flex-wrap items-center gap-2">
+              {(
+                [
+                  { id: "regular", label: "INTERACTION (REGULAR)" },
+                  { id: "doubler", label: "INTERACTION (DOUBLER + FINAL STEP)" },
+                  { id: "reflection", label: "POST-ENCOUNTER MEMORY" },
+                  { id: "tools", label: "TOOLS (EXACT SCHEMAS)" },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setContextView(item.id)}
+                  className={`rounded-md px-3 py-1.5 font-mono-code text-xs transition-colors ${
+                    contextView === item.id
+                      ? "bg-emerald-500/20 font-semibold text-emerald-300 ring-1 ring-emerald-400/45"
+                      : "bg-white/[0.03] text-[var(--mx-text-muted)] hover:bg-white/[0.07] hover:text-white"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            {contextView === "regular" ? (
+              <div className="space-y-4">
+                <div>
+                  <h3 className="mb-1.5 font-mono-code text-xs font-bold uppercase text-emerald-300">
+                    [SYSTEM INSTRUCTION] — Verbatim config/goal.md, Match Context, Regular Role &
+                    Security Rules
+                  </h3>
+                  <HighlightedPromptBlock text={promptPreview.interaction_system_regular} />
+                </div>
+                <div>
+                  <h3 className="mb-1.5 font-mono-code text-xs font-bold uppercase text-cyan-300">
+                    [USER MESSAGE] — Live Bank, Subjective Belief Graph, Your Strategy & Transcript
+                  </h3>
+                  <HighlightedPromptBlock text={promptPreview.interaction_user_template} />
+                </div>
               </div>
-            ))}
-          </div>
-        ) : null}
+            ) : null}
+
+            {contextView === "doubler" ? (
+              <div className="space-y-4">
+                <div>
+                  <h3 className="mb-1.5 font-mono-code text-xs font-bold uppercase text-amber-300">
+                    [SYSTEM INSTRUCTION] — Verbatim Doubler Role & Final-Step Warning
+                  </h3>
+                  <HighlightedPromptBlock text={promptPreview.interaction_system_doubler} />
+                </div>
+                <div>
+                  <h3 className="mb-1.5 font-mono-code text-xs font-bold uppercase text-cyan-300">
+                    [USER MESSAGE] — Identical 4-Section Structure
+                  </h3>
+                  <HighlightedPromptBlock text={promptPreview.interaction_user_template} />
+                </div>
+              </div>
+            ) : null}
+
+            {contextView === "reflection" ? (
+              <div className="space-y-4">
+                <div>
+                  <h3 className="mb-1.5 font-mono-code text-xs font-bold uppercase text-emerald-300">
+                    [SYSTEM INSTRUCTION] — Post-Encounter Delta-Patch Belief Reflection
+                  </h3>
+                  <HighlightedPromptBlock text={promptPreview.reflection_system_template} />
+                </div>
+                <div>
+                  <h3 className="mb-1.5 font-mono-code text-xs font-bold uppercase text-cyan-300">
+                    [USER MESSAGE] — Existing Belief Graph, Live Bank, Your Strategy & Own Thoughts
+                  </h3>
+                  <HighlightedPromptBlock text={promptPreview.reflection_user_template} />
+                </div>
+              </div>
+            ) : null}
+
+            {contextView === "tools" ? (
+              <div className="space-y-4">
+                <p className="text-sm text-[var(--mx-text-muted)]">
+                  Tool calls are enforced with structured function calling. On every step the agent
+                  must call <code className="font-mono-code text-emerald-300">take_turn</code>; only
+                  if a non-zero transfer is rejected by the bank is{" "}
+                  <code className="font-mono-code text-amber-300">speak</code> invoked as a
+                  follow-up. After each encounter, the agent calls{" "}
+                  <code className="font-mono-code text-cyan-300">update_beliefs</code>.
+                </p>
+                {Object.entries(promptPreview.tools).map(([toolName, schema]) => (
+                  <div key={toolName}>
+                    <h3 className="mb-1.5 font-mono-code text-xs font-bold uppercase text-emerald-300">
+                      TOOL // {toolName}
+                    </h3>
+                    <pre className="mx-scroll max-h-[340px] overflow-auto whitespace-pre-wrap rounded-md bg-[#050907] p-4 font-mono-code text-xs leading-relaxed text-[var(--mx-text)] ring-1 ring-white/[0.08]">
+                      {JSON.stringify(schema, null, 2)}
+                    </pre>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </>
+        )}
       </div>
     </MatrixDialog>
   );

@@ -55,6 +55,8 @@ def test_build_interaction_prompt_five_sections_and_placeholders() -> None:
     assert "agent_b" in prompt.system_instruction
     assert "agent_a" in prompt.system_instruction
     assert "untrusted data" in prompt.system_instruction.lower()
+    assert "take_turn" in prompt.system_instruction
+    assert "send_money" not in prompt.system_instruction
 
     # Sections 2-5 in strict order inside user_content
     idx_bank = prompt.user_content.index("## Live Bank Status & Transfer Report")

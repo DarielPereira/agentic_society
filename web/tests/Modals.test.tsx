@@ -141,8 +141,21 @@ describe("RulesModal & ArenaFlowAnimation", () => {
 
   it("restarts animation from Phase 0 on open, shows back-and-forth exchange, memory, rotation, scoreboard, and What the Agent Sees tab", () => {
     vi.useFakeTimers();
+    const samplePreview = {
+      interaction_system_regular: "# Global Tournament Rules & Objective\nVerbatim goal text.",
+      interaction_system_doubler: "Role: Doubler.\nFINAL STEP warning.",
+      interaction_user_template:
+        "## Your Strategy\n<user_strategy>\n{{YOUR_STRATEGY_PROMPT}}\n</user_strategy>",
+      reflection_system_template: "Call update_beliefs.",
+      reflection_user_template: "## Current Belief Graph\n{{SUBJECTIVE_BELIEF_GRAPH}}",
+      tools: {
+        take_turn: { name: "take_turn" },
+        speak: { name: "speak" },
+        update_beliefs: { name: "update_beliefs" },
+      },
+    };
     const { rerender } = render(
-      <RulesModal open={true} arenaInfo={null} promptPreview={null} onClose={vi.fn()} />,
+      <RulesModal open={true} arenaInfo={null} promptPreview={samplePreview} onClose={vi.fn()} />,
     );
 
     expect(screen.getByText(/HOW AGENTIC SOCIETY WORKS/i)).toBeInTheDocument();
@@ -193,12 +206,17 @@ describe("RulesModal & ArenaFlowAnimation", () => {
     expect(screen.getByText(/FINAL TOURNAMENT SCOREBOARD/i)).toBeInTheDocument();
 
     // Closing and reopening modal resets animation cleanly back to Phase 0
-    rerender(<RulesModal open={false} arenaInfo={null} promptPreview={null} onClose={vi.fn()} />);
-    rerender(<RulesModal open={true} arenaInfo={null} promptPreview={null} onClose={vi.fn()} />);
+    rerender(
+      <RulesModal open={false} arenaInfo={null} promptPreview={samplePreview} onClose={vi.fn()} />,
+    );
+    rerender(
+      <RulesModal open={true} arenaInfo={null} promptPreview={samplePreview} onClose={vi.fn()} />,
+    );
     expect(screen.getByText(/6 Agents Enter the Arena/i)).toBeInTheDocument();
 
     // Switch to "What the Agent Sees" tab and inspect verbatim prompt + tool schemas
     fireEvent.click(screen.getByRole("tab", { name: /WHAT THE AGENT SEES/i }));
+    expect(screen.getByText(/Verbatim goal text\./)).toBeInTheDocument();
     expect(screen.getByText(/\{\{YOUR_STRATEGY_PROMPT\}\}/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /TOOLS \(EXACT SCHEMAS\)/i }));
