@@ -308,6 +308,7 @@ def test_agent_prompt_preview_contains_verbatim_sections_and_tools(tmp_path: Pat
     preview = service.get_agent_prompt_preview()
     assert "# Global Tournament Rules & Objective" in preview.interaction_system_regular
     assert "Role: Regular." in preview.interaction_system_regular
+    assert "FINAL STEP" in preview.interaction_system_regular
     assert "Role: Doubler." in preview.interaction_system_doubler
     assert "FINAL STEP" in preview.interaction_system_doubler
     assert "<user_strategy>" in preview.interaction_user_template

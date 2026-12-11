@@ -102,7 +102,7 @@ export function MatrixDialog({
       {...dialogAttrs}
     >
       <div className="shrink-0 border-b border-white/[0.08] bg-white/[0.02]">
-        <div className="flex items-start justify-between gap-4 px-6 py-4">
+        <div className="flex items-start justify-between gap-4 px-6 py-3">
           <div>
             <h1
               id={titleId}
@@ -111,7 +111,7 @@ export function MatrixDialog({
               {title}
             </h1>
             {subtitle ? (
-              <p className="mt-1 text-sm text-[var(--mx-text-muted)]">{subtitle}</p>
+              <p className="mt-0.5 text-sm text-[var(--mx-text-muted)]">{subtitle}</p>
             ) : null}
           </div>
           <button
@@ -125,7 +125,7 @@ export function MatrixDialog({
         </div>
         {headerExtra ? <div className="px-6">{headerExtra}</div> : null}
       </div>
-      <div className="mx-scroll overflow-y-auto px-6 py-5">{children}</div>
+      <div className="mx-scroll overflow-y-auto px-6 py-4">{children}</div>
     </dialog>
   );
 }
