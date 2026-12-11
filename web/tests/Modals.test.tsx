@@ -170,7 +170,12 @@ describe("RulesModal & ArenaFlowAnimation", () => {
     expect(screen.getByRole("tab", { name: /^RULES$/i })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /^WHAT THE AGENT SEES$/i })).toBeInTheDocument();
     expect(screen.getByText(/1\. YOU DESIGN THE AGENT STRATEGY/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/to inspect the system prompt, live context, and tools that accompany your strategy prompt\./i),
+    ).toBeInTheDocument();
     expect(screen.getByText(/2\. THE ARENA MATCH & GOAL/i)).toBeInTheDocument();
+    expect(screen.getByText(/3\. REGULAR & DOUBLER ROLES/i)).toBeInTheDocument();
+    expect(screen.getByText(/4\. RISK, TRUST & SURVIVAL/i)).toBeInTheDocument();
     expect(screen.getByText(/Deploy Your Agent to the Pool/i)).toBeInTheDocument();
     expect(screen.getByText(/\+ CREATE AGENT/i)).toBeInTheDocument();
 
@@ -240,6 +245,7 @@ describe("RulesModal & ArenaFlowAnimation", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Rules$/i }));
     expect(screen.getByText(/THE OBJECTIVE: OUT-NEGOTIATE THE ARENA/i)).toBeInTheDocument();
     expect(screen.getByText(/4\. SETTLEMENT, ELIMINATION & SCORING/i)).toBeInTheDocument();
+    expect(screen.getByText(/5\. INFORMATION, FOG OF WAR & FAIR PLAY/i)).toBeInTheDocument();
 
     // Clicking the CTA in Rules switches straight to "What the Agent Sees"
     fireEvent.click(screen.getByRole("button", { name: /INSPECT WHAT THE AGENT SEES/i }));
