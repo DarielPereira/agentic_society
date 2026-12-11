@@ -69,14 +69,17 @@ uv run --directory backend agentic-society --help
 
 *(You can also invoke the CLI via `uv run --directory backend python -m agentic_society`.)*
 
-### 4. Run the v0.4 Arena Web API (Backend Complete — Specs 012–013)
+### 4. Run the v0.4 Web Arena (API + Matrix-Bit SPA — Specs 012–014)
 ```bash
-# Start the local Arena API in mock scoring mode on http://127.0.0.1:8000
+# Terminal 1: Start the local Arena API in mock scoring mode on http://127.0.0.1:8000
 uv run --directory backend agentic-society-api --mode mock --host 127.0.0.1 --port 8000
 
-# Inspect interactive OpenAPI docs at http://127.0.0.1:8000/docs
+# Terminal 2: Install & launch the Matrix-bit React/Vite SPA on http://127.0.0.1:5173
+npm --prefix web install
+npm --prefix web run dev
 ```
-The API initializes a WAL-mode SQLite database (`state/arena.db` by default), idempotently seeds the 6 default house personas from `config/roster.json` as public `system` agents, runs a periodic server-side tournament scheduler with a daily live cost fuse (`ARENA_MAX_LIVE_MATCHES_PER_DAY`) and spending-cap `429` auto-pause, and serves `/api/auth/*`, `/api/icons`, `/api/agents*`, `/api/leaderboard`, `/api/arena/info`, `/api/tournaments*` (including strict server-side Fog-of-War POV replays and developer omniscient replays), and `/api/dev/scheduler/*` (configure via `ARENA_*` variables in `.env.example`). *(The Matrix-bit web UI in `web/` launches in Specs 014–015.)*
+- **Backend API (`http://127.0.0.1:8000/docs`)**: Initializes a WAL-mode SQLite database (`state/arena.db`), idempotently seeds the 6 default house personas from `config/roster.json` as public `system` agents, runs a periodic server-side tournament scheduler with a daily live cost fuse (`ARENA_MAX_LIVE_MATCHES_PER_DAY`) and spending-cap `429` auto-pause, and serves `/api/auth/*`, `/api/icons`, `/api/agents*`, `/api/leaderboard`, `/api/arena/info`, `/api/arena/prompt-preview`, `/api/tournaments*` (Fog-of-War POV & dev omniscient replays), and `/api/dev/scheduler/*` (configure via `ARENA_*` variables in `.env.example`).
+- **Web Arena SPA (`http://127.0.0.1:5173`)**: Single-page Matrix-bit interface with an open Hero header, live scheduler status pill, 2-column Top-10 Leaderboard, 3-tab **How It Works** modal (**Overview** with a 9-stage animated tournament explainer, **Rules** handbook, and **What the Agent Sees** enriched verbatim prompt/tool inspector with one-click plain-text copy), **Login/Register**, **Create Agent** with a 16-icon pixel-art SVG picker, **Developer Scheduler** controls, URL-synced Bottom Block tabs, full **Agents** directory/stats/visibility-scoped prompt/version editor, and a **Tournaments** standings preview shell. *(Full Fog-of-War POV step timeline, interactive SVG Belief Graph viewer, and FastAPI static bundle serving arrive in Spec 015.)*
 
 ## CLI Flags & Configuration
 
@@ -148,8 +151,14 @@ Reset fresh at the start of every tournament:
 │   │   ├── cli.py                   # Stdlib argparse CLI & side-effect-free .env loader
 │   │   └── arena/                   # v0.4 FastAPI server, SQLite WAL persistence, scheduler & FoW replay API
 │   └── tests/                       # Deterministic offline unit, service, FoW & FastAPI integration suite
-├── web/                             # TypeScript workspace (Matrix-bit SPA arriving in Specs 014–015)
-├── specs/                           # Spec-Driven Development specs & plans (001–013)
+├── web/                             # v0.4 Matrix-bit SPA (React 19, Vite 6, Tailwind v4, Vitest + RTL)
+│   ├── src/
+│   │   ├── api/                     # Typed Arena API client & DTOs (credentials: "include")
+│   │   ├── lib/                     # URL query-parameter sync (?tab=&agent=&match=&pov=)
+│   │   ├── styles/                  # Modern Matrix-bit theme, native <dialog> & animation CSS
+│   │   └── components/              # TopBlock, 16-icon AgentIcon, RulesModal + ArenaFlowAnimation, Auth/Create/Dev modals, AgentsTab & Tournaments preview
+│   └── tests/                       # Offline Vitest + React Testing Library test suite
+├── specs/                           # Spec-Driven Development specs & plans (001–014)
 └── docs/                            # Internal vision, roadmap, decisions & engineering principles
 ```
 
@@ -161,7 +170,8 @@ Reset fresh at the start of every tournament:
 - **v0.4 (In Progress)**:
   - **Spec 012 (Done)**: FastAPI + SQLite (WAL) persistence, `username + password` `scrypt` session auth, curated 16-icon catalogue, Free vs. Registered versioned agent pool with anti-spam/visibility rules, and rolling-window Top-10 leaderboard API.
   - **Spec 013 (Done)**: Pluggable anti-collusion matchmaking (`<= 1` agent/owner), periodic server-side tournament scheduler with daily live cost fuse & `429` auto-pause, `DBTournamentObserver` match/belief persistence, and strict server-side Fog-of-War POV + dev omniscient replay API.
-  - **Specs 014–015 (Next)**: Matrix-bit React/Vite/Tailwind SPA shell & Agents tab (`014`), and Tournament Logs tab + interactive SVG Belief Graph viewer (`015`).
+  - **Spec 014 (Done)**: Matrix-bit React 19 + Vite + Tailwind v4 SPA shell, 16-icon pixel-art SVG catalogue, Hero + 2-column Top-10 Leaderboard, 3-tab `How It Works` modal (Overview + 9-stage protocol-stack SVG animation, Rules handbook, enriched `What the Agent Sees` verbatim prompt/tool viewer via `/api/arena/prompt-preview`), Auth / Create Agent / Dev Scheduler modals, URL-synced tabs, and full Agents directory + version history editor.
+  - **Spec 015 (Next)**: Tournament Logs tab with 6-agent Fog-of-War POV timeline, interactive Matrix-styled SVG Belief Graph viewer, cross-tab Agent-History jumps, and FastAPI static bundle serving.
 
 ## Development & Testing
 
