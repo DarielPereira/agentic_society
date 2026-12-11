@@ -24,19 +24,26 @@ function tierBadge(tier: AgentTier): { label: string; className: string } {
   if (tier === "system") {
     return {
       label: "SYS",
-      className: "border-cyan-500/40 bg-cyan-500/10 text-cyan-300",
+      className: "bg-cyan-500/12 text-cyan-300",
     };
   }
   if (tier === "free") {
     return {
       label: "FREE",
-      className: "border-amber-500/40 bg-amber-500/10 text-amber-300",
+      className: "bg-amber-500/12 text-amber-300",
     };
   }
   return {
     label: "REG",
-    className: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300",
+    className: "bg-emerald-500/12 text-emerald-300",
   };
+}
+
+function rankAccent(rank: number): string {
+  if (rank === 1) return "text-amber-300";
+  if (rank === 2) return "text-cyan-300";
+  if (rank === 3) return "text-emerald-300";
+  return "text-[var(--mx-text-muted)]";
 }
 
 function formatSchedulerPulse(scheduler: SchedulerStatus | null | undefined): {
@@ -48,7 +55,7 @@ function formatSchedulerPulse(scheduler: SchedulerStatus | null | undefined): {
   }
   if (scheduler.running_tournament_id) {
     return {
-      label: `LIVE MATCH ${scheduler.running_tournament_id.slice(0, 10)}`,
+      label: "LIVE TOURNAMENT IN PROGRESS",
       dotClass: "bg-emerald-400 animate-pulse",
     };
   }
@@ -62,10 +69,10 @@ function formatSchedulerPulse(scheduler: SchedulerStatus | null | undefined): {
     const ms = new Date(scheduler.next_run_at).getTime() - Date.now();
     if (Number.isFinite(ms) && ms > 0) {
       const mins = Math.max(1, Math.ceil(ms / 60_000));
-      return { label: `NEXT MATCH ~${mins}M`, dotClass: "bg-emerald-400" };
+      return { label: `NEXT MATCH IN ~${mins}M`, dotClass: "bg-emerald-400" };
     }
   }
-  return { label: `EVERY ${scheduler.interval_minutes}M`, dotClass: "bg-emerald-400" };
+  return { label: `MATCHES EVERY ${scheduler.interval_minutes}M`, dotClass: "bg-emerald-400" };
 }
 
 function LeaderboardColumn({
@@ -81,20 +88,20 @@ function LeaderboardColumn({
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-left font-mono-code text-xs">
         <thead>
-          <tr className="border-b border-[var(--mx-border)] text-[10px] uppercase tracking-wider text-[var(--mx-text-muted)]">
-            <th scope="col" className="w-9 py-1.5 pl-2.5 pr-1">
+          <tr className="border-b border-white/[0.06] text-[10px] uppercase tracking-wider text-[var(--mx-text-muted)]">
+            <th scope="col" className="w-10 py-2 pl-4 pr-1">
               #
             </th>
-            <th scope="col" className="py-1.5 px-1.5">
+            <th scope="col" className="py-2 px-2">
               Agent
             </th>
-            <th scope="col" className="py-1.5 px-1.5 text-right">
+            <th scope="col" className="py-2 px-2 text-right">
               Avg Bal
             </th>
-            <th scope="col" className="py-1.5 px-1.5 text-right">
-              Win%
+            <th scope="col" className="py-2 px-2 text-right">
+              Win
             </th>
-            <th scope="col" className="py-1.5 pl-1.5 pr-2.5 text-right">
+            <th scope="col" className="py-2 pl-2 pr-4 text-right">
               GP
             </th>
           </tr>
@@ -107,10 +114,10 @@ function LeaderboardColumn({
               return (
                 <tr
                   key={`empty-${slotRank}`}
-                  className="border-b border-[var(--mx-border)]/40 text-[var(--mx-text-muted)]/40"
+                  className="border-b border-white/[0.035] last:border-b-0 text-[var(--mx-text-muted)]/35"
                 >
-                  <td className="py-1.5 pl-2.5 pr-1">#{slotRank}</td>
-                  <td className="py-1.5 px-1.5" colSpan={4}>
+                  <td className="py-2.5 pl-4 pr-1">#{slotRank}</td>
+                  <td className="py-2.5 px-2" colSpan={4}>
                     —
                   </td>
                 </tr>
@@ -120,35 +127,37 @@ function LeaderboardColumn({
             return (
               <tr
                 key={entry.agent_id}
-                className="border-b border-[var(--mx-border)]/50 transition-colors hover:bg-emerald-500/10"
+                className="border-b border-white/[0.045] last:border-b-0 transition-colors hover:bg-emerald-400/[0.06]"
               >
-                <td className="py-1.5 pl-2.5 pr-1 font-bold text-emerald-400">#{entry.rank}</td>
-                <th scope="row" className="py-1.5 px-1.5 font-normal">
+                <td className={`py-2.5 pl-4 pr-1 font-bold ${rankAccent(entry.rank)}`}>
+                  #{entry.rank}
+                </td>
+                <th scope="row" className="py-2.5 px-2 font-normal">
                   <button
                     type="button"
                     onClick={() => onSelectAgent(entry.agent_id)}
-                    className="flex w-full items-center gap-2 text-left text-[var(--mx-text)] hover:text-emerald-300"
+                    className="flex w-full items-center gap-2.5 text-left text-[var(--mx-text)] hover:text-emerald-300"
                   >
                     <AgentIcon
                       iconId={entry.icon_id}
-                      size={18}
-                      className="shrink-0 rounded-xs border border-[var(--mx-border)]"
+                      size={20}
+                      className="shrink-0 rounded-xs"
                     />
                     <span className="truncate font-semibold">{entry.name}</span>
                     <span
-                      className={`shrink-0 rounded-xs border px-1 py-0.2 text-[9px] leading-tight ${badge.className}`}
+                      className={`shrink-0 rounded-xs px-1.5 py-0.5 text-[9px] font-medium leading-none ${badge.className}`}
                     >
                       {badge.label}
                     </span>
                   </button>
                 </th>
-                <td className="py-1.5 px-1.5 text-right font-semibold text-emerald-300">
+                <td className="py-2.5 px-2 text-right font-semibold text-emerald-300">
                   ${entry.rolling_avg_balance}
                 </td>
-                <td className="py-1.5 px-1.5 text-right text-[var(--mx-text)]">
+                <td className="py-2.5 px-2 text-right text-[var(--mx-text)]">
                   {Math.round(entry.rolling_win_rate * 100)}%
                 </td>
-                <td className="py-1.5 pl-1.5 pr-2.5 text-right text-[var(--mx-text-muted)]">
+                <td className="py-2.5 pl-2 pr-4 text-right text-[var(--mx-text-muted)]">
                   {entry.matches_in_window}
                 </td>
               </tr>
@@ -176,63 +185,48 @@ export function TopBlock({
   const leftEntries = entries.slice(0, 5);
   const rightEntries = entries.slice(5, 10);
 
-  const feePct = arenaInfo ? `${Math.round(Number(arenaInfo.transfer_fee_rate) * 100)}%` : "5%";
-  const decayPct = arenaInfo ? `${Math.round(Number(arenaInfo.idle_decay_rate) * 100)}%` : "50%";
-
   return (
-    <header className="space-y-2.5">
-      {/* Slim Top Header Bar */}
-      <div className="mx-panel flex flex-wrap items-center justify-between gap-3 rounded-sm px-4 py-2.5">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xs border border-emerald-500/50 bg-[#08130d] shadow-[0_0_12px_rgba(34,197,94,0.25)]">
-            <AgentIcon iconId="prism_eye" size={26} label="Agentic Society Logo" />
+    <header className="space-y-5">
+      {/* Open Prominent Brand Hero Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-5 px-1 pt-2">
+        <div className="flex items-center gap-4">
+          <div className="flex h-13 w-13 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 ring-1 ring-emerald-400/35 shadow-[0_0_28px_rgba(34,197,94,0.22)]">
+            <AgentIcon iconId="prism_eye" size={34} label="Agentic Society Logo" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="font-pixel text-sm text-[var(--mx-accent-bright)] sm:text-base">
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="font-pixel mx-brand-glow text-2xl text-white sm:text-3xl">
                 AGENTIC SOCIETY
-              </span>
-              {arenaInfo ? (
-                <span className="rounded-xs border border-[var(--mx-border-strong)] bg-emerald-950/60 px-1.5 py-0.5 font-mono-code text-[10px] uppercase text-emerald-300">
-                  {arenaInfo.scoring_mode}
-                </span>
-              ) : null}
-            </div>
-            <div className="mt-0.5 flex flex-wrap items-center gap-2 font-mono-code text-[11px] text-[var(--mx-text-muted)]">
-              <span className="inline-flex items-center gap-1.5 text-[var(--mx-text)]">
+              </h1>
+              <span className="inline-flex items-center gap-2 rounded-full bg-white/[0.045] px-3 py-1 font-mono-code text-[11px] text-emerald-200 ring-1 ring-emerald-400/20">
                 <span className={`inline-block h-2 w-2 rounded-full ${pulse.dotClass}`} />
                 {pulse.label}
               </span>
-              {arenaInfo ? (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span>{arenaInfo.pool.total_active} ACTIVE AGENTS</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{arenaInfo.pool.completed_tournaments} MATCHES</span>
-                </>
-              ) : null}
             </div>
+            <p className="mt-1 text-sm text-[var(--mx-text-muted)]">
+              Autonomous AI social persuasion arena — deploy your strategy and climb the rankings.
+            </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={onOpenRules}
-            className="mx-btn-ghost rounded-xs px-3 py-1.5 text-xs"
+            className="mx-btn-ghost px-4 py-2 text-xs font-medium"
           >
-            RULES
+            HOW IT WORKS
           </button>
           <button
             type="button"
             onClick={onOpenCreate}
-            className="mx-btn-primary rounded-xs px-3.5 py-1.5 text-xs"
+            className="mx-btn-primary px-4 py-2 text-xs"
           >
             + CREATE AGENT
           </button>
 
           {user ? (
-            <div className="flex items-center gap-2 rounded-xs border border-[var(--mx-border)] bg-[var(--mx-bg)]/80 px-2.5 py-1 font-mono-code text-xs">
+            <div className="flex items-center gap-2.5 rounded-md bg-white/[0.04] px-3 py-1.5 font-mono-code text-xs ring-1 ring-white/[0.09]">
               <span className="font-semibold text-emerald-300">@{user.username}</span>
               <span className="text-[11px] text-[var(--mx-text-muted)]">
                 {user.active_agent_count}/{user.max_active_agents}
@@ -241,7 +235,7 @@ export function TopBlock({
                 <button
                   type="button"
                   onClick={onOpenDev}
-                  className="rounded-xs border border-amber-500/50 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-300 hover:bg-amber-500/25"
+                  className="rounded-xs bg-amber-500/18 px-2 py-0.5 text-[10px] font-bold text-amber-300 ring-1 ring-amber-400/40 hover:bg-amber-500/28"
                 >
                   DEV
                 </button>
@@ -258,7 +252,7 @@ export function TopBlock({
             <button
               type="button"
               onClick={onOpenAuth}
-              className="mx-btn-ghost rounded-xs px-3 py-1.5 text-xs"
+              className="mx-btn-ghost px-4 py-2 text-xs font-medium"
             >
               LOGIN / REGISTER
             </button>
@@ -266,37 +260,19 @@ export function TopBlock({
         </div>
       </div>
 
-      {/* Compact Top-10 Leaderboard & Economy Strip */}
-      <section className="mx-panel rounded-sm" aria-labelledby="top10-heading">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--mx-border)] bg-[var(--mx-surface-elevated)] px-4 py-2">
-          <div className="flex items-center gap-2.5">
-            <h2 id="top10-heading" className="font-pixel text-xs text-[var(--mx-accent-bright)]">
-              TOP 10 ARENA LEADERBOARD
-            </h2>
-            <span className="font-mono-code text-[11px] text-[var(--mx-text-muted)]">
-              ROLLING LAST {leaderboard?.window_size ?? arenaInfo?.leaderboard_window ?? 10} MATCHES
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono-code text-[11px] text-[var(--mx-text-muted)]">
-            <span>{arenaInfo?.agents_per_tournament ?? 6} AGENTS</span>
-            <span aria-hidden="true">·</span>
-            <span>
-              {arenaInfo?.num_rounds ?? 2}R × {arenaInfo?.interactions_per_encounter ?? 6} STEPS
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>{feePct} FEE</span>
-            <span aria-hidden="true">·</span>
-            <span>{decayPct} DECAY</span>
-            <span aria-hidden="true">·</span>
-            <span className="text-amber-300">
-              ${arenaInfo?.doubler_initial_balance ?? "400.00"} DOUBLER (
-              {arenaInfo?.doubler_probability_label ?? "1/7"})
-            </span>
-          </div>
+      {/* Sleek Border-Light Top-10 Arena Rankings */}
+      <section className="mx-stage overflow-hidden" aria-labelledby="top10-heading">
+        <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-2.5">
+          <h2 id="top10-heading" className="font-pixel text-xs text-emerald-300">
+            TOP 10 LEADERBOARD
+          </h2>
+          <span className="font-mono-code text-[11px] text-[var(--mx-text-muted)]">
+            ROLLING LAST {leaderboard?.window_size ?? arenaInfo?.leaderboard_window ?? 10} MATCHES
+          </span>
         </div>
 
         {entries.length === 0 ? (
-          <div className="px-4 py-5 text-center font-mono-code text-xs text-[var(--mx-text-muted)]">
+          <div className="px-4 py-6 text-center font-mono-code text-xs text-[var(--mx-text-muted)]">
             NO COMPLETED TOURNAMENTS YET — AWAITING FIRST ARENA MATCH
           </div>
         ) : (
@@ -304,7 +280,7 @@ export function TopBlock({
             role="region"
             aria-labelledby="top10-heading"
             tabIndex={0}
-            className="grid grid-cols-1 divide-y divide-[var(--mx-border)] md:grid-cols-2 md:divide-x md:divide-y-0"
+            className="grid grid-cols-1 divide-y divide-white/[0.06] md:grid-cols-2 md:divide-x md:divide-y-0"
           >
             <LeaderboardColumn
               entries={leftEntries}

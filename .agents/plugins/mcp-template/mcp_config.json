@@ -1,11 +1,8 @@
 {
   "mcpServers": {
-    "context7": {
+    "playwright": {
       "command": "npx",
-      "args": ["-y", "@upstash/context7-mcp"]
-    },
-    "remote-example": {
-      "url": "https://example.com/mcp"
+      "args": ["-y", "@playwright/mcp"]
     }
   }
 }

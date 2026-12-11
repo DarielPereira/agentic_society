@@ -85,8 +85,9 @@ describe("TopBlock", () => {
       />,
     );
 
-    expect(screen.getByText(/AGENTIC SOCIETY/i)).toBeInTheDocument();
-    expect(screen.getByText(/8 ACTIVE AGENTS/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: /AGENTIC SOCIETY/i })).toBeInTheDocument();
+    expect(screen.queryByText(/ACTIVE AGENTS/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/5% FEE/i)).not.toBeInTheDocument();
     expect(screen.getByText("Agent 1")).toBeInTheDocument();
     expect(screen.getByText("Agent 7")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^DEV$/i })).not.toBeInTheDocument();
@@ -97,7 +98,7 @@ describe("TopBlock", () => {
     fireEvent.click(screen.getByRole("button", { name: /CREATE AGENT/i }));
     expect(onOpenCreate).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole("button", { name: /RULES/i }));
+    fireEvent.click(screen.getByRole("button", { name: /HOW IT WORKS/i }));
     expect(onOpenRules).toHaveBeenCalledTimes(1);
   });
 

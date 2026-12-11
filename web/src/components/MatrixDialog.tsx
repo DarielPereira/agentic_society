@@ -4,6 +4,7 @@ interface MatrixDialogProps {
   open: boolean;
   title: string;
   subtitle?: string;
+  size?: "default" | "wide";
   onClose: () => void;
   children: ReactNode;
 }
@@ -14,7 +15,14 @@ interface MatrixDialogProps {
  * - Uses closedby="any" with pointer-coordinate light-dismiss fallback
  * - Uses CSS overscroll-behavior containment without mutating body overflow
  */
-export function MatrixDialog({ open, title, subtitle, onClose, children }: MatrixDialogProps) {
+export function MatrixDialog({
+  open,
+  title,
+  subtitle,
+  size = "default",
+  onClose,
+  children,
+}: MatrixDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -44,7 +52,6 @@ export function MatrixDialog({ open, title, subtitle, onClose, children }: Matri
     };
     dialog.addEventListener("close", handleClose);
 
-    // Fallback light-dismiss for browsers without native closedby support
     const supportsClosedBy =
       typeof HTMLDialogElement !== "undefined" && "closedBy" in HTMLDialogElement.prototype;
     let pressedOutside = false;
@@ -88,29 +95,29 @@ export function MatrixDialog({ open, title, subtitle, onClose, children }: Matri
   return (
     <dialog
       ref={dialogRef}
-      className="mx-dialog rounded-sm"
+      className={size === "wide" ? "mx-dialog mx-dialog-wide" : "mx-dialog"}
       aria-labelledby={titleId}
       {...dialogAttrs}
     >
-      <div className="flex items-start justify-between gap-4 border-b border-[var(--mx-border)] bg-[var(--mx-surface-elevated)] px-5 py-3.5">
+      <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] bg-white/[0.02] px-6 py-4">
         <div>
-          <h1 id={titleId} className="font-pixel text-sm text-[var(--mx-accent-bright)]">
+          <h1 id={titleId} className="font-pixel text-base text-[var(--mx-accent-bright)] sm:text-lg">
             {title}
           </h1>
           {subtitle ? (
-            <p className="mt-1 font-mono-code text-xs text-[var(--mx-text-muted)]">{subtitle}</p>
+            <p className="mt-1 text-sm text-[var(--mx-text-muted)]">{subtitle}</p>
           ) : null}
         </div>
         <button
           type="button"
           onClick={() => dialogRef.current?.close()}
           aria-label="Close modal"
-          className="mx-btn-ghost rounded-xs px-2.5 py-1 text-xs"
+          className="mx-btn-ghost px-2.5 py-1 text-xs"
         >
-          [X]
+          ESC
         </button>
       </div>
-      <div className="mx-scroll overflow-y-auto px-5 py-4">{children}</div>
+      <div className="mx-scroll overflow-y-auto px-6 py-5">{children}</div>
     </dialog>
   );
 }

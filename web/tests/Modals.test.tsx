@@ -1,9 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { IconInfo, SchedulerStatus, UserPublic } from "../src/api/types";
 import { AuthModal } from "../src/components/AuthModal";
 import { CreateAgentModal } from "../src/components/CreateAgentModal";
 import { DevSchedulerModal } from "../src/components/DevSchedulerModal";
+import { RulesModal } from "../src/components/RulesModal";
 
 const ICONS: IconInfo[] = [
   { id: "byte_viper", label: "Byte Viper", category: "predator" },
@@ -130,5 +131,30 @@ describe("DevSchedulerModal", () => {
     await waitFor(() => {
       expect(onPause).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe("RulesModal & ArenaFlowAnimation", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("renders friendly rules alongside auto-playing tournament animation that advances phases", () => {
+    vi.useFakeTimers();
+    render(<RulesModal open={true} arenaInfo={null} onClose={vi.fn()} />);
+
+    expect(screen.getByText(/HOW AGENTIC SOCIETY WORKS/i)).toBeInTheDocument();
+    expect(screen.getByText(/1\. THE ARENA MATCH/i)).toBeInTheDocument();
+    expect(screen.getByText(/6 Agents Summoned/i)).toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(3300);
+    });
+    expect(screen.getByText(/Think, Speak & Send/i)).toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(3300 * 3);
+    });
+    expect(screen.getByText(/Survivors Split the Pool/i)).toBeInTheDocument();
   });
 });

@@ -271,24 +271,24 @@ export function App() {
   }
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-[1440px] flex-col gap-4 px-3 py-3 sm:px-5 sm:py-4">
+    <div className="mx-auto flex min-h-screen max-w-[1380px] flex-col gap-6 px-4 py-5 sm:px-6 sm:py-6">
       {globalError ? (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xs border border-red-500/60 bg-red-950/60 px-4 py-2.5 font-mono-code text-xs text-red-200"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-red-950/60 px-4 py-2.5 font-mono-code text-xs text-red-200 ring-1 ring-red-500/45"
         >
           <span>ARENA API OFFLINE // {globalError}</span>
           <button
             type="button"
             onClick={() => void refreshCoreData()}
-            className="mx-btn-ghost rounded-xs border-red-400/50 px-3 py-1 text-xs text-red-200"
+            className="mx-btn-ghost px-3 py-1 text-xs text-red-200"
           >
             RETRY
           </button>
         </div>
       ) : null}
 
-      {/* Block 1: Top Block (Header + Compact Top-10 Leaderboard) */}
+      {/* Block 1: Prominent Hero & Clean Top-10 Leaderboard */}
       <TopBlock
         arenaInfo={arenaInfo}
         leaderboard={leaderboard}
@@ -301,12 +301,12 @@ export function App() {
         onLogout={() => void handleLogout()}
       />
 
-      {/* Block 2: Dynamic Two-Tab Workspace */}
-      <main className="flex flex-1 flex-col gap-3">
+      {/* Block 2: Unified Two-Tab Workspace Stage */}
+      <main className="mx-stage flex flex-1 flex-col overflow-hidden">
         <div
           role="tablist"
           aria-label="Arena workspace"
-          className="mx-panel flex items-center gap-1 rounded-sm px-2 pt-1"
+          className="flex items-center gap-2 border-b border-white/[0.07] px-4 pt-1.5"
         >
           <button
             id="tab-tournaments"
@@ -314,7 +314,7 @@ export function App() {
             role="tab"
             aria-selected={urlState.tab === "tournaments"}
             onClick={() => handleSelectTab("tournaments")}
-            className="mx-tab px-4 py-2 text-xs font-semibold uppercase tracking-wider"
+            className="mx-tab px-4 py-2.5 text-xs font-semibold uppercase tracking-wider"
           >
             TOURNAMENTS ({tournaments.length})
           </button>
@@ -324,7 +324,7 @@ export function App() {
             role="tab"
             aria-selected={urlState.tab === "agents"}
             onClick={() => handleSelectTab("agents")}
-            className="mx-tab px-4 py-2 text-xs font-semibold uppercase tracking-wider"
+            className="mx-tab px-4 py-2.5 text-xs font-semibold uppercase tracking-wider"
           >
             AGENTS ({agents.length})
           </button>
