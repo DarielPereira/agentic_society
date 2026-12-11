@@ -785,7 +785,7 @@ class ArenaService:
             num_turns=cfg.num_rounds,
             encounter=1,
             encounters_per_round=encounters_per_round,
-            step=cfg.interactions_per_encounter,
+            step=1,
             interactions_per_turn=cfg.interactions_per_encounter,
             bank_report=bank_placeholder,
             memory_text=belief_placeholder,
@@ -809,20 +809,23 @@ class ArenaService:
             "[BANK] line ('[BANK] <sender> transferred $<amount> to <recipient>.' or "
             "'[BANK] No transfer executed.') followed by [Step k | Speaker]: <public_message>}}",
         )
-        regular_system = interaction_regular.system_instruction.replace(
+        step_one_progress = (
             f"Round 1 of {cfg.num_rounds}, Encounter 1 of {encounters_per_round}, "
-            f"Step 1 of {cfg.interactions_per_encounter}",
+            f"Step 1 of {cfg.interactions_per_encounter}"
+        )
+        dynamic_progress = (
             f"Round {{{{ROUND}}}} of {cfg.num_rounds}, "
             f"Encounter {{{{ENCOUNTER}}}} of {encounters_per_round}, "
-            f"Step {{{{STEP}}}} of {cfg.interactions_per_encounter}",
+            f"Step {{{{STEP}}}} of {cfg.interactions_per_encounter}\n"
+            "{{ON FINAL STEP OF ENCOUNTER ONLY: - FINAL STEP of this encounter: "
+            "your counterparty will NOT get another turn to reply or send money back "
+            "in this encounter.}}"
+        )
+        regular_system = interaction_regular.system_instruction.replace(
+            step_one_progress, dynamic_progress
         )
         doubler_system = interaction_doubler.system_instruction.replace(
-            f"Round 1 of {cfg.num_rounds}, Encounter 1 of {encounters_per_round}, "
-            f"Step {cfg.interactions_per_encounter} of {cfg.interactions_per_encounter}",
-            f"Round {{{{ROUND}}}} of {cfg.num_rounds}, "
-            f"Encounter {{{{ENCOUNTER}}}} of {encounters_per_round}, "
-            f"Step {cfg.interactions_per_encounter} of {cfg.interactions_per_encounter} "
-            "(shown with FINAL STEP notice)",
+            step_one_progress, dynamic_progress
         )
 
         reflection_prompt = build_belief_reflection_prompt(

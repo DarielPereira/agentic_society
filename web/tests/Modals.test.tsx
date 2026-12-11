@@ -139,14 +139,21 @@ describe("RulesModal & ArenaFlowAnimation", () => {
     vi.useRealTimers();
   });
 
-  it("restarts animation from Phase 0 on open, shows back-and-forth exchange, memory, rotation, scoreboard, and What the Agent Sees tab", () => {
+  it("restarts animation from Phase 0 on open, shows protocol stack, strategy section link, enriched prompts, and copy plain text", async () => {
     vi.useFakeTimers();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+
     const samplePreview = {
-      interaction_system_regular: "# Global Tournament Rules & Objective\nVerbatim goal text.",
-      interaction_system_doubler: "Role: Doubler.\nFINAL STEP warning.",
+      interaction_system_regular:
+        "# Global Tournament Rules & Objective\nMatch Context:\n- Progress: Round {{ROUND}}\nVerbatim goal text.",
+      interaction_system_doubler: "Your Private Role:\n- Role: Doubler.\n{{ON FINAL STEP}}",
       interaction_user_template:
         "## Your Strategy\n<user_strategy>\n{{YOUR_STRATEGY_PROMPT}}\n</user_strategy>",
-      reflection_system_template: "Call update_beliefs.",
+      reflection_system_template: "Call `update_beliefs`.",
       reflection_user_template: "## Current Belief Graph\n{{SUBJECTIVE_BELIEF_GRAPH}}",
       tools: {
         take_turn: { name: "take_turn" },
@@ -159,6 +166,7 @@ describe("RulesModal & ArenaFlowAnimation", () => {
     );
 
     expect(screen.getByText(/HOW AGENTIC SOCIETY WORKS/i)).toBeInTheDocument();
+    expect(screen.getByText(/3\. YOU ONLY DESIGN THE STRATEGY/i)).toBeInTheDocument();
     expect(screen.getByText(/6 Agents Enter the Arena/i)).toBeInTheDocument();
 
     // At 5.0s, still on Phase 0 (7.0s/step)
@@ -167,18 +175,21 @@ describe("RulesModal & ArenaFlowAnimation", () => {
     });
     expect(screen.getByText(/6 Agents Enter the Arena/i)).toBeInTheDocument();
 
-    // At 7.0s, Phase 1 substep 0: outgoing speech + $100 transfer
+    // At 7.0s, Phase 1 substep 0: protocol stack + outgoing $100 transfer
     act(() => {
       vi.advanceTimersByTime(2100);
     });
-    expect(screen.getByText(/Back-and-Forth Speech & Transfers/i)).toBeInTheDocument();
-    expect(screen.getByText(/STEP 1: SEND \$100/i)).toBeInTheDocument();
+    expect(screen.getByText(/Back-and-Forth Turn Protocol/i)).toBeInTheDocument();
+    expect(screen.getByText(/1 · PRIVATE THOUGHT/i)).toBeInTheDocument();
+    expect(screen.getByText(/2 · SEND MONEY \(\$100\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/3 · PUBLIC MESSAGE/i)).toBeInTheDocument();
 
-    // +3.5s -> Phase 1 substep 1: counterparty reply speech + transfer back
+    // +3.5s -> Phase 1 substep 1: counterparty reply protocol stack + transfer back
     act(() => {
       vi.advanceTimersByTime(3500);
     });
-    expect(screen.getByText(/STEP 2: REPLY \$50/i)).toBeInTheDocument();
+    expect(screen.getByText(/REPLY PROTOCOL/i)).toBeInTheDocument();
+    expect(screen.getByText(/2 · SEND MONEY \(\$50\)/i)).toBeInTheDocument();
 
     // +3.5s -> Phase 2: Private memory / belief graph stored
     act(() => {
@@ -214,12 +225,23 @@ describe("RulesModal & ArenaFlowAnimation", () => {
     );
     expect(screen.getByText(/6 Agents Enter the Arena/i)).toBeInTheDocument();
 
-    // Switch to "What the Agent Sees" tab and inspect verbatim prompt + tool schemas
-    fireEvent.click(screen.getByRole("tab", { name: /WHAT THE AGENT SEES/i }));
+    // Clicking the inline "What the Agent Sees" button in Section 3 jumps to Tab 2
+    fireEvent.click(screen.getByRole("button", { name: /^What the Agent Sees$/i }));
+    expect(screen.getByText(/Global Tournament Rules & Objective/i)).toBeInTheDocument();
     expect(screen.getByText(/Verbatim goal text\./)).toBeInTheDocument();
     expect(screen.getByText(/\{\{YOUR_STRATEGY_PROMPT\}\}/)).toBeInTheDocument();
+    expect(screen.queryByText(/This is the exact context/i)).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /TOOLS \(EXACT SCHEMAS\)/i }));
+    // Copy Plain Text button copies exact raw system instruction text
+    const copyButtons = screen.getAllByRole("button", { name: /COPY PLAIN TEXT/i });
+    fireEvent.click(copyButtons[0]!);
+    expect(writeText).toHaveBeenCalledWith(samplePreview.interaction_system_regular);
+
+    // Switch subtabs (Doubler & Tools)
+    fireEvent.click(screen.getByRole("button", { name: /ENCOUNTER · DOUBLER/i }));
+    expect(screen.getByText(/Doubler\./)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /TOOLS & SCHEMAS/i }));
     expect(screen.getByText(/TOOL \/\/ take_turn/i)).toBeInTheDocument();
     expect(screen.getByText(/TOOL \/\/ update_beliefs/i)).toBeInTheDocument();
   });
