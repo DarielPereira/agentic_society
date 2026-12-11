@@ -1,0 +1,198 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { AgentDetail, AgentSummary, UserPublic } from "../src/api/types";
+import { AgentsTab } from "../src/components/AgentsTab";
+
+const SUMMARY_FREE: AgentSummary = {
+  id: "agt_free_1",
+  name: "Open Bot",
+  icon_id: "pulse_bot",
+  tier: "free",
+  owner_username: null,
+  status: "active",
+  current_version_number: 1,
+  created_at: "2026-12-11T00:00:00Z",
+  updated_at: "2026-12-11T00:00:00Z",
+  stats: {
+    window_size: 10,
+    matches_in_window: 2,
+    all_time_matches: 2,
+    rolling_avg_balance: "750.00",
+    all_time_avg_balance: "750.00",
+    rolling_win_rate: 0.5,
+    rolling_survival_rate: 1.0,
+    all_time_wins: 1,
+  },
+};
+
+const SUMMARY_REG: AgentSummary = {
+  id: "agt_reg_1",
+  name: "Cipher Blade",
+  icon_id: "byte_viper",
+  tier: "registered",
+  owner_username: "neo",
+  status: "active",
+  current_version_number: 2,
+  created_at: "2026-12-11T00:00:00Z",
+  updated_at: "2026-12-11T01:00:00Z",
+  stats: {
+    window_size: 10,
+    matches_in_window: 3,
+    all_time_matches: 3,
+    rolling_avg_balance: "920.00",
+    all_time_avg_balance: "850.00",
+    rolling_win_rate: 0.6667,
+    rolling_survival_rate: 1.0,
+    all_time_wins: 2,
+  },
+};
+
+const DETAIL_LOCKED: AgentDetail = {
+  ...SUMMARY_REG,
+  prompt_visible: false,
+  can_edit: false,
+  can_toggle_status: false,
+  strategy_prompt: null,
+  versions: [],
+  tournaments: [
+    {
+      tournament_id: "trn_001",
+      mode: "mock",
+      completed_at: "2026-12-11T02:00:00Z",
+      final_rank: 1,
+      final_balance: "1100.00",
+      eliminated: false,
+      role: "regular",
+      version_number: 2,
+    },
+  ],
+};
+
+const DETAIL_OWNER: AgentDetail = {
+  ...SUMMARY_REG,
+  prompt_visible: true,
+  can_edit: true,
+  can_toggle_status: true,
+  strategy_prompt: "Current secret v2 strategy.",
+  versions: [
+    {
+      id: "agt_reg_1_v1",
+      version_number: 1,
+      strategy_prompt: "Initial v1 strategy.",
+      created_at: "2026-12-11T00:00:00Z",
+      matches_played: 1,
+      avg_balance: "710.00",
+      win_rate: 0.0,
+    },
+    {
+      id: "agt_reg_1_v2",
+      version_number: 2,
+      strategy_prompt: "Current secret v2 strategy.",
+      created_at: "2026-12-11T01:00:00Z",
+      matches_played: 2,
+      avg_balance: "920.00",
+      win_rate: 1.0,
+    },
+  ],
+  tournaments: DETAIL_LOCKED.tournaments,
+};
+
+describe("AgentsTab", () => {
+  it("renders classified state for unauthorized registered agent and jumps on history click", () => {
+    const onOpenMatch = vi.fn();
+    render(
+      <AgentsTab
+        agents={[SUMMARY_FREE, SUMMARY_REG]}
+        selectedAgentId="agt_reg_1"
+        selectedDetail={DETAIL_LOCKED}
+        loadingDetail={false}
+        user={null}
+        maxPromptChars={2000}
+        onSelectAgent={vi.fn()}
+        onSaveVersion={vi.fn()}
+        onToggleStatus={vi.fn()}
+        onOpenTournament={onOpenMatch}
+      />,
+    );
+
+    expect(screen.getByText(/CLASSIFIED/i)).toBeInTheDocument();
+    expect(screen.queryByText("Current secret v2 strategy.")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /trn_001/i }));
+    expect(onOpenMatch).toHaveBeenCalledWith("trn_001", "agt_reg_1");
+  });
+
+  it("lets owner edit prompt into new immutable version, inspect version history, and retire", async () => {
+    const onSaveVersion = vi.fn().mockResolvedValue(undefined);
+    const onToggleStatus = vi.fn().mockResolvedValue(undefined);
+    const owner: UserPublic = {
+      id: "u1",
+      username: "neo",
+      is_developer: false,
+      active_agent_count: 1,
+      max_active_agents: 3,
+    };
+
+    render(
+      <AgentsTab
+        agents={[SUMMARY_FREE, SUMMARY_REG]}
+        selectedAgentId="agt_reg_1"
+        selectedDetail={DETAIL_OWNER}
+        loadingDetail={false}
+        user={owner}
+        maxPromptChars={2000}
+        onSelectAgent={vi.fn()}
+        onSaveVersion={onSaveVersion}
+        onToggleStatus={onToggleStatus}
+        onOpenTournament={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Current secret v2 strategy.")).toBeInTheDocument();
+    expect(screen.getByText(/VERSION HISTORY \(2\)/i)).toBeInTheDocument();
+    expect(screen.getByText("$710.00")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /EDIT PROMPT/i }));
+    fireEvent.change(screen.getByLabelText(/new strategy prompt/i), {
+      target: { value: "Upgraded v3 coalition strategy." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /SAVE AS v3/i }));
+
+    await waitFor(() => {
+      expect(onSaveVersion).toHaveBeenCalledWith("agt_reg_1", "Upgraded v3 coalition strategy.");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /RETIRE AGENT/i }));
+    await waitFor(() => {
+      expect(onToggleStatus).toHaveBeenCalledWith("agt_reg_1", "retired");
+    });
+  });
+
+  it("filters the left scrollable directory by tier and search query", () => {
+    render(
+      <AgentsTab
+        agents={[SUMMARY_FREE, SUMMARY_REG]}
+        selectedAgentId="agt_free_1"
+        selectedDetail={null}
+        loadingDetail={false}
+        user={null}
+        maxPromptChars={2000}
+        onSelectAgent={vi.fn()}
+        onSaveVersion={vi.fn()}
+        onToggleStatus={vi.fn()}
+        onOpenTournament={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /^FREE$/i }));
+    expect(screen.getByText("Open Bot")).toBeInTheDocument();
+    expect(screen.queryByText("Cipher Blade")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^ALL$/i }));
+    fireEvent.change(screen.getByPlaceholderText(/search agents/i), {
+      target: { value: "cipher" },
+    });
+    expect(screen.getByText("Cipher Blade")).toBeInTheDocument();
+    expect(screen.queryByText("Open Bot")).not.toBeInTheDocument();
+  });
+});
