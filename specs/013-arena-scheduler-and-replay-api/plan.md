@@ -88,7 +88,7 @@ All tests run 100% offline with isolated `tmp_path` SQLite databases and determi
 
 ## 4. Atomic Task Breakdown
 
-- [ ] **T1**: Extend `ArenaConfig`, `.env.example`, `llm.py` (`is_spending_cap_error`), and `arena/db.py` (replay/scheduler tables + `recover_stale_running_tournaments`) with TDD tests (`AC-2`, `AC-3`).
+- [x] **T1**: Extend `ArenaConfig`, `.env.example`, `llm.py` (`is_spending_cap_error`), and `arena/db.py` (replay/scheduler tables + `recover_stale_running_tournaments`) with TDD tests (`AC-2`, `AC-3`).
 - [ ] **T2**: Implement pluggable `ParticipantSelector` and `UniformRandomSelector` in `arena/matchmaking.py` enforcing `<= 1` agent per registered owner and version snapshotting with TDD tests (`AC-1`).
 - [ ] **T3**: Extend `engine.py` (`prompts` override + `on_belief_graph_updated` hook) and implement `DBTournamentObserver` + `execute_arena_tournament` in `arena/runner.py` with TDD tests (`AC-2`, `AC-3`).
 - [ ] **T4**: Implement `ArenaScheduler` in `arena/scheduler.py` (concurrency lock, periodic loop, daily live cost fuse, spending-cap `429` auto-pause, pause/resume/trigger, `SchedulerStatus`) with TDD tests (`AC-3`, `AC-6`).
