@@ -93,6 +93,7 @@ All frontend tests run 100% offline in Vitest (`jsdom` + `@testing-library/react
 - [x] **T4**: Implement `TopBlock.tsx` (slim header, Arena Pulse, economy strip, 2-column Top-10 Leaderboard) and modals (`RulesModal.tsx`, `AuthModal.tsx`, `CreateAgentModal.tsx`, `DevSchedulerModal.tsx`) with TDD RTL tests (`AC-2`, `AC-3`).
 - [x] **T5**: Implement Bottom Block tabs (`AgentsTab.tsx` directory + visibility-scoped detail/version editor/history + `TournamentsPreviewTab.tsx` standings preview shell) with TDD RTL tests (`AC-4`, `AC-5`).
 - [x] **T6**: Wire `App.tsx` + `main.tsx` (bootstrap, polling, URL sync, cross-tab navigation, error/retry banner), write end-to-end `tests/App.test.tsx`, and validate full `web/` + `backend/` CI gates (`AC-1`–`AC-6`).
+- [x] **T7**: Visual polish pass from user review — wire approved Playwright MCP into `.agents/plugins/mcp-template/mcp_config.json`, replace boxy green borders with modern dark surface depth & prominent Hero brand header, remove redundant metadata/rules clutter, and rebuild `RulesModal` side-by-side with larger friendly prose + continuous auto-playing `ArenaFlowAnimation.tsx` SVG explainer (`AC-2`, `AC-3`).
 
 ## 5. Recommended MCP Servers (Optional — Opt-In for Live Browser Visual Testing)
 
