@@ -180,6 +180,20 @@ class ArenaPoolCounts(BaseModel):
     completed_tournaments: int
 
 
+class SchedulerStatus(BaseModel):
+    """Public live status of the periodic server-side tournament scheduler."""
+
+    enabled: bool
+    paused: bool
+    pause_reason: str | None
+    running_tournament_id: str | None
+    next_run_at: str | None
+    last_run_at: str | None
+    interval_minutes: int
+    live_matches_today: int
+    max_live_matches_per_day: int
+
+
 class ArenaInfoResponse(BaseModel):
     """Single-source-of-truth arena configuration, economy rules, and pool stats."""
 
@@ -201,3 +215,4 @@ class ArenaInfoResponse(BaseModel):
     max_prompt_chars: int
     max_active_registered_agents: int
     pool: ArenaPoolCounts
+    scheduler: SchedulerStatus | None = None
