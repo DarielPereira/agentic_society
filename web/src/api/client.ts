@@ -12,6 +12,8 @@ import type {
   SchedulerTriggerResponse,
   TournamentDetail,
   TournamentListItem,
+  TournamentOmniscientReplay,
+  TournamentPovReplay,
   TournamentStatus,
 } from "./types";
 
@@ -173,6 +175,18 @@ export const arenaApi = {
 
   getTournament(tournamentId: string): Promise<TournamentDetail> {
     return requestJson<TournamentDetail>(`/api/tournaments/${encodeURIComponent(tournamentId)}`);
+  },
+
+  getTournamentPov(tournamentId: string, agentId: string): Promise<TournamentPovReplay> {
+    return requestJson<TournamentPovReplay>(
+      `/api/tournaments/${encodeURIComponent(tournamentId)}/pov/${encodeURIComponent(agentId)}`,
+    );
+  },
+
+  getTournamentOmniscient(tournamentId: string): Promise<TournamentOmniscientReplay> {
+    return requestJson<TournamentOmniscientReplay>(
+      `/api/tournaments/${encodeURIComponent(tournamentId)}/omniscient`,
+    );
   },
 
   pauseScheduler(reason?: string): Promise<SchedulerStatus> {
