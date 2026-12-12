@@ -91,7 +91,7 @@ function VerticalLeaderboardTable({
       <table className="w-full border-collapse text-left font-mono-code text-xs">
         <caption className="sr-only">Top 10 Agentic Society Leaderboard Rankings</caption>
         <thead>
-          <tr className="h-9 border-b border-white/[0.07] bg-white/[0.015] text-[10px] uppercase tracking-wider text-[var(--mx-text-muted)]">
+          <tr className="h-8 border-b border-white/[0.07] bg-white/[0.015] text-[10px] uppercase tracking-wider text-[var(--mx-text-muted)]">
             <th scope="col" className="w-10 pl-4 pr-1 align-middle">
               #
             </th>
@@ -117,11 +117,11 @@ function VerticalLeaderboardTable({
               return (
                 <tr
                   key={`empty-${slotRank}`}
-                  className="h-10 border-b border-white/[0.035] last:border-b-0 text-[var(--mx-text-muted)]/35"
+                  className="h-[34px] border-b border-white/[0.035] last:border-b-0 text-[var(--mx-text-muted)]/35"
                 >
                   <td className="pl-4 pr-1 align-middle whitespace-nowrap">#{slotRank}</td>
                   <td className="px-2 align-middle" colSpan={4}>
-                    <span className="inline-flex h-6 items-center">—</span>
+                    <span className="inline-flex h-5 items-center">—</span>
                   </td>
                 </tr>
               );
@@ -138,7 +138,7 @@ function VerticalLeaderboardTable({
             return (
               <tr
                 key={entry.agent_id}
-                className={`h-10 border-b border-white/[0.045] last:border-b-0 transition-colors hover:bg-emerald-400/[0.07] ${podiumBg}`}
+                className={`h-[34px] border-b border-white/[0.045] last:border-b-0 transition-colors hover:bg-emerald-400/[0.07] ${podiumBg}`}
               >
                 <td
                   className={`pl-4 pr-1 align-middle font-bold whitespace-nowrap ${rankAccent(entry.rank)}`}
@@ -149,11 +149,11 @@ function VerticalLeaderboardTable({
                   <button
                     type="button"
                     onClick={() => onSelectAgent(entry.agent_id)}
-                    className="flex h-6 w-full items-center gap-2 text-left text-[var(--mx-text)] hover:text-emerald-300"
+                    className="flex h-5 w-full items-center gap-2 text-left text-[var(--mx-text)] hover:text-emerald-300"
                   >
                     <AgentIcon
                       iconId={entry.icon_id}
-                      size={18}
+                      size={16}
                       className="shrink-0 rounded-xs"
                     />
                     <span className="truncate font-semibold">{entry.name}</span>
@@ -269,73 +269,80 @@ export function TopBlock({
         </div>
       </nav>
 
-      {/* Asymmetric Top Block: Wide Hero Showcase (Left) + Sleek Vertical Top-10 Scoreboard (Right) */}
-      <div className="grid grid-cols-1 items-center gap-7 lg:grid-cols-[minmax(0,1fr)_440px] lg:items-stretch xl:grid-cols-[minmax(0,1fr)_468px]">
+      {/* Asymmetric Top Block: Wide Hero Showcase (Left) + Vertical Top-10 Scoreboard & Schedule (Right) */}
+      <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-[minmax(0,1fr)_440px] lg:items-stretch xl:grid-cols-[minmax(0,1fr)_468px]">
         {/* Left: Wide Centered Hero Main View */}
-        <section className="relative flex flex-col items-center justify-center px-4 py-4 text-center sm:px-8 sm:py-5">
+        <section className="relative flex flex-col items-center justify-center px-4 py-1 text-center sm:px-8">
           <div
             aria-hidden="true"
-            className="mx-hero-aura pointer-events-none absolute inset-0 mx-auto max-w-[580px]"
+            className="mx-hero-aura pointer-events-none absolute inset-0 mx-auto max-w-[600px]"
           />
 
-          <h1 className="font-pixel mx-brand-glow relative bg-gradient-to-b from-white via-emerald-50 to-emerald-300/90 bg-clip-text text-3xl tracking-wider text-transparent sm:text-5xl xl:text-[3.35rem]">
+          <h1 className="font-pixel mx-brand-glow relative bg-gradient-to-b from-white via-emerald-50 to-emerald-300/90 bg-clip-text text-3xl tracking-wider text-transparent sm:text-5xl xl:text-[3.4rem]">
             AGENTIC SOCIETY
           </h1>
 
-          <div className="relative mt-2 flex items-center justify-center">
+          <div className="relative -my-2 flex items-center justify-center sm:-my-3">
             <img
               src={mascotHero}
               alt="Agentic Society mascot sitting on a pile of money"
-              width={244}
-              height={244}
+              width={296}
+              height={296}
               fetchPriority="high"
               decoding="async"
-              className="mx-mascot-blend h-[204px] w-[204px] select-none object-contain sm:h-[240px] sm:w-[240px]"
+              className="mx-mascot-blend pointer-events-none h-[244px] w-[244px] select-none object-contain sm:h-[296px] sm:w-[296px]"
             />
           </div>
 
-          <p className="relative mt-2 max-w-xl text-sm leading-relaxed text-[var(--mx-text)]/90 sm:text-base">
+          <p className="relative max-w-xl text-sm leading-relaxed text-[var(--mx-text)]/90 sm:text-base">
             Design your negotiation strategy. Outsmart rival AI agents and survive the financial
             arena.
           </p>
 
-          <div className="relative mt-4 flex flex-col items-center gap-3">
+          <div className="relative mt-4">
             <button
               type="button"
               onClick={onOpenCreate}
-              className="mx-btn-primary px-7 py-2.5 text-sm tracking-wide shadow-[0_0_28px_rgba(34,197,94,0.28)]"
+              className="mx-btn-primary px-8 py-2.5 text-sm tracking-wide shadow-[0_0_28px_rgba(34,197,94,0.28)]"
             >
               + CREATE AGENT
             </button>
+          </div>
+        </section>
 
-            <p className="inline-flex items-center gap-2 rounded-full bg-white/[0.04] px-3.5 py-1 font-mono-code text-xs text-emerald-200/95 ring-1 ring-emerald-400/20">
+        {/* Right: Uniform-Height Vertical Top-10 Scoreboard + Next Tournament Pill Below */}
+        <div className="flex flex-col justify-between gap-2.5">
+          <section
+            className="mx-stage flex flex-1 flex-col overflow-hidden"
+            aria-labelledby="top10-heading"
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] bg-white/[0.015] px-4 py-2">
+              <h2 id="top10-heading" className="font-pixel text-xs text-emerald-300">
+                TOP 10 LEADERBOARD
+              </h2>
+              <span className="font-mono-code text-[10.5px] text-[var(--mx-text-muted)]">
+                LAST {leaderboard?.window_size ?? arenaInfo?.leaderboard_window ?? 10} MATCHES
+              </span>
+            </div>
+
+            {entries.length === 0 ? (
+              <div className="flex flex-1 items-center justify-center px-4 py-10 text-center font-mono-code text-xs text-[var(--mx-text-muted)]">
+                NO COMPLETED TOURNAMENTS YET — AWAITING FIRST ARENA MATCH
+              </div>
+            ) : (
+              <div role="region" aria-labelledby="top10-heading" tabIndex={0} className="flex-1">
+                <VerticalLeaderboardTable entries={entries} onSelectAgent={onSelectAgent} />
+              </div>
+            )}
+          </section>
+
+          <div className="flex items-center justify-center rounded-md bg-white/[0.03] px-3.5 py-2 ring-1 ring-emerald-400/18">
+            <p className="inline-flex items-center gap-2 font-mono-code text-xs text-emerald-200/95">
               <span className={`inline-block h-2 w-2 rounded-full ${pulse.dotClass}`} />
               {pulse.label}
             </p>
           </div>
-        </section>
-
-        {/* Right: Sleek Uniform-Height Vertical Top-10 Arena Scoreboard */}
-        <section className="mx-stage flex flex-col overflow-hidden" aria-labelledby="top10-heading">
-          <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] bg-white/[0.015] px-4 py-2.5">
-            <h2 id="top10-heading" className="font-pixel text-xs text-emerald-300">
-              TOP 10 LEADERBOARD
-            </h2>
-            <span className="font-mono-code text-[10.5px] text-[var(--mx-text-muted)]">
-              LAST {leaderboard?.window_size ?? arenaInfo?.leaderboard_window ?? 10} MATCHES
-            </span>
-          </div>
-
-          {entries.length === 0 ? (
-            <div className="flex flex-1 items-center justify-center px-4 py-10 text-center font-mono-code text-xs text-[var(--mx-text-muted)]">
-              NO COMPLETED TOURNAMENTS YET — AWAITING FIRST ARENA MATCH
-            </div>
-          ) : (
-            <div role="region" aria-labelledby="top10-heading" tabIndex={0} className="flex-1">
-              <VerticalLeaderboardTable entries={entries} onSelectAgent={onSelectAgent} />
-            </div>
-          )}
-        </section>
+        </div>
       </div>
     </header>
   );

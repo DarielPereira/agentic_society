@@ -64,12 +64,13 @@ body {
 }
 
 .mx-mascot-blend {
-  mask-image: radial-gradient(circle at 50% 50%, #000 56%, rgba(0, 0, 0, 0.72) 70%, transparent 86%);
+  mix-blend-mode: lighten;
+  mask-image: radial-gradient(circle at 50% 50%, #000 66%, rgba(0, 0, 0, 0.8) 80%, transparent 95%);
   -webkit-mask-image: radial-gradient(
     circle at 50% 50%,
-    #000 56%,
-    rgba(0, 0, 0, 0.72) 70%,
-    transparent 86%
+    #000 66%,
+    rgba(0, 0, 0, 0.8) 80%,
+    transparent 95%
   );
 }
 
