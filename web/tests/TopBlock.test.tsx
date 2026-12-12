@@ -120,9 +120,26 @@ describe("TopBlock", () => {
 
     const howItWorksButtons = screen.getAllByRole("button", { name: /HOW IT WORKS/i });
     expect(howItWorksButtons.length).toBe(2);
+    // Onboarding note sits below the hero CREATE AGENT button
+    expect(
+      createButtons[1]!.compareDocumentPosition(howItWorksButtons[1]!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     fireEvent.click(howItWorksButtons[0]!);
     fireEvent.click(howItWorksButtons[1]!);
     expect(onOpenRules).toHaveBeenCalledTimes(2);
+
+    // Mascot starts friendly (evil overlay opacity 0) and shifts to evil red on scroll
+    const evilOverlay = screen.getByTestId("mascot-evil-overlay");
+    expect(evilOverlay).toHaveStyle({ opacity: "0" });
+    Object.defineProperty(window, "scrollY", { value: 140, configurable: true });
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+      cb(0);
+      return 1;
+    });
+    fireEvent.scroll(window);
+    expect(evilOverlay).toHaveStyle({ opacity: "1" });
+    Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
   });
 
   it("shows user quota and DEV toggle when authenticated developer", () => {
