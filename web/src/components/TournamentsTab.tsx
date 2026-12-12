@@ -572,32 +572,32 @@ export function TournamentsTab({
 
             {/* Borderless Interactive Standings Table (Select POV Directly From Rows) */}
             <div role="region" aria-label="Tournament standings" tabIndex={0} className="overflow-x-auto">
-              <table className="w-full border-collapse text-left font-mono-code text-xs tabular-nums">
+              <table className="w-full border-collapse text-center font-mono-code text-xs tabular-nums">
                 <caption className="sr-only">
                   Final standings and role reveal for tournament {selectedTournament.id}. Click a
                   row to inspect that agent&apos;s POV replay.
                 </caption>
                 <thead>
-                  <tr className="h-7 border-b border-white/[0.07] text-[10px] uppercase tracking-wider text-[var(--mx-text-muted)]/80">
-                    <th scope="col" className="pl-2 pr-2 font-medium">
+                  <tr className="h-9 border-b border-emerald-400/20 text-xs uppercase tracking-wider text-emerald-200/90">
+                    <th scope="col" className="px-2 text-center font-semibold">
                       Rank
                     </th>
-                    <th scope="col" className="px-2 font-medium">
+                    <th scope="col" className="px-2 text-center font-semibold">
                       Agent
                     </th>
-                    <th scope="col" className="px-2 font-medium">
+                    <th scope="col" className="px-2 text-center font-semibold">
                       Role
                     </th>
-                    <th scope="col" className="px-2 text-right font-medium">
+                    <th scope="col" className="px-2 text-center font-semibold">
                       Start
                     </th>
-                    <th scope="col" className="px-2 text-right font-medium">
+                    <th scope="col" className="px-2 text-center font-semibold">
                       Decay
                     </th>
-                    <th scope="col" className="px-2 text-right font-medium">
+                    <th scope="col" className="px-2 text-center font-semibold">
                       Final
                     </th>
-                    <th scope="col" className="pl-2 pr-2 text-right font-medium">
+                    <th scope="col" className="px-2 text-center font-semibold">
                       POV
                     </th>
                   </tr>
@@ -623,11 +623,11 @@ export function TournamentsTab({
                         className={`h-[36px] cursor-pointer border-b border-white/[0.045] last:border-b-0 transition-colors hover:bg-white/[0.045] ${rowAccent}`}
                       >
                         <td
-                          className={`pl-2 pr-2 align-middle font-bold whitespace-nowrap ${standingsRankAccent(p.final_rank)}`}
+                          className={`px-2 text-center align-middle font-bold whitespace-nowrap ${standingsRankAccent(p.final_rank)}`}
                         >
                           {p.final_rank ? `#${p.final_rank}` : "—"}
                         </td>
-                        <th scope="row" className="px-2 align-middle font-normal">
+                        <th scope="row" className="px-2 text-center align-middle font-normal">
                           <button
                             type="button"
                             onClick={(e) => {
@@ -635,7 +635,7 @@ export function TournamentsTab({
                               onSelectAgent(p.agent_id);
                             }}
                             title={`Open ${p.name} in Agents Pool`}
-                            className="flex h-5 items-center gap-2 text-left text-[var(--mx-text)] underline-offset-2 hover:text-emerald-300 hover:underline"
+                            className="inline-flex h-5 items-center justify-center gap-2 text-[var(--mx-text)] underline-offset-2 hover:text-emerald-300 hover:underline"
                           >
                             <AgentIcon iconId={p.icon_id} size={16} className="shrink-0" />
                             <span className="font-semibold">{p.name}</span>
@@ -644,7 +644,7 @@ export function TournamentsTab({
                             </span>
                           </button>
                         </th>
-                        <td className="px-2 align-middle">
+                        <td className="px-2 text-center align-middle">
                           {p.role ? (
                             <span
                               className={
@@ -659,17 +659,17 @@ export function TournamentsTab({
                             <span className="text-[var(--mx-text-muted)]/60">HIDDEN</span>
                           )}
                         </td>
-                        <td className="px-2 text-right align-middle text-[var(--mx-text-muted)]">
+                        <td className="px-2 text-center align-middle text-[var(--mx-text-muted)]">
                           ${p.initial_balance}
                         </td>
-                        <td className="px-2 text-right align-middle text-[var(--mx-text-muted)]">
+                        <td className="px-2 text-center align-middle text-[var(--mx-text-muted)]">
                           {p.idle_decay_amount && Number(p.idle_decay_amount) > 0
                             ? `-$${p.idle_decay_amount}`
                             : "$0.00"}
                         </td>
-                        <td className="px-2 text-right align-middle font-semibold text-emerald-300">
+                        <td className="px-2 text-center align-middle font-semibold text-emerald-300">
                           {p.eliminated ? (
-                            <span className="inline-flex items-center justify-end gap-1 whitespace-nowrap">
+                            <span className="inline-flex items-center justify-center gap-1 whitespace-nowrap">
                               {p.pre_elimination_balance ? (
                                 <>
                                   <span className="font-normal text-[var(--mx-text-muted)]">
@@ -696,7 +696,7 @@ export function TournamentsTab({
                             "—"
                           )}
                         </td>
-                        <td className="pl-2 pr-2 text-right align-middle">
+                        <td className="px-2 text-center align-middle">
                           <button
                             type="button"
                             aria-label={`POV: ${p.name}`}
@@ -774,7 +774,7 @@ export function TournamentsTab({
             ) : (
               <div className="space-y-5">
                 {/* Single-Row Two-Line Colored Encounter Picker + Prev/Next */}
-                <div className="flex items-center gap-3 border-y border-white/[0.07] py-2">
+                <div className="flex items-center gap-3 rounded-md bg-gradient-to-b from-emerald-500/[0.045] via-white/[0.025] to-white/[0.012] px-3 py-2 shadow-[0_8px_24px_rgba(0,0,0,0.3)] ring-1 ring-white/[0.05]">
                   <div className="mx-scroll flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-x-auto pb-0.5">
                     {activeEncounters.map((enc, idx) => {
                       const active = idx === safeEncounterIdx;
