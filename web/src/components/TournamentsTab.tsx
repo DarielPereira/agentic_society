@@ -509,8 +509,12 @@ export function TournamentsTab({
                     return (
                       <tr
                         key={p.agent_id}
-                        className={`border-b border-white/[0.04] last:border-b-0 ${
-                          isActivePov ? "bg-emerald-400/[0.07]" : "hover:bg-white/[0.025]"
+                        className={`h-10 border-b border-white/[0.04] last:border-b-0 transition-colors ${
+                          isActivePov
+                            ? "bg-emerald-400/[0.08]"
+                            : p.final_rank === 1
+                              ? "bg-amber-400/[0.04] hover:bg-amber-400/[0.07]"
+                              : "hover:bg-white/[0.025]"
                         }`}
                       >
                         <td className="py-2 pl-4 pr-2 font-bold text-emerald-400">
