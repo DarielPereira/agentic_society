@@ -664,6 +664,8 @@ export function TournamentsTab({
               </span>
             </div>
 
+            {/* Fixed-Height Alternating Overview Panel (Matches 6-Row Scoreboard Height = 256px) */}
+            <div className="min-h-[256px] lg:h-[256px]">
             {overviewView === "chart" ? (
               <BalanceHistoryChart
                 participants={participants}
@@ -838,6 +840,7 @@ export function TournamentsTab({
               </table>
             </div>
             )}
+            </div>
 
             {/* POV Replay Body: Classified Gate / Loading / Error / Scrubber + Timeline + Belief Graph */}
             {replayForbidden ? (

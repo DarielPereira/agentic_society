@@ -11,12 +11,12 @@ interface BalanceHistoryChartProps {
   onSelectPov: (agentId: string) => void;
 }
 
-const CHART_W = 760;
-const CHART_H = 264;
-const PAD_L = 58;
-const PAD_R = 22;
-const PAD_T = 18;
-const PAD_B = 34;
+const CHART_W = 860;
+const CHART_H = 188;
+const PAD_L = 54;
+const PAD_R = 18;
+const PAD_T = 10;
+const PAD_B = 28;
 const PLOT_W = CHART_W - PAD_L - PAD_R;
 const PLOT_H = CHART_H - PAD_T - PAD_B;
 
@@ -102,7 +102,7 @@ export function BalanceHistoryChart({
 
   if (balanceHistory.length === 0 || maxPoints <= 1) {
     return (
-      <div className="py-10 text-center font-mono-code text-xs text-[var(--mx-text-muted)]">
+      <div className="flex h-full items-center justify-center text-center font-mono-code text-xs text-[var(--mx-text-muted)]">
         {tournamentStatus === "running"
           ? "BALANCE TRAJECTORY UNLOCKS WHEN TOURNAMENT COMPLETES."
           : "NO BALANCE HISTORY AVAILABLE FOR THIS TOURNAMENT."}
@@ -140,20 +140,21 @@ export function BalanceHistoryChart({
   }
 
   return (
-    <div className="space-y-3">
+    <div className="flex h-full flex-col justify-between gap-1.5">
       {/* Header Telemetry Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 font-mono-code text-[11px]">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 font-mono-code text-[11px]">
         <span className="font-semibold tracking-wider text-emerald-200/90">
           BALANCE OVER INTERACTIONS
         </span>
         <span className="tabular-nums text-[var(--mx-text-muted)]">{scrubLabel}</span>
       </div>
 
-      {/* Responsive Matrix SVG Line Chart */}
-      <figure className="m-0">
+      {/* Responsive Matrix SVG Line Chart (Sized to match Scoreboard height) */}
+      <figure className="m-0 min-h-0 flex-1">
         <svg
           viewBox={`0 0 ${CHART_W} ${CHART_H}`}
-          className="h-auto w-full select-none"
+          preserveAspectRatio="xMidYMid meet"
+          className="h-full w-full select-none"
           role="img"
           aria-label="Agent balance progression across tournament interactions"
           onMouseMove={handlePointerMove}
@@ -316,8 +317,8 @@ export function BalanceHistoryChart({
         </svg>
       </figure>
 
-      {/* Interactive Consistent-Color Agent Legend (Hover to Isolate, Click to Switch POV) */}
-      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+      {/* Interactive Consistent-Color Agent Legend (Single Compact Row on Desktop) */}
+      <div className="grid shrink-0 grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-6">
         {participants.map((p) => {
           const color = colorByAgentId.get(p.agent_id) ?? "#4ade80";
           const series = seriesById.get(p.agent_id);
@@ -341,11 +342,12 @@ export function BalanceHistoryChart({
               onFocus={() => setHoveredAgentId(p.agent_id)}
               onBlur={() => setHoveredAgentId(null)}
               onClick={() => onSelectPov(p.agent_id)}
-              className={`flex items-center justify-between gap-2 rounded-xs px-2.5 py-1.5 text-left font-mono-code text-xs tabular-nums transition-colors ${
+              title={`${p.name}: ${displayedRaw ? `$${displayedRaw}` : "—"}`}
+              className={`flex min-w-0 items-center justify-between gap-1.5 rounded-xs px-2 py-1 text-left font-mono-code text-[10.5px] tabular-nums transition-colors ${
                 isActivePov
-                  ? "bg-white/[0.075] text-white"
+                  ? "bg-white/[0.08] text-white"
                   : isHovered
-                    ? "bg-white/[0.05] text-white"
+                    ? "bg-white/[0.055] text-white"
                     : "bg-white/[0.02] text-[var(--mx-text)] hover:bg-white/[0.05]"
               }`}
               style={{
@@ -354,20 +356,20 @@ export function BalanceHistoryChart({
                   : `inset 2px 0 0 ${color}99`,
               }}
             >
-              <span className="flex min-w-0 items-center gap-1.5">
+              <span className="flex min-w-0 items-center gap-1">
                 <span
                   aria-hidden="true"
                   className="h-2 w-2 shrink-0 rounded-full"
                   style={{ backgroundColor: color }}
                 />
-                <AgentIcon iconId={p.icon_id} size={14} className="shrink-0" />
-                <span className="truncate text-[11px] font-semibold">{p.name}</span>
+                <AgentIcon iconId={p.icon_id} size={13} className="shrink-0" />
+                <span className="truncate font-semibold">{p.name}</span>
                 {p.role === "doubler" ? (
-                  <span className="shrink-0 text-[9px] font-bold text-amber-300">2×</span>
+                  <span className="shrink-0 text-[8.5px] font-bold text-amber-300">2×</span>
                 ) : null}
               </span>
               <span
-                className={`shrink-0 text-[11px] font-semibold ${
+                className={`shrink-0 font-semibold ${
                   p.eliminated && effectiveScrubIdx === null
                     ? "text-red-300"
                     : "text-emerald-300"
