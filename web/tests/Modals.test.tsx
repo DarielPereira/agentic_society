@@ -26,8 +26,15 @@ describe("AuthModal", () => {
       />,
     );
 
+    expect(screen.queryByText(/PRIVATE STRATEGY PROMPTS, VERSION HISTORY/i)).not.toBeInTheDocument();
+    const passwordInput = screen.getByLabelText(/password/i);
+    const ownershipNote = screen.getByText(/Registered users preserve ownership over the agents they create/i);
+    expect(
+      passwordInput.compareDocumentPosition(ownershipNote) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
     fireEvent.change(screen.getByLabelText(/username/i), { target: { value: "neo" } });
-    fireEvent.change(screen.getByLabelText(/password/i), { target: { value: "badpass123" } });
+    fireEvent.change(passwordInput, { target: { value: "badpass123" } });
     fireEvent.click(screen.getByRole("button", { name: /^LOGIN$/i }));
 
     await waitFor(() => {
