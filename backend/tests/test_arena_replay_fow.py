@@ -244,30 +244,17 @@ def test_completed_tournament_reveals_doubler_and_enforces_strict_fow_pov(tmp_pa
     assert by_id[ids["free_c"]].final_balance == "0.00"
     assert by_id[ids["free_c"]].pre_elimination_balance == "1000.00"
 
-    # Completed tournament exposes per-agent balance trajectories across interactions + settlement
+    # Completed tournament exposes per-agent balance trajectories per encounter + settlement
     series_by_id = {s.agent_id: s for s in pub_detail.balance_history}
     assert set(series_by_id.keys()) == {ids["reg_a"], ids["free_b"], ids["free_c"]}
-    # reg_a: 1000 -> Step1 sends 100 (900) -> Step2 rej (900) -> Step3 none (900) -> Final 900
-    assert series_by_id[ids["reg_a"]].interaction_count == 3
-    assert series_by_id[ids["reg_a"]].balances == [
-        "1000.00",
-        "900.00",
-        "900.00",
-        "900.00",
-        "900.00",
-    ]
-    # free_b (Doubler): 400 -> Step1 +195 (595) -> 3 non-transfer steps (595) -> Final 1200
-    assert series_by_id[ids["free_b"]].interaction_count == 4
-    assert series_by_id[ids["free_b"]].balances == [
-        "400.00",
-        "595.00",
-        "595.00",
-        "595.00",
-        "595.00",
-        "1200.00",
-    ]
-    # free_c: Start 1000 -> E2 Step1 none (1000) -> Final 0.00 (eliminated)
-    assert series_by_id[ids["free_c"]].interaction_count == 1
+    # reg_a: Start 1000 -> E1 sends 100 (900) -> Final 900
+    assert series_by_id[ids["reg_a"]].encounter_count == 1
+    assert series_by_id[ids["reg_a"]].balances == ["1000.00", "900.00", "900.00"]
+    # free_b (Doubler): Start 400 -> E1 +195 (595) -> E2 no transfer (595) -> Final 1200
+    assert series_by_id[ids["free_b"]].encounter_count == 2
+    assert series_by_id[ids["free_b"]].balances == ["400.00", "595.00", "595.00", "1200.00"]
+    # free_c: Start 1000 -> E2 no transfer (1000) -> Final 0.00 (eliminated)
+    assert series_by_id[ids["free_c"]].encounter_count == 1
     assert series_by_id[ids["free_c"]].balances == ["1000.00", "1000.00", "0.00"]
 
     # Access control on Registered Agent A's POV:

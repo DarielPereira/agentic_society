@@ -175,7 +175,7 @@ export interface TournamentListItem {
 
 export interface AgentBalanceSeries {
   agent_id: string;
-  interaction_count: number;
+  encounter_count: number;
   balances: string[];
 }
 

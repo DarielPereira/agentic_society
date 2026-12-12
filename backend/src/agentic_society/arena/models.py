@@ -269,10 +269,10 @@ class TournamentListItem(BaseModel):
 
 
 class AgentBalanceSeries(BaseModel):
-    """Per-agent balance trajectory across interactions plus final settlement."""
+    """Per-agent balance trajectory across that agent's encounters plus final settlement."""
 
     agent_id: str
-    interaction_count: int
+    encounter_count: int
     balances: list[str]
 
 

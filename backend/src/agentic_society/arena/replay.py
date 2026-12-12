@@ -308,7 +308,7 @@ class TournamentReplayService:
         participants: list[TournamentParticipantSummary],
         tournament_status: TournamentStatus,
     ) -> list[AgentBalanceSeries]:
-        """Compute each participant's balance across their chronological interactions."""
+        """Compute each participant's balance after each of their chronological encounters."""
         running: dict[str, Decimal] = {}
         series: dict[str, list[str]] = {}
         for p in participants:
@@ -316,48 +316,69 @@ class TournamentReplayService:
             running[p.agent_id] = start_bal
             series[p.agent_id] = [f"{start_bal:.2f}"]
 
-        step_rows = conn.execute(
+        encounter_rows = conn.execute(
             """
-            SELECT
-                speaker_agent_id,
-                counterparty_agent_id,
-                transfer_status,
-                transfer_amount,
-                credited_amount
-            FROM tournament_steps
+            SELECT round_num, encounter_num, opener_agent_id, responder_agent_id
+            FROM tournament_encounters
             WHERE tournament_id = ?
-            ORDER BY round_num ASC, encounter_num ASC, step ASC
+            ORDER BY round_num ASC, encounter_num ASC
             """,
             (tournament_id,),
         ).fetchall()
 
+        step_rows = conn.execute(
+            """
+            SELECT
+                round_num,
+                encounter_num,
+                speaker_agent_id,
+                counterparty_agent_id,
+                transfer_amount,
+                credited_amount
+            FROM tournament_steps
+            WHERE tournament_id = ? AND transfer_status = 'succeeded'
+            """,
+            (tournament_id,),
+        ).fetchall()
+
+        net_deltas: dict[tuple[int, int, str], Decimal] = {}
         for step_row in step_rows:
+            r_num = int(step_row["round_num"])
+            e_num = int(step_row["encounter_num"])
             speaker_id = str(step_row["speaker_agent_id"])
             counterparty_id = str(step_row["counterparty_agent_id"])
-            if step_row["transfer_status"] == "succeeded":
-                if speaker_id in running and step_row["transfer_amount"] is not None:
-                    running[speaker_id] = (
-                        running[speaker_id] - Decimal(str(step_row["transfer_amount"]))
-                    ).quantize(CENT)
-                if counterparty_id in running and step_row["credited_amount"] is not None:
-                    running[counterparty_id] = (
-                        running[counterparty_id] + Decimal(str(step_row["credited_amount"]))
-                    ).quantize(CENT)
-            if speaker_id in series:
-                series[speaker_id].append(f"{running[speaker_id]:.2f}")
-            if counterparty_id in series and counterparty_id != speaker_id:
-                series[counterparty_id].append(f"{running[counterparty_id]:.2f}")
+            if step_row["transfer_amount"] is not None:
+                key = (r_num, e_num, speaker_id)
+                net_deltas[key] = net_deltas.get(key, ZERO) - Decimal(
+                    str(step_row["transfer_amount"])
+                )
+            if step_row["credited_amount"] is not None:
+                key = (r_num, e_num, counterparty_id)
+                net_deltas[key] = net_deltas.get(key, ZERO) + Decimal(
+                    str(step_row["credited_amount"])
+                )
+
+        for enc_row in encounter_rows:
+            r_num = int(enc_row["round_num"])
+            e_num = int(enc_row["encounter_num"])
+            opener_id = str(enc_row["opener_agent_id"])
+            responder_id = str(enc_row["responder_agent_id"])
+            for aid in (opener_id, responder_id):
+                if aid in running:
+                    delta = net_deltas.get((r_num, e_num, aid), ZERO)
+                    running[aid] = (running[aid] + delta).quantize(CENT)
+                    series[aid].append(f"{running[aid]:.2f}")
 
         result: list[AgentBalanceSeries] = []
         for p in participants:
             points = series[p.agent_id]
-            interaction_count = len(points) - 1
+            encounter_count = len(points) - 1
             if tournament_status == "completed" and p.final_balance is not None:
                 points.append(f"{Decimal(p.final_balance).quantize(CENT):.2f}")
             result.append(
                 AgentBalanceSeries(
                     agent_id=p.agent_id,
-                    interaction_count=interaction_count,
+                    encounter_count=encounter_count,
                     balances=points,
                 )
             )

@@ -596,8 +596,8 @@ export function TournamentsTab({
               </div>
             ) : null}
 
-            {/* Interactive View Switcher: Scoreboard <-> Balance Trajectory Graph */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            {/* Centered Interactive View Switcher: Scoreboard <-> Balance Trajectory Graph */}
+            <div className="flex justify-center">
               <div
                 role="group"
                 aria-label="Tournament overview display"
@@ -607,7 +607,7 @@ export function TournamentsTab({
                   type="button"
                   aria-pressed={overviewView === "scoreboard"}
                   onClick={() => setOverviewView("scoreboard")}
-                  className={`inline-flex items-center gap-1.5 rounded-xs px-3 py-1 font-semibold tracking-wide transition-colors ${
+                  className={`inline-flex items-center gap-1.5 rounded-xs px-3.5 py-1 font-semibold tracking-wide transition-colors ${
                     overviewView === "scoreboard"
                       ? "bg-emerald-500/20 text-emerald-200 shadow-[0_0_12px_rgba(74,222,128,0.16)]"
                       : "text-[var(--mx-text-muted)] hover:text-white"
@@ -633,7 +633,7 @@ export function TournamentsTab({
                   type="button"
                   aria-pressed={overviewView === "chart"}
                   onClick={() => setOverviewView("chart")}
-                  className={`inline-flex items-center gap-1.5 rounded-xs px-3 py-1 font-semibold tracking-wide transition-colors ${
+                  className={`inline-flex items-center gap-1.5 rounded-xs px-3.5 py-1 font-semibold tracking-wide transition-colors ${
                     overviewView === "chart"
                       ? "bg-emerald-500/20 text-emerald-200 shadow-[0_0_12px_rgba(74,222,128,0.16)]"
                       : "text-[var(--mx-text-muted)] hover:text-white"
@@ -657,11 +657,6 @@ export function TournamentsTab({
                   BALANCE GRAPH
                 </button>
               </div>
-              <span className="font-mono-code text-[10.5px] text-[var(--mx-text-muted)]/75">
-                {overviewView === "scoreboard"
-                  ? "Click any row to inspect POV"
-                  : "Hover chart to scrub · Click an agent to inspect POV"}
-              </span>
             </div>
 
             {/* Fixed-Height Alternating Overview Panel (Matches 6-Row Scoreboard Height = 256px) */}
