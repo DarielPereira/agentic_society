@@ -88,9 +88,20 @@ describe("TopBlock", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: /TRUST ME,\s*I'LL MAKE YOU RICH/i }),
     ).toBeInTheDocument();
+    const mascotImg = screen.getByRole("img", { name: /Trust me, I'll make you rich mascot/i });
+    expect(mascotImg).toBeInTheDocument();
+    const topTitleLine = screen.getByText(/^TRUST ME,$/i);
+    const friendlyPromise = screen.getByTestId("hero-promise-friendly");
+    const evilPromise = screen.getByTestId("hero-promise-evil");
+    expect(friendlyPromise).toHaveTextContent(/I'LL MAKE YOU RICH/i);
+    expect(evilPromise).toHaveTextContent(/YOU'LL MAKE ME RICH/i);
+    // Mascot sits between "TRUST ME," and "I'LL MAKE YOU RICH"
     expect(
-      screen.getByRole("img", { name: /Trust me, I'll make you rich mascot/i }),
-    ).toBeInTheDocument();
+      topTitleLine.compareDocumentPosition(mascotImg) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      mascotImg.compareDocumentPosition(friendlyPromise) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(
       screen.getByText(
         /Design your negotiation strategy\. Outsmart rival agents and survive the financial arena\./i,
@@ -131,9 +142,11 @@ describe("TopBlock", () => {
     fireEvent.click(howItWorksButtons[1]!);
     expect(onOpenRules).toHaveBeenCalledTimes(2);
 
-    // Mascot starts friendly (evil overlay opacity 0) and shifts to evil red on scroll
+    // Mascot & second title line start friendly and shift to evil red on scroll
     const evilOverlay = screen.getByTestId("mascot-evil-overlay");
     expect(evilOverlay).toHaveStyle({ opacity: "0" });
+    expect(friendlyPromise).toHaveStyle({ opacity: "1" });
+    expect(evilPromise).toHaveStyle({ opacity: "0" });
     Object.defineProperty(window, "scrollY", { value: 180, configurable: true });
     vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
       cb(0);
@@ -141,6 +154,8 @@ describe("TopBlock", () => {
     });
     fireEvent.scroll(window);
     expect(evilOverlay).toHaveStyle({ opacity: "1" });
+    expect(friendlyPromise).toHaveStyle({ opacity: "0" });
+    expect(evilPromise).toHaveStyle({ opacity: "1" });
     Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
   });
 
