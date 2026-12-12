@@ -54,6 +54,12 @@ body {
     0 0 12px rgba(34, 211, 238, 0.16);
 }
 
+.mx-brand-glow-evil {
+  filter:
+    drop-shadow(0 0 26px rgba(239, 68, 68, 0.55))
+    drop-shadow(0 0 10px rgba(244, 63, 94, 0.35));
+}
+
 .mx-hero-aura {
   background: radial-gradient(
     circle at 50% 52%,

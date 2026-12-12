@@ -359,38 +359,59 @@ export function TopBlock({
             style={{ opacity: evilProgress }}
           />
 
-          <h1 className="font-pixel mx-brand-glow relative bg-gradient-to-b from-white via-emerald-50 to-emerald-300/90 bg-clip-text text-3xl leading-[1.12] tracking-wider text-transparent sm:text-5xl xl:text-[3.35rem]">
-            TRUST ME,
-            <br />
-            I&apos;LL MAKE YOU RICH
+          <h1
+            aria-label="Trust me, I'll make you rich"
+            className="relative flex flex-col items-center"
+          >
+            <span className="font-pixel mx-brand-glow block bg-gradient-to-b from-white via-emerald-50 to-emerald-300/90 bg-clip-text text-3xl leading-[1.08] tracking-wider text-transparent sm:text-5xl xl:text-[3.35rem]">
+              TRUST ME,
+            </span>
+
+            <span className="relative -my-2 flex items-center justify-center sm:-my-3">
+              <span className="mx-mascot-blend relative block h-[272px] w-[272px] select-none sm:h-[336px] sm:w-[336px] xl:h-[364px] xl:w-[364px]">
+                <img
+                  src={mascotHero}
+                  alt="Trust me, I'll make you rich mascot sitting on a pile of money"
+                  width={364}
+                  height={364}
+                  fetchPriority="high"
+                  decoding="async"
+                  className="pointer-events-none h-full w-full object-contain"
+                />
+                <img
+                  src={mascotHeroEvil}
+                  alt=""
+                  aria-hidden="true"
+                  data-testid="mascot-evil-overlay"
+                  width={364}
+                  height={364}
+                  decoding="async"
+                  className="pointer-events-none absolute inset-0 h-full w-full object-contain transition-opacity duration-150"
+                  style={{ opacity: evilProgress }}
+                />
+              </span>
+            </span>
+
+            <span className="relative grid place-items-center">
+              <span
+                data-testid="hero-promise-friendly"
+                className="font-pixel mx-brand-glow col-start-1 row-start-1 bg-gradient-to-b from-white via-emerald-50 to-emerald-300/90 bg-clip-text text-3xl leading-[1.1] tracking-wider text-transparent transition-opacity duration-150 sm:text-5xl xl:text-[3.2rem]"
+                style={{ opacity: 1 - evilProgress }}
+              >
+                I&apos;LL MAKE YOU RICH
+              </span>
+              <span
+                aria-hidden="true"
+                data-testid="hero-promise-evil"
+                className="font-pixel mx-brand-glow-evil pointer-events-none col-start-1 row-start-1 bg-gradient-to-b from-rose-100 via-red-400 to-red-600 bg-clip-text text-3xl leading-[1.1] tracking-wider text-transparent transition-opacity duration-150 sm:text-5xl xl:text-[3.2rem]"
+                style={{ opacity: evilProgress }}
+              >
+                YOU&apos;LL MAKE ME RICH
+              </span>
+            </span>
           </h1>
 
-          <div className="relative -my-2 flex items-center justify-center sm:-my-3">
-            <div className="mx-mascot-blend relative h-[280px] w-[280px] select-none sm:h-[344px] sm:w-[344px] xl:h-[372px] xl:w-[372px]">
-              <img
-                src={mascotHero}
-                alt="Trust me, I'll make you rich mascot sitting on a pile of money"
-                width={372}
-                height={372}
-                fetchPriority="high"
-                decoding="async"
-                className="pointer-events-none h-full w-full object-contain"
-              />
-              <img
-                src={mascotHeroEvil}
-                alt=""
-                aria-hidden="true"
-                data-testid="mascot-evil-overlay"
-                width={372}
-                height={372}
-                decoding="async"
-                className="pointer-events-none absolute inset-0 h-full w-full object-contain transition-opacity duration-150"
-                style={{ opacity: evilProgress }}
-              />
-            </div>
-          </div>
-
-          <p className="font-mono-code relative max-w-[580px] text-sm leading-relaxed tracking-[0.02em] text-emerald-100/85 sm:text-[15px]">
+          <p className="font-mono-code relative mt-3 max-w-[580px] text-sm leading-relaxed tracking-[0.02em] text-emerald-100/85 sm:text-[15px]">
             Design your negotiation strategy. Outsmart rival agents and survive the financial arena.
           </p>
 
