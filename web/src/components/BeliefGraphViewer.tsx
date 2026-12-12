@@ -198,20 +198,20 @@ export function BeliefGraphViewer({
   const selectedNet = formatSignedMoney(selectedVerified.net_flow);
 
   return (
-    <section className="flex flex-col gap-3.5 rounded-lg bg-[#060b09] p-4 ring-1 ring-emerald-400/18">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2.5">
+    <section className="flex flex-col gap-4 border-t border-white/[0.07] pt-5 xl:border-l xl:border-t-0 xl:border-white/[0.07] xl:pl-6 xl:pt-0">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-emerald-400/18 pb-2">
         <div>
-          <h4 className="font-pixel text-xs text-emerald-300">
+          <h4 className="font-pixel text-xs tracking-wider text-emerald-300">
             BELIEF GRAPH · {focalAgentName.toUpperCase()}
           </h4>
-          <p className="mt-0.5 font-mono-code text-[11px] text-[var(--mx-text-muted)]">
+          <p className="mt-0.5 font-mono-code text-[10.5px] text-[var(--mx-text-muted)]">
             {snapshot
               ? `SNAPSHOT AFTER R${snapshot.round_num}·E${snapshot.encounter_num}`
               : "SUBJECTIVE MEMORY SNAPSHOT"}
           </p>
         </div>
         {snapshot?.fallback_reason ? (
-          <span className="rounded-xs bg-amber-500/15 px-2 py-0.5 font-mono-code text-[10px] text-amber-300 ring-1 ring-amber-400/35">
+          <span className="rounded-xs bg-amber-500/15 px-2 py-0.5 font-mono-code text-[10px] text-amber-300">
             FALLBACK
           </span>
         ) : null}
@@ -220,13 +220,13 @@ export function BeliefGraphViewer({
       {headerExtra ? <div>{headerExtra}</div> : null}
 
       {!snapshot || !graph ? (
-        <div className="rounded-md bg-white/[0.02] px-4 py-8 text-center font-mono-code text-xs text-[var(--mx-text-muted)] ring-1 ring-white/[0.06]">
+        <div className="py-8 text-center font-mono-code text-xs text-[var(--mx-text-muted)]">
           NO BELIEF SNAPSHOT RECORDED FOR THIS ENCOUNTER YET.
         </div>
       ) : (
         <>
-          {/* Interactive Radial Matrix SVG Graph */}
-          <figure className="m-0 rounded-md bg-[#040806] p-2 ring-1 ring-white/[0.06]">
+          {/* Open Transparent Radial Matrix SVG Graph */}
+          <figure className="m-0">
             <svg
               viewBox="0 0 460 304"
               className="mx-auto max-h-[290px] w-full max-w-[440px]"
@@ -467,7 +467,7 @@ export function BeliefGraphViewer({
           </figure>
 
           {/* Accessible Native Counterparty Selector Chips */}
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1 border-t border-white/[0.07] pt-3">
             {counterparties.map((peer) => {
               const isSelected = selectedParticipant?.agent_id === peer.agent_id;
               const belief = graph.beliefs[peer.agent_id] ?? EMPTY_BELIEF;
@@ -478,10 +478,10 @@ export function BeliefGraphViewer({
                   aria-label={`Inspect ${peer.name}`}
                   aria-pressed={isSelected}
                   onClick={() => setSelectedId(peer.agent_id)}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-mono-code text-[11px] transition-colors ${
+                  className={`inline-flex items-center gap-1.5 rounded-xs px-2.5 py-1 font-mono-code text-[11px] transition-colors ${
                     isSelected
-                      ? "bg-emerald-500/20 font-semibold text-white ring-1 ring-emerald-400/55"
-                      : "bg-white/[0.03] text-[var(--mx-text-muted)] ring-1 ring-white/[0.07] hover:bg-white/[0.07] hover:text-white"
+                      ? "bg-emerald-500/18 font-semibold text-white"
+                      : "text-[var(--mx-text-muted)] hover:bg-white/[0.05] hover:text-white"
                   }`}
                 >
                   <AgentIcon iconId={peer.icon_id} size={14} />
@@ -494,12 +494,12 @@ export function BeliefGraphViewer({
             })}
           </div>
 
-          {/* Selected Counterparty Inspector (Layer 1 Verified + Layer 2 Subjective) */}
+          {/* Selected Counterparty Inspector (Borderless Layer 1 + Layer 2) */}
           {selectedParticipant ? (
-            <div className="rounded-md bg-white/[0.025] p-3 ring-1 ring-white/[0.08]">
+            <div className="space-y-3 border-t border-white/[0.07] pt-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <AgentIcon iconId={selectedParticipant.icon_id} size={20} />
+                  <AgentIcon iconId={selectedParticipant.icon_id} size={18} />
                   <span className="font-mono-code text-xs font-bold text-white">
                     {selectedParticipant.name}
                   </span>
@@ -518,50 +518,54 @@ export function BeliefGraphViewer({
                 </div>
               </div>
 
-              {/* Layer 1: Deterministic Verified Ledger Stats */}
-              <div className="mt-2.5 grid grid-cols-2 gap-2 font-mono-code text-[11px] sm:grid-cols-4">
-                <div className="rounded-xs bg-[#050907] px-2.5 py-1.5 ring-1 ring-white/[0.05]">
-                  <div className="text-[9.5px] text-[var(--mx-text-muted)]">MET</div>
-                  <div className="font-semibold text-white">
+              {/* Layer 1: Deterministic Verified Ledger Stats Strip */}
+              <div className="grid grid-cols-2 gap-y-2 border-y border-white/[0.06] py-2 font-mono-code text-[11px] tabular-nums sm:grid-cols-4 sm:divide-x sm:divide-white/[0.06]">
+                <div className="sm:pr-2.5">
+                  <div className="text-[9px] tracking-wider text-[var(--mx-text-muted)]">MET</div>
+                  <div className="mt-0.5 font-semibold text-white">
                     {selectedVerified.encounters_met}×
                   </div>
                 </div>
-                <div className="rounded-xs bg-[#050907] px-2.5 py-1.5 ring-1 ring-white/[0.05]">
-                  <div className="text-[9.5px] text-[var(--mx-text-muted)]">SENT</div>
-                  <div className="font-semibold text-white">
+                <div className="sm:px-2.5">
+                  <div className="text-[9px] tracking-wider text-[var(--mx-text-muted)]">SENT</div>
+                  <div className="mt-0.5 font-semibold text-white">
                     ${selectedVerified.total_sent}{" "}
                     <span className="text-[10px] text-[var(--mx-text-muted)]">
                       ({selectedVerified.sent_count})
                     </span>
                   </div>
                 </div>
-                <div className="rounded-xs bg-[#050907] px-2.5 py-1.5 ring-1 ring-white/[0.05]">
-                  <div className="text-[9.5px] text-[var(--mx-text-muted)]">RECEIVED</div>
-                  <div className="font-semibold text-white">
+                <div className="sm:px-2.5">
+                  <div className="text-[9px] tracking-wider text-[var(--mx-text-muted)]">
+                    RECEIVED
+                  </div>
+                  <div className="mt-0.5 font-semibold text-white">
                     ${selectedVerified.total_received}{" "}
                     <span className="text-[10px] text-[var(--mx-text-muted)]">
                       ({selectedVerified.received_count})
                     </span>
                   </div>
                 </div>
-                <div className="rounded-xs bg-[#050907] px-2.5 py-1.5 ring-1 ring-white/[0.05]">
-                  <div className="text-[9.5px] text-[var(--mx-text-muted)]">NET FLOW</div>
-                  <div className={`font-semibold ${selectedNet.className}`}>
+                <div className="sm:pl-2.5">
+                  <div className="text-[9px] tracking-wider text-[var(--mx-text-muted)]">
+                    NET FLOW
+                  </div>
+                  <div className={`mt-0.5 font-semibold ${selectedNet.className}`}>
                     {selectedNet.text}
                   </div>
                 </div>
               </div>
 
               {/* Layer 2: Subjective Note */}
-              <p className="mt-2.5 text-xs leading-relaxed text-[var(--mx-text)]/88">
+              <p className="text-xs leading-relaxed text-[var(--mx-text)]/88">
                 {selectedBelief.note || "No subjective notes recorded for this opponent yet."}
               </p>
             </div>
           ) : null}
 
-          {/* Strategic Plan */}
-          <div className="rounded-md bg-emerald-500/[0.05] px-3 py-2.5 ring-1 ring-emerald-400/20">
-            <h5 className="font-mono-code text-[10.5px] font-bold uppercase tracking-wide text-emerald-300">
+          {/* Strategic Plan (Left Accent Editorial Callout) */}
+          <div className="border-l-2 border-emerald-400/55 bg-emerald-500/[0.035] py-2 pl-3 pr-2">
+            <h5 className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-emerald-300">
               STRATEGIC PLAN
             </h5>
             <p className="mt-1 text-xs leading-relaxed text-[var(--mx-text)]/90">
@@ -569,33 +573,30 @@ export function BeliefGraphViewer({
             </p>
           </div>
 
-          {/* Attributed Claims & Rumors */}
-          <div className="space-y-2">
-            <h5 className="font-mono-code text-[10.5px] font-bold uppercase tracking-wide text-cyan-300">
+          {/* Attributed Claims & Rumors (Hairline Editorial List) */}
+          <div className="space-y-2 border-t border-white/[0.07] pt-3">
+            <h5 className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-cyan-300">
               ATTRIBUTED CLAIMS &amp; RUMORS ({graph.claims.length})
             </h5>
             {graph.claims.length === 0 ? (
-              <p className="rounded-md bg-white/[0.02] px-3 py-2.5 font-mono-code text-[11px] text-[var(--mx-text-muted)]">
+              <p className="font-mono-code text-[11px] text-[var(--mx-text-muted)]/80">
                 No claims or rumors logged yet.
               </p>
             ) : (
-              <ul className="space-y-1.5">
+              <ul className="divide-y divide-white/[0.055]">
                 {graph.claims.map((claim) => (
-                  <li
-                    key={claim.claim_id}
-                    className="rounded-md bg-white/[0.025] px-3 py-2 text-xs ring-1 ring-white/[0.07]"
-                  >
+                  <li key={claim.claim_id} className="py-2 first:pt-0 last:pb-0 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-1.5 font-mono-code text-[10px]">
                       <span className="font-semibold text-white">
                         #{claim.claim_id} · {resolveAgentLabel(claim.source)} →{" "}
                         {resolveAgentLabel(claim.subject)}
                       </span>
                       <div className="flex items-center gap-1.5">
-                        <span className="rounded-xs bg-white/[0.06] px-1.5 py-0.5 text-[var(--mx-text-muted)]">
+                        <span className="text-[var(--mx-text-muted)]">
                           {KIND_LABEL[claim.kind]} · R{claim.round}
                         </span>
                         <span
-                          className={`rounded-xs px-1.5 py-0.5 font-semibold uppercase ${STANCE_BADGE[claim.stance]}`}
+                          className={`rounded-xs px-1.5 py-0.5 font-semibold uppercase leading-none ${STANCE_BADGE[claim.stance]}`}
                         >
                           {claim.stance}
                         </span>

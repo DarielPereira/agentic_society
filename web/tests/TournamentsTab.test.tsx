@@ -43,6 +43,23 @@ const PARTICIPANTS = [
     role: "doubler" as const,
     pov_accessible: false,
   },
+  {
+    seat_index: 2,
+    agent_id: "agt_3",
+    name: "Eliminated Bot",
+    icon_id: "chrome_owl",
+    tier: "free" as const,
+    owner_username: null,
+    version_number: 1,
+    initial_balance: "1000.00",
+    final_balance: "0.00",
+    pre_elimination_balance: "562.50",
+    final_rank: 3,
+    eliminated: true,
+    idle_decay_amount: "250.00",
+    role: "regular" as const,
+    pov_accessible: true,
+  },
 ];
 
 const TOURNAMENTS: TournamentListItem[] = [
@@ -88,6 +105,11 @@ const DETAIL: TournamentDetail = {
   doubler_agent_id: "agt_2",
   error_message: null,
   participants: PARTICIPANTS,
+  balance_history: [
+    { agent_id: "agt_1", encounter_count: 2, balances: ["1000.00", "900.00", "1033.00", "1180.00"] },
+    { agent_id: "agt_2", encounter_count: 2, balances: ["400.00", "595.00", "455.00", "1100.00"] },
+    { agent_id: "agt_3", encounter_count: 2, balances: ["1000.00", "900.00", "812.50", "0.00"] },
+  ],
 };
 
 const POV_REPLAY: TournamentPovReplay = {
@@ -272,6 +294,7 @@ describe("TournamentsTab", () => {
   it("filters tournament feed, loads smart default unlocked POV with encounter scrubber & belief graph, and gates locked private POV", async () => {
     const povSpy = vi.spyOn(arenaApi, "getTournamentPov").mockResolvedValue(POV_REPLAY);
     const onSelectPov = vi.fn();
+    const onSelectAgent = vi.fn();
 
     render(
       <TournamentsTab
@@ -283,7 +306,7 @@ describe("TournamentsTab", () => {
         user={null}
         onSelectTournament={vi.fn()}
         onSelectPov={onSelectPov}
-        onSelectAgent={vi.fn()}
+        onSelectAgent={onSelectAgent}
       />,
     );
 
@@ -300,18 +323,53 @@ describe("TournamentsTab", () => {
       expect(povSpy).toHaveBeenCalledWith("trn_done", "agt_1");
     });
 
-    // Step timeline shows own Private Thought, [BANK] transfer, and public message
-    expect(screen.getByText(/Probe Viper with \$100 to test if they double\./i)).toBeInTheDocument();
+    // Separate Fog-of-War perspective block and POV column header are removed
+    expect(screen.queryByText(/FOG-OF-WAR PERSPECTIVE/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: /^POV$/i })).not.toBeInTheDocument();
+
+    // Eliminated agent shows pre-elimination balance -> $0.00 ELIM in standings
+    expect(screen.getByText("$562.50")).toBeInTheDocument();
+    expect(screen.getByText("ELIM")).toBeInTheDocument();
+
+    // Encounter picker shows 2-line buttons (R1·E1 / vs Private Viper) on a single level
+    expect(screen.getByText("R1·E1")).toBeInTheDocument();
+    expect(screen.getByText("R2·E1")).toBeInTheDocument();
+
+    // Steps start compressed (showing preview message & hiding private thought until clicked)
     expect(screen.getByText(/Sending \$100 to open cooperation\./i)).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Probe Viper with \$100 to test if they double\./i),
+    ).not.toBeInTheDocument();
     expect(screen.getByText(/Viper returned more than my probe!/i)).toBeInTheDocument();
 
-    // Stepping to Round 2 Encounter 1 shows rejected transfer banner
+    // Clicking Step 1 expands full Private Thought, [BANK] transfer details, and public message
+    fireEvent.click(screen.getByRole("button", { name: /Step 1: Alice to Private Viper/i }));
+    expect(screen.getByText(/Probe Viper with \$100 to test if they double\./i)).toBeInTheDocument();
+
+    // Stepping to Round 2 Encounter 1 resets steps collapsed; expanding Step 1 shows rejected transfer banner
     fireEvent.click(screen.getByRole("button", { name: /NEXT/i }));
+    expect(screen.queryByText(/Insufficient funds/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Step 1: Alice to Private Viper/i }));
     expect(screen.getByText(/Insufficient funds/i)).toBeInTheDocument();
 
-    // Clicking locked Private Viper POV chip shows CLASSIFIED panel without calling API for Viper
+    // Clicking Private Viper's name in the standings row selects Viper's POV
     fireEvent.click(screen.getByRole("button", { name: /POV: Private Viper/i }));
     expect(onSelectPov).toHaveBeenCalledWith("agt_2");
+    expect(onSelectAgent).not.toHaveBeenCalled();
+
+    // Clicking "See agent card" jumps to the agent card without changing POV
+    fireEvent.click(screen.getByRole("button", { name: /See agent card for Alice/i }));
+    expect(onSelectAgent).toHaveBeenCalledWith("agt_1");
+    expect(onSelectPov).toHaveBeenCalledTimes(1);
+
+    // Interactive toggle alternates between Scoreboard and Balance Graph views
+    fireEvent.click(screen.getByRole("button", { name: /BALANCE GRAPH/i }));
+    expect(screen.getByText(/BALANCE PER ENCOUNTER/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Balance series: Eliminated Bot/i }));
+    expect(onSelectPov).toHaveBeenCalledWith("agt_3");
+
+    fireEvent.click(screen.getByRole("button", { name: /SCOREBOARD/i }));
+    expect(screen.getByRole("region", { name: /Tournament standings/i })).toBeInTheDocument();
   });
 
   it("shows CLASSIFIED panel when a locked registered POV is selected, and enables developer OMNISCIENT mode", async () => {
@@ -360,12 +418,71 @@ describe("TournamentsTab", () => {
       expect(omniSpy).toHaveBeenCalledWith("trn_done");
     });
 
-    // Omniscient view reveals Doubler bonus, both speakers' private thoughts, and 6-agent graph switcher
+    // Omniscient view reveals Doubler bonus badge on collapsed row; expanding all reveals both speakers' private thoughts
+    expect(screen.getByText(/2× \+\$100\.00/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /EXPAND ALL/i }));
     expect(screen.getByText(/DOUBLER BONUS \+\$100\.00/i)).toBeInTheDocument();
     expect(screen.getByText(/Secret Doubler thought: hook Alice for Round 2\./i)).toBeInTheDocument();
 
     // Switch Omniscient Belief Graph viewer from Alice to Private Viper
     fireEvent.click(screen.getByRole("button", { name: /Graph POV: Private Viper/i }));
     expect(screen.getByText(/Harvest Alice's initial balance in Round 2\./i)).toBeInTheDocument();
+  });
+
+  it("resets tournament feed filter back to ALL when changing profile or logging out", async () => {
+    const povSpy = vi.spyOn(arenaApi, "getTournamentPov").mockResolvedValue(POV_REPLAY);
+    const aliceUser: UserPublic = {
+      id: "u1",
+      username: "neo",
+      is_developer: false,
+      active_agent_count: 1,
+      max_active_agents: 3,
+    };
+
+    const { rerender } = render(
+      <TournamentsTab
+        tournaments={TOURNAMENTS}
+        selectedTournamentId="trn_done"
+        selectedTournament={DETAIL}
+        loadingDetail={false}
+        selectedPovId={null}
+        user={aliceUser}
+        onSelectTournament={vi.fn()}
+        onSelectPov={vi.fn()}
+        onSelectAgent={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(povSpy).toHaveBeenCalled();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /^RUNNING$/i }));
+    expect(screen.queryByText("trn_done")).not.toBeInTheDocument();
+    expect(screen.getByText("trn_live")).toBeInTheDocument();
+
+    // Log out -> tournament feed resets to ALL
+    rerender(
+      <TournamentsTab
+        tournaments={TOURNAMENTS}
+        selectedTournamentId="trn_done"
+        selectedTournament={DETAIL}
+        loadingDetail={false}
+        selectedPovId={null}
+        user={null}
+        onSelectTournament={vi.fn()}
+        onSelectPov={vi.fn()}
+        onSelectAgent={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /^ALL$/i })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+    });
+    expect(screen.getByText("trn_done")).toBeInTheDocument();
+    expect(screen.getByText("trn_live")).toBeInTheDocument();
   });
 });

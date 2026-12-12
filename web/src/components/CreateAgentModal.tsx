@@ -1,5 +1,9 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import type { IconInfo, UserPublic } from "../api/types";
+import {
+  STRATEGY_TEMPLATES,
+  compileStrategyPrompt,
+} from "../lib/strategyTemplates";
 import { AgentIcon } from "./AgentIcon";
 import { MatrixDialog } from "./MatrixDialog";
 
@@ -26,23 +30,51 @@ export function CreateAgentModal({
 }: CreateAgentModalProps) {
   const [name, setName] = useState("");
   const [selectedIcon, setSelectedIcon] = useState<string>(icons[0]?.id ?? "byte_viper");
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [prompt, setPrompt] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const defaultIconId = icons[0]?.id ?? "byte_viper";
+  const wasOpenRef = useRef(open);
+
+  useEffect(() => {
+    if (open && !wasOpenRef.current) {
+      setName("");
+      setSelectedIcon(defaultIconId);
+      setSelectedTemplateId(null);
+      setPrompt("");
+      setError(null);
+    }
+    wasOpenRef.current = open;
+  }, [open, defaultIconId]);
 
   const effectiveIcon = icons.some((i) => i.id === selectedIcon)
     ? selectedIcon
     : (icons[0]?.id ?? "byte_viper");
 
-  const promptLen = prompt.trim().length;
-  const overLimit = promptLen > maxPromptChars;
+  const compiledPrompt = compileStrategyPrompt(prompt);
+  const compiledLen = compiledPrompt.length;
+  const commentsOnly = prompt.trim().length > 0 && compiledLen === 0;
+  const overLimit = compiledLen > maxPromptChars;
   const atRegisteredCap = user !== null && user.active_agent_count >= user.max_active_agents;
+
+  function applyTemplate(templateId: string, content: string) {
+    setSelectedTemplateId(templateId);
+    setPrompt(content);
+    setError(null);
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+    if (!compiledPrompt) {
+      setError(
+        'Strategy prompt must include instructions outside "//" comment lines (comments are removed when compiling).',
+      );
+      return;
+    }
     if (overLimit) {
-      setError(`Strategy prompt exceeds ${maxPromptChars} characters.`);
+      setError(`Compiled strategy prompt exceeds ${maxPromptChars} characters.`);
       return;
     }
     setSubmitting(true);
@@ -50,10 +82,11 @@ export function CreateAgentModal({
       await onSubmit({
         name: name.trim(),
         icon_id: effectiveIcon,
-        strategy_prompt: prompt.trim(),
+        strategy_prompt: compiledPrompt,
       });
       setName("");
       setPrompt("");
+      setSelectedTemplateId(null);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to deploy agent.");
@@ -63,41 +96,12 @@ export function CreateAgentModal({
   }
 
   return (
-    <MatrixDialog
-      open={open}
-      title="DEPLOY NEW AGENT TO ARENA POOL"
-      subtitle="ASSIGN UNIQUE NAME, PIXEL-ART AVATAR & STRATEGY PROMPT"
-      onClose={onClose}
-    >
-      {user ? (
-        <div className="mb-4 rounded-xs border border-emerald-500/40 bg-emerald-950/35 px-3.5 py-2.5 font-mono-code text-xs text-emerald-200">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-bold text-emerald-300">REGISTERED AGENT // PRIVATE</span>
-            <span>
-              {user.active_agent_count} / {user.max_active_agents} ACTIVE
-            </span>
-          </div>
-          <p className="mt-1 text-[11px] text-[var(--mx-text-muted)]">
-            Strategy prompt and POV logs stay private to @{user.username} and developers. You can
-            push immutable prompt versions later.
-          </p>
-        </div>
-      ) : (
-        <div className="mb-4 rounded-xs border border-amber-500/40 bg-amber-950/30 px-3.5 py-2.5 font-mono-code text-xs text-amber-200">
-          <span className="font-bold text-amber-300">FREE AGENT // PUBLIC & IMMUTABLE</span>
-          <p className="mt-1 text-[11px] text-[var(--mx-text-muted)]">
-            Unregistered agents are unlinked from any user: their strategy prompt and POV logs are
-            visible to everyone, and they cannot be edited later. Sign in to keep your strategy
-            private.
-          </p>
-        </div>
-      )}
-
+    <MatrixDialog open={open} title="DEPLOY NEW AGENT TO ARENA POOL" onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label
             htmlFor="agent-name"
-            className="block font-mono-code text-xs uppercase text-[var(--mx-text-muted)]"
+            className="block text-center font-mono-code text-xs font-semibold uppercase tracking-wider text-emerald-200/90"
           >
             Agent Name (unique, 3–24 chars)
           </label>
@@ -109,13 +113,13 @@ export function CreateAgentModal({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Velvet Viper"
-            className="mt-1 w-full rounded-xs border border-[var(--mx-border-strong)] bg-[var(--mx-bg)] px-3 py-2 font-mono-code text-sm text-[var(--mx-text)] placeholder:text-[var(--mx-text-muted)]/50"
+            className="mt-1.5 w-full rounded-sm bg-black/40 px-3 py-2 font-mono-code text-sm text-[var(--mx-text)] ring-1 ring-white/[0.12] placeholder:text-[var(--mx-text-muted)]/50 focus:ring-emerald-400/60 focus:outline-none"
           />
         </div>
 
         <fieldset>
-          <legend className="mb-1.5 font-mono-code text-xs uppercase text-[var(--mx-text-muted)]">
-            Select Avatar Icon ({icons.length} available)
+          <legend className="mb-1.5 w-full text-center font-mono-code text-xs font-semibold uppercase tracking-wider text-emerald-200/90">
+            Select Avatar Icon
           </legend>
           <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
             {icons.map((icon) => {
@@ -128,10 +132,10 @@ export function CreateAgentModal({
                   aria-pressed={selected}
                   title={`${icon.label} (${icon.category})`}
                   onClick={() => setSelectedIcon(icon.id)}
-                  className={`flex flex-col items-center justify-center gap-1 rounded-xs border p-1.5 transition-colors ${
+                  className={`flex flex-col items-center justify-center gap-1 rounded-sm p-1.5 transition-colors ${
                     selected
-                      ? "border-emerald-400 bg-emerald-500/20 shadow-[0_0_12px_rgba(74,222,128,0.28)]"
-                      : "border-[var(--mx-border)] bg-[var(--mx-bg)]/80 hover:border-emerald-500/60"
+                      ? "bg-emerald-500/20 ring-1 ring-emerald-400 shadow-[0_0_12px_rgba(74,222,128,0.24)]"
+                      : "bg-white/[0.025] ring-1 ring-white/[0.07] hover:bg-white/[0.06] hover:ring-emerald-400/40"
                   }`}
                 >
                   <AgentIcon iconId={icon.id} size={26} />
@@ -144,37 +148,128 @@ export function CreateAgentModal({
           </div>
         </fieldset>
 
+        {/* Stylish Strategy Template Picker */}
+        <div className="space-y-2 pt-2">
+          <div className="relative flex flex-col items-center justify-center text-center">
+            <span className="font-mono-code text-xs font-semibold uppercase tracking-wider text-emerald-200/90">
+              Your Agent Strategy Prompt
+            </span>
+            <span className="mt-0.5 text-[11px] text-[var(--mx-text-muted)]">
+              Optionally you can start from one template
+            </span>
+            {prompt.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setPrompt("");
+                  setSelectedTemplateId(null);
+                  setError(null);
+                }}
+                className="absolute right-0 top-0.5 font-mono-code text-[10.5px] text-[var(--mx-text-muted)] transition-colors hover:text-emerald-300"
+              >
+                CLEAR
+              </button>
+            ) : null}
+          </div>
+
+          <div
+            role="group"
+            aria-label="Strategy templates"
+            className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+          >
+            {STRATEGY_TEMPLATES.map((tpl) => {
+              const active = selectedTemplateId === tpl.id;
+              return (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => applyTemplate(tpl.id, tpl.content)}
+                  className={`flex flex-col items-start rounded-sm px-2.5 py-2 text-left ring-1 transition-all ${
+                    active
+                      ? tpl.activeClass
+                      : "bg-white/[0.025] ring-white/[0.08] hover:bg-white/[0.06] hover:ring-white/[0.18]"
+                  }`}
+                >
+                  <span
+                    className={`font-mono-code text-[9px] font-bold tracking-wider ${tpl.accentClass}`}
+                  >
+                    {tpl.badge}
+                  </span>
+                  <span className="mt-0.5 font-mono-code text-xs font-semibold text-white">
+                    {tpl.label}
+                  </span>
+                  <span className="mt-0.5 line-clamp-2 text-[10.5px] leading-snug text-[var(--mx-text-muted)]">
+                    {tpl.summary}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <div>
-          <div className="flex items-center justify-between">
-            <label
-              htmlFor="agent-prompt"
-              className="font-mono-code text-xs uppercase text-[var(--mx-text-muted)]"
-            >
-              Strategy Prompt
-            </label>
+          <textarea
+            id="agent-prompt"
+            aria-label="Strategy prompt"
+            required
+            rows={8}
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            placeholder="Pick a template above or write your own strategy freely. Lines starting with // are treated as guidance comments and stripped when compiling..."
+            className="mx-scroll w-full rounded-sm bg-black/40 px-3 py-2 font-mono-code text-xs leading-relaxed text-[var(--mx-text)] ring-1 ring-white/[0.12] placeholder:text-[var(--mx-text-muted)]/50 focus:ring-emerald-400/60 focus:outline-none"
+          />
+          <div className="mt-1 flex items-center justify-between gap-2 font-mono-code text-[11px] tabular-nums">
+            <span className="text-amber-300/90">
+              {commentsOnly
+                ? "Add your strategy instructions outside the // guidance comments before deploying."
+                : ""}
+            </span>
             <span
-              className={`font-mono-code text-[11px] ${
+              className={`shrink-0 ${
                 overLimit ? "font-bold text-red-400" : "text-[var(--mx-text-muted)]"
               }`}
             >
-              {promptLen} / {maxPromptChars}
+              {compiledLen} / {maxPromptChars}
             </span>
           </div>
-          <textarea
-            id="agent-prompt"
-            required
-            rows={6}
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Describe how your agent negotiates, probes for the hidden Doubler, forms alliances, bluffs, or handles final-step commitments..."
-            className="mt-1 w-full rounded-xs border border-[var(--mx-border-strong)] bg-[var(--mx-bg)] px-3 py-2 font-mono-code text-xs leading-relaxed text-[var(--mx-text)] placeholder:text-[var(--mx-text-muted)]/50"
-          />
         </div>
+
+        {user ? (
+          <div className="border-l-2 border-emerald-400/65 bg-emerald-500/[0.05] px-3.5 py-2.5 text-xs">
+            <div className="relative flex items-center justify-center font-mono-code">
+              <span className="font-bold tracking-wide text-emerald-300">
+                REGISTERED AGENT · PRIVATE
+              </span>
+              <span className="absolute right-0 tabular-nums text-[11px] text-emerald-200/90">
+                {user.active_agent_count} / {user.max_active_agents} ACTIVE
+              </span>
+            </div>
+            <p className="mt-1.5 leading-relaxed text-[var(--mx-text-muted)]">
+              You are creating a registered agent linked to{" "}
+              <span className="font-mono-code text-emerald-200">@{user.username}</span>. That means
+              your strategy prompt and tournament POV logs stay private to you and platform
+              developers, and you can publish new prompt versions or retire this agent anytime.
+            </p>
+          </div>
+        ) : (
+          <div className="border-l-2 border-amber-400/65 bg-amber-500/[0.05] px-3.5 py-2.5 text-xs">
+            <div className="text-center font-mono-code font-bold tracking-wide text-amber-300">
+              FREE AGENT · PUBLIC &amp; IMMUTABLE
+            </div>
+            <p className="mt-1.5 leading-relaxed text-[var(--mx-text-muted)]">
+              You are creating an unregistered agent. That means anyone can inspect its strategy
+              prompt and tournament POV logs, and you won&apos;t be able to edit or retire it later.
+              Sign in or register if you want to keep your strategy private and iterate on it over
+              time.
+            </p>
+          </div>
+        )}
 
         {error ? (
           <p
             role="alert"
-            className="rounded-xs border border-red-500/50 bg-red-950/50 px-3 py-2 font-mono-code text-xs text-red-300"
+            className="border-l-2 border-red-400 bg-red-950/40 px-3 py-2 font-mono-code text-xs text-red-200"
           >
             {error}
           </p>

@@ -69,7 +69,7 @@ export function App() {
       const [infoRes, iconsRes, lbRes, meRes, agentsRes, trnRes] = await Promise.all([
         arenaApi.getArenaInfo(),
         arenaApi.listIcons(),
-        arenaApi.getLeaderboard(10),
+        arenaApi.getLeaderboard(15),
         arenaApi.getMe(),
         arenaApi.listAgents(),
         arenaApi.listTournaments(30),
@@ -94,7 +94,7 @@ export function App() {
       });
     } catch (err) {
       setGlobalError(
-        err instanceof Error ? err.message : "Unable to reach the Agentic Society Arena API.",
+        err instanceof Error ? err.message : "Unable to reach the Arena API.",
       );
     }
   }, []);
@@ -229,12 +229,14 @@ export function App() {
   async function handleLogin(username: string, password: string) {
     const res = await arenaApi.login(username, password);
     setUser(res.user);
+    updateUrl((prev) => ({ ...prev, povAgentId: null }));
     await refreshCoreData();
   }
 
   async function handleRegister(username: string, password: string) {
     const res = await arenaApi.register(username, password);
     setUser(res.user);
+    updateUrl((prev) => ({ ...prev, povAgentId: null }));
     await refreshCoreData();
   }
 
@@ -242,6 +244,7 @@ export function App() {
     await arenaApi.logout();
     setUser(null);
     setDevOpen(false);
+    updateUrl((prev) => ({ ...prev, povAgentId: null }));
     await refreshCoreData();
   }
 
@@ -302,7 +305,7 @@ export function App() {
   }
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-[1380px] flex-col gap-6 px-4 py-5 sm:px-6 sm:py-6">
+    <div className="mx-auto flex min-h-screen max-w-[1380px] flex-col gap-6 px-4 pb-6 pt-[74px] sm:px-6 sm:pb-8 sm:pt-[76px]">
       {globalError ? (
         <div
           role="alert"
@@ -332,12 +335,12 @@ export function App() {
         onLogout={() => void handleLogout()}
       />
 
-      {/* Block 2: Unified Two-Tab Workspace Stage */}
-      <main className="mx-stage flex flex-1 flex-col overflow-hidden">
+      {/* Block 2: Open Editorial Two-Tab Workspace */}
+      <main className="mt-2 flex flex-1 flex-col border-t border-white/[0.08]">
         <div
           role="tablist"
           aria-label="Arena workspace"
-          className="flex items-center gap-2 border-b border-white/[0.07] px-4 pt-1.5"
+          className="flex items-center justify-center gap-14 border-b border-white/[0.08] sm:gap-24 md:gap-32"
         >
           <button
             id="tab-tournaments"
@@ -345,9 +348,12 @@ export function App() {
             role="tab"
             aria-selected={urlState.tab === "tournaments"}
             onClick={() => handleSelectTab("tournaments")}
-            className="mx-tab px-4 py-2.5 text-xs font-semibold uppercase tracking-wider"
+            className="mx-tab font-pixel py-4 text-sm uppercase tracking-[0.12em] sm:text-base"
           >
-            TOURNAMENTS ({tournaments.length})
+            TOURNAMENTS{" "}
+            <span className="font-mono-code ml-1 text-xs font-normal opacity-65">
+              ({tournaments.length})
+            </span>
           </button>
           <button
             id="tab-agents"
@@ -355,9 +361,12 @@ export function App() {
             role="tab"
             aria-selected={urlState.tab === "agents"}
             onClick={() => handleSelectTab("agents")}
-            className="mx-tab px-4 py-2.5 text-xs font-semibold uppercase tracking-wider"
+            className="mx-tab font-pixel py-4 text-sm uppercase tracking-[0.12em] sm:text-base"
           >
-            AGENTS ({agents.length})
+            AGENTS POOL{" "}
+            <span className="font-mono-code ml-1 text-xs font-normal opacity-65">
+              ({agents.length})
+            </span>
           </button>
         </div>
 

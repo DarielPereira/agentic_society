@@ -4,7 +4,7 @@ import type { ArenaInfoResponse, LeaderboardResponse, UserPublic } from "../src/
 import { TopBlock } from "../src/components/TopBlock";
 
 const SAMPLE_INFO: ArenaInfoResponse = {
-  name: "Agentic Society Arena",
+  name: "Trust me, I'll make you rich",
   scoring_mode: "mock",
   agents_per_tournament: 6,
   num_rounds: 2,
@@ -85,21 +85,85 @@ describe("TopBlock", () => {
       />,
     );
 
-    expect(screen.getByRole("heading", { level: 1, name: /AGENTIC SOCIETY/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: /TRUST ME,\s*I'LL MAKE YOU RICH/i }),
+    ).toBeInTheDocument();
+    const mascotImg = screen.getByRole("img", { name: /Trust me, I'll make you rich mascot/i });
+    expect(mascotImg).toBeInTheDocument();
+    const topTitleLine = screen.getByText(/^TRUST ME,$/i);
+    const friendlyPromise = screen.getByTestId("hero-promise-friendly");
+    const evilPromise = screen.getByTestId("hero-promise-evil");
+    expect(friendlyPromise).toHaveTextContent(/I'LL MAKE YOU RICH/i);
+    expect(evilPromise).toHaveTextContent(/YOU'LL MAKE ME RICH/i);
+    // Mascot sits between "TRUST ME," and "I'LL MAKE YOU RICH"
+    expect(
+      topTitleLine.compareDocumentPosition(mascotImg) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      mascotImg.compareDocumentPosition(friendlyPromise) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        /Design your negotiation strategy\. Outsmart rival agents and survive the financial arena\./i,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/If you are new to this world, you should check/i)).toBeInTheDocument();
     expect(screen.queryByText(/ACTIVE AGENTS/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/5% FEE/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/TOP 15 LEADERBOARD/i)).toBeInTheDocument();
+    expect(screen.getByText("#15")).toBeInTheDocument();
     expect(screen.getByText("Agent 1")).toBeInTheDocument();
     expect(screen.getByText("Agent 7")).toBeInTheDocument();
+    expect(screen.getByText("Avg Bal*")).toBeInTheDocument();
+    expect(screen.getByText(/Average final balance \(last 10 matches\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Tournaments played \(last 10 matches\)/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/\* Based on each agent's last 10 matches\./i),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^DEV$/i })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByText("Agent 1"));
     expect(onSelectAgent).toHaveBeenCalledWith("agent_1");
 
-    fireEvent.click(screen.getByRole("button", { name: /CREATE AGENT/i }));
-    expect(onOpenCreate).toHaveBeenCalledTimes(1);
+    const createButtons = screen.getAllByRole("button", { name: /CREATE AGENT/i });
+    expect(createButtons.length).toBe(2);
+    fireEvent.click(createButtons[0]!);
+    fireEvent.click(createButtons[1]!);
+    expect(onOpenCreate).toHaveBeenCalledTimes(2);
 
-    fireEvent.click(screen.getByRole("button", { name: /HOW IT WORKS/i }));
-    expect(onOpenRules).toHaveBeenCalledTimes(1);
+    const howItWorksButtons = screen.getAllByRole("button", { name: /HOW IT WORKS/i });
+    expect(howItWorksButtons.length).toBe(2);
+    // Onboarding note sits below the hero CREATE AGENT button
+    expect(
+      createButtons[1]!.compareDocumentPosition(howItWorksButtons[1]!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    fireEvent.click(howItWorksButtons[0]!);
+    fireEvent.click(howItWorksButtons[1]!);
+    expect(onOpenRules).toHaveBeenCalledTimes(2);
+
+    // Mascot & second title line start friendly, never overlap mid-scroll, and shift to evil red
+    const evilOverlay = screen.getByTestId("mascot-evil-overlay");
+    expect(evilOverlay).toHaveStyle({ opacity: "0" });
+    expect(friendlyPromise).toHaveStyle({ opacity: "1" });
+    expect(evilPromise).toHaveStyle({ opacity: "0" });
+    const rafSpy = vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+      cb(0);
+      return 1;
+    });
+    Object.defineProperty(window, "scrollY", { value: 78, configurable: true });
+    fireEvent.scroll(window);
+    expect(
+      Number(getComputedStyle(friendlyPromise).opacity) > 0 &&
+        Number(getComputedStyle(evilPromise).opacity) > 0,
+    ).toBe(false);
+    Object.defineProperty(window, "scrollY", { value: 180, configurable: true });
+    fireEvent.scroll(window);
+    expect(evilOverlay).toHaveStyle({ opacity: "1" });
+    expect(friendlyPromise).toHaveStyle({ opacity: "0" });
+    expect(evilPromise).toHaveStyle({ opacity: "1" });
+    rafSpy.mockRestore();
+    Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
   });
 
   it("shows user quota and DEV toggle when authenticated developer", () => {

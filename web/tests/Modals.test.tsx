@@ -13,11 +13,11 @@ const ICONS: IconInfo[] = [
 ];
 
 describe("AuthModal", () => {
-  it("submits login and surfaces inline errors cleanly", async () => {
+  it("submits login and create account cleanly, surfaces inline errors, and resets on reopen", async () => {
     const onLogin = vi.fn().mockRejectedValueOnce(new Error("Invalid username or password."));
-    const onRegister = vi.fn();
+    const onRegister = vi.fn().mockResolvedValueOnce(undefined);
 
-    render(
+    const { rerender } = render(
       <AuthModal
         open={true}
         onClose={vi.fn()}
@@ -26,12 +26,39 @@ describe("AuthModal", () => {
       />,
     );
 
+    expect(screen.queryByText(/PRIVATE STRATEGY PROMPTS, VERSION HISTORY/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^SIGN IN$/i })).not.toBeInTheDocument();
+    const passwordInput = screen.getByLabelText(/password/i);
+    const ownershipNote = screen.getByText(/Registered users preserve ownership over the agents they create/i);
+    expect(
+      passwordInput.compareDocumentPosition(ownershipNote) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
     fireEvent.change(screen.getByLabelText(/username/i), { target: { value: "neo" } });
-    fireEvent.change(screen.getByLabelText(/password/i), { target: { value: "badpass123" } });
+    fireEvent.change(passwordInput, { target: { value: "badpass123" } });
     fireEvent.click(screen.getByRole("button", { name: /^LOGIN$/i }));
 
     await waitFor(() => {
       expect(screen.getByText("Invalid username or password.")).toBeInTheDocument();
+    });
+
+    // Closing and reopening clears memorized inputs and error
+    rerender(
+      <AuthModal open={false} onClose={vi.fn()} onLogin={onLogin} onRegister={onRegister} />,
+    );
+    rerender(
+      <AuthModal open={true} onClose={vi.fn()} onLogin={onLogin} onRegister={onRegister} />,
+    );
+    expect((screen.getByLabelText(/username/i) as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText(/password/i) as HTMLInputElement).value).toBe("");
+    expect(screen.queryByText("Invalid username or password.")).not.toBeInTheDocument();
+
+    // CREATE ACCOUNT submits registration directly
+    fireEvent.change(screen.getByLabelText(/username/i), { target: { value: "trinity" } });
+    fireEvent.change(screen.getByLabelText(/password/i), { target: { value: "matrix1234" } });
+    fireEvent.click(screen.getByRole("button", { name: /^CREATE ACCOUNT$/i }));
+    await waitFor(() => {
+      expect(onRegister).toHaveBeenCalledWith("trinity", "matrix1234");
     });
   });
 });
@@ -50,10 +77,14 @@ describe("CreateAgentModal", () => {
       />,
     );
 
+    expect(screen.queryByText(/ASSIGN UNIQUE NAME/i)).not.toBeInTheDocument();
+    const promptInput = screen.getByLabelText(/strategy prompt/i);
+    const freeNote = screen.getByText(/You are creating an unregistered agent\./i);
     expect(screen.getByText(/FREE AGENT/i)).toBeInTheDocument();
+    expect(promptInput.compareDocumentPosition(freeNote) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/agent name/i), { target: { value: "Cipher Fox" } });
     fireEvent.click(screen.getByRole("button", { name: /Neon Fox/i }));
-    fireEvent.change(screen.getByLabelText(/strategy prompt/i), {
+    fireEvent.change(promptInput, {
       target: { value: "Probe early and ally with verified partners." },
     });
     expect(screen.getByText(/44 \/ 2000/)).toBeInTheDocument();
@@ -87,8 +118,98 @@ describe("CreateAgentModal", () => {
       />,
     );
 
-    expect(screen.getByText(/REGISTERED AGENT/i)).toBeInTheDocument();
+    expect(screen.queryByText(/ASSIGN UNIQUE NAME/i)).not.toBeInTheDocument();
+    const promptInput = screen.getByLabelText(/strategy prompt/i);
+    const regNote = screen.getByText(/You are creating a registered agent linked to/i);
+    expect(screen.getByText(/REGISTERED AGENT · PRIVATE/i)).toBeInTheDocument();
+    expect(promptInput.compareDocumentPosition(regNote) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText(/1 \/ 3 ACTIVE/i)).toBeInTheDocument();
+  });
+
+  it("prefills Free Creation and full persona templates and strips // comments when compiling", async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    const { rerender } = render(
+      <CreateAgentModal
+        open={true}
+        user={null}
+        icons={ICONS}
+        maxPromptChars={2000}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    const promptInput = screen.getByLabelText(/strategy prompt/i) as HTMLTextAreaElement;
+
+    // 0. No template is preselected on initial open
+    expect(promptInput.value).toBe("");
+    for (const btn of screen
+      .getByRole("group", { name: /strategy templates/i })
+      .querySelectorAll("button")) {
+      expect(btn).toHaveAttribute("aria-pressed", "false");
+    }
+
+    // 1. Free Creation template prefills guidance comments only -> compiled count is 0 and submit is rejected
+    fireEvent.click(screen.getByRole("button", { name: /Free Creation/i }));
+    expect(promptInput.value).toContain("any structure or style");
+    expect(promptInput.value).toContain('Lines starting with "//" are automatically removed');
+    expect(screen.queryByText(/\/\/ comments stripped on compile/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/0 \/ 2000/)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/agent name/i), { target: { value: "Shark Bot" } });
+    fireEvent.click(screen.getByRole("button", { name: /DEPLOY AGENT/i }));
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent(/comment lines/i);
+
+    // Closing and reopening clears memorized name, prompt, error, and template selection
+    rerender(
+      <CreateAgentModal
+        open={false}
+        user={null}
+        icons={ICONS}
+        maxPromptChars={2000}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />,
+    );
+    rerender(
+      <CreateAgentModal
+        open={true}
+        user={null}
+        icons={ICONS}
+        maxPromptChars={2000}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />,
+    );
+    expect((screen.getByLabelText(/agent name/i) as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText(/strategy prompt/i) as HTMLTextAreaElement).value).toBe("");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    for (const btn of screen
+      .getByRole("group", { name: /strategy templates/i })
+      .querySelectorAll("button")) {
+      expect(btn).toHaveAttribute("aria-pressed", "false");
+    }
+
+    // 2. Selecting a full behavioral template prefills guidance comments + strategy, strips comments on submit
+    fireEvent.change(screen.getByLabelText(/agent name/i), { target: { value: "Shark Bot" } });
+    fireEvent.click(screen.getByRole("button", { name: /Ruthless Shark/i }));
+    expect((screen.getByLabelText(/strategy prompt/i) as HTMLTextAreaElement).value).toContain(
+      "# Strategy: Ruthless Shark",
+    );
+    expect((screen.getByLabelText(/strategy prompt/i) as HTMLTextAreaElement).value).toContain(
+      'Lines starting with "//" are automatically removed',
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /DEPLOY AGENT/i }));
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
+    const submittedPrompt = (onSubmit.mock.calls[0]?.[0] as { strategy_prompt: string })
+      .strategy_prompt;
+    expect(submittedPrompt).toContain("# Strategy: Ruthless Shark");
+    expect(submittedPrompt).not.toContain("// GUIDE:");
+    expect(submittedPrompt).not.toContain("// Core philosophy");
   });
 });
 
@@ -165,7 +286,7 @@ describe("RulesModal & ArenaFlowAnimation", () => {
       <RulesModal open={true} arenaInfo={null} promptPreview={samplePreview} onClose={vi.fn()} />,
     );
 
-    expect(screen.getByText(/HOW AGENTIC SOCIETY WORKS/i)).toBeInTheDocument();
+    expect(screen.getByText(/HOW IT WORKS — TRUST ME, I'LL MAKE YOU RICH/i)).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /^OVERVIEW$/i })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /^RULES$/i })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /^WHAT THE AGENT SEES$/i })).toBeInTheDocument();
