@@ -336,10 +336,7 @@ export function TopBlock({
             )}
           </section>
 
-          <div className="mt-2.5 flex items-center justify-between gap-3 border-t border-white/[0.07] pt-2.5 font-mono-code text-xs">
-            <span className="text-[10px] uppercase tracking-[0.14em] text-[var(--mx-text-muted)]">
-              ARENA PULSE
-            </span>
+          <div className="mt-2.5 flex items-center justify-center border-t border-white/[0.07] pt-2.5 font-mono-code text-xs">
             <p className="inline-flex items-center gap-2 font-semibold tracking-wide text-emerald-300 drop-shadow-[0_0_10px_rgba(74,222,128,0.4)]">
               <span
                 className={`inline-block h-2 w-2 rounded-full shadow-[0_0_8px_currentColor] ${pulse.dotClass}`}
