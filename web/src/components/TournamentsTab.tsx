@@ -452,12 +452,11 @@ export function TournamentsTab({
     <div className="grid grid-cols-1 gap-6 pt-5 lg:grid-cols-[288px_minmax(0,1fr)] lg:gap-0">
       {/* Left Rail: Borderless Scrollable Tournament Feed + Status Filters */}
       <aside className="flex max-h-[820px] flex-col border-b border-white/[0.07] pb-4 lg:border-b-0 lg:border-r lg:border-white/[0.07] lg:pb-0 lg:pr-5">
-        <div className="space-y-2.5 border-b border-white/[0.07] pb-3.5">
-          <div className="flex items-center justify-between font-mono-code text-[11px] font-semibold tracking-wider text-[var(--mx-text-muted)]">
-            <span>TOURNAMENT LOGS</span>
-            <span className="tabular-nums">({filteredTournaments.length})</span>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
+        <div className="space-y-3 border-b border-white/[0.07] pb-3.5">
+          <h3 className="text-center font-pixel text-xs tracking-wider text-emerald-200/95 sm:text-sm">
+            FIND A TOURNAMENT
+          </h3>
+          <div className="flex flex-wrap justify-center gap-1.5">
             {(
               [
                 { id: "all", label: "ALL" },
