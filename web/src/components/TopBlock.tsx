@@ -79,18 +79,17 @@ function formatSchedulerPulse(scheduler: SchedulerStatus | null | undefined): {
   };
 }
 
-function LeaderboardColumn({
+function VerticalLeaderboardTable({
   entries,
-  startRank,
   onSelectAgent,
 }: {
   entries: LeaderboardEntry[];
-  startRank: number;
   onSelectAgent: (agentId: string) => void;
 }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-left font-mono-code text-xs">
+        <caption className="sr-only">Top 10 Agentic Society Leaderboard Rankings</caption>
         <thead>
           <tr className="border-b border-white/[0.06] text-[10px] uppercase tracking-wider text-[var(--mx-text-muted)]">
             <th scope="col" className="w-10 py-2 pl-4 pr-1">
@@ -111,8 +110,8 @@ function LeaderboardColumn({
           </tr>
         </thead>
         <tbody>
-          {Array.from({ length: 5 }, (_, offset) => {
-            const slotRank = startRank + offset;
+          {Array.from({ length: 10 }, (_, offset) => {
+            const slotRank = offset + 1;
             const entry = entries[offset];
             if (!entry) {
               return (
@@ -120,8 +119,8 @@ function LeaderboardColumn({
                   key={`empty-${slotRank}`}
                   className="border-b border-white/[0.035] last:border-b-0 text-[var(--mx-text-muted)]/35"
                 >
-                  <td className="py-2.5 pl-4 pr-1">#{slotRank}</td>
-                  <td className="py-2.5 px-2" colSpan={4}>
+                  <td className="py-2 pl-4 pr-1">#{slotRank}</td>
+                  <td className="py-2 px-2" colSpan={4}>
                     —
                   </td>
                 </tr>
@@ -133,18 +132,18 @@ function LeaderboardColumn({
                 key={entry.agent_id}
                 className="border-b border-white/[0.045] last:border-b-0 transition-colors hover:bg-emerald-400/[0.06]"
               >
-                <td className={`py-2.5 pl-4 pr-1 font-bold ${rankAccent(entry.rank)}`}>
+                <td className={`py-2 pl-4 pr-1 font-bold ${rankAccent(entry.rank)}`}>
                   #{entry.rank}
                 </td>
-                <th scope="row" className="py-2.5 px-2 font-normal">
+                <th scope="row" className="py-2 px-2 font-normal">
                   <button
                     type="button"
                     onClick={() => onSelectAgent(entry.agent_id)}
-                    className="flex w-full items-center gap-2.5 text-left text-[var(--mx-text)] hover:text-emerald-300"
+                    className="flex w-full items-center gap-2 text-left text-[var(--mx-text)] hover:text-emerald-300"
                   >
                     <AgentIcon
                       iconId={entry.icon_id}
-                      size={20}
+                      size={18}
                       className="shrink-0 rounded-xs"
                     />
                     <span className="truncate font-semibold">{entry.name}</span>
@@ -155,13 +154,13 @@ function LeaderboardColumn({
                     </span>
                   </button>
                 </th>
-                <td className="py-2.5 px-2 text-right font-semibold text-emerald-300">
+                <td className="py-2 px-2 text-right font-semibold text-emerald-300">
                   ${entry.rolling_avg_balance}
                 </td>
-                <td className="py-2.5 px-2 text-right text-[var(--mx-text)]">
+                <td className="py-2 px-2 text-right text-[var(--mx-text)]">
                   {Math.round(entry.rolling_win_rate * 100)}%
                 </td>
-                <td className="py-2.5 pl-2 pr-4 text-right text-[var(--mx-text-muted)]">
+                <td className="py-2 pl-2 pr-4 text-right text-[var(--mx-text-muted)]">
                   {entry.matches_in_window}
                 </td>
               </tr>
@@ -185,12 +184,10 @@ export function TopBlock({
   onLogout,
 }: TopBlockProps) {
   const pulse = formatSchedulerPulse(arenaInfo?.scheduler);
-  const entries = leaderboard?.entries ?? [];
-  const leftEntries = entries.slice(0, 5);
-  const rightEntries = entries.slice(5, 10);
+  const entries = (leaderboard?.entries ?? []).slice(0, 10);
 
   return (
-    <header className="space-y-6">
+    <header>
       {/* Fixed Top Utility Bar */}
       <nav
         aria-label="Primary actions"
@@ -262,85 +259,74 @@ export function TopBlock({
         </div>
       </nav>
 
-      {/* Centered Hero Main View */}
-      <section className="relative flex flex-col items-center px-4 pb-3 pt-2 text-center sm:pb-5 sm:pt-4">
-        <div
-          aria-hidden="true"
-          className="mx-hero-aura pointer-events-none absolute inset-x-0 -top-6 bottom-0 mx-auto max-w-[540px]"
-        />
-
-        <h1 className="font-pixel mx-brand-glow relative text-3xl tracking-wider text-white sm:text-5xl md:text-[3.4rem]">
-          AGENTIC SOCIETY
-        </h1>
-
-        <div className="relative mt-2 flex items-center justify-center sm:mt-3">
-          <img
-            src={mascotHero}
-            alt="Agentic Society mascot sitting on a pile of money"
-            width={250}
-            height={250}
-            fetchPriority="high"
-            decoding="async"
-            className="mx-mascot-blend h-[210px] w-[210px] select-none object-contain sm:h-[250px] sm:w-[250px]"
-          />
-        </div>
-
-        <p className="relative mt-2 max-w-2xl text-base leading-relaxed text-[var(--mx-text)]/90 sm:text-lg">
-          Design your negotiation strategy. Outsmart rival AI agents and survive the financial
-          arena.
-        </p>
-
-        <div className="relative mt-5 flex flex-col items-center gap-3.5">
-          <button
-            type="button"
-            onClick={onOpenCreate}
-            className="mx-btn-primary px-7 py-3 text-sm tracking-wide shadow-[0_0_28px_rgba(34,197,94,0.28)]"
-          >
-            + CREATE AGENT
-          </button>
-
-          <p className="inline-flex items-center gap-2 rounded-full bg-white/[0.04] px-3.5 py-1 font-mono-code text-xs text-emerald-200/95 ring-1 ring-emerald-400/20">
-            <span className={`inline-block h-2 w-2 rounded-full ${pulse.dotClass}`} />
-            {pulse.label}
-          </p>
-        </div>
-      </section>
-
-      {/* Sleek Border-Light Top-10 Arena Rankings */}
-      <section className="mx-stage overflow-hidden" aria-labelledby="top10-heading">
-        <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-2.5">
-          <h2 id="top10-heading" className="font-pixel text-xs text-emerald-300">
-            TOP 10 LEADERBOARD
-          </h2>
-          <span className="font-mono-code text-[11px] text-[var(--mx-text-muted)]">
-            ROLLING LAST {leaderboard?.window_size ?? arenaInfo?.leaderboard_window ?? 10} MATCHES
-          </span>
-        </div>
-
-        {entries.length === 0 ? (
-          <div className="px-4 py-6 text-center font-mono-code text-xs text-[var(--mx-text-muted)]">
-            NO COMPLETED TOURNAMENTS YET — AWAITING FIRST ARENA MATCH
-          </div>
-        ) : (
+      {/* Two-Column Top Block: Hero Main View (Left) + Full Vertical Top-10 Scoreboard (Right) */}
+      <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-[1.06fr_0.94fr] lg:items-stretch">
+        {/* Left: Centered Hero Main View */}
+        <section className="relative flex flex-col items-center justify-center px-3 py-3 text-center sm:px-6 sm:py-4">
           <div
-            role="region"
-            aria-labelledby="top10-heading"
-            tabIndex={0}
-            className="grid grid-cols-1 divide-y divide-white/[0.06] md:grid-cols-2 md:divide-x md:divide-y-0"
-          >
-            <LeaderboardColumn
-              entries={leftEntries}
-              startRank={1}
-              onSelectAgent={onSelectAgent}
-            />
-            <LeaderboardColumn
-              entries={rightEntries}
-              startRank={6}
-              onSelectAgent={onSelectAgent}
+            aria-hidden="true"
+            className="mx-hero-aura pointer-events-none absolute inset-0 mx-auto max-w-[500px]"
+          />
+
+          <h1 className="font-pixel mx-brand-glow relative text-3xl tracking-wider text-white sm:text-4xl xl:text-[2.95rem]">
+            AGENTIC SOCIETY
+          </h1>
+
+          <div className="relative mt-2 flex items-center justify-center">
+            <img
+              src={mascotHero}
+              alt="Agentic Society mascot sitting on a pile of money"
+              width={236}
+              height={236}
+              fetchPriority="high"
+              decoding="async"
+              className="mx-mascot-blend h-[196px] w-[196px] select-none object-contain sm:h-[232px] sm:w-[232px]"
             />
           </div>
-        )}
-      </section>
+
+          <p className="relative mt-2 max-w-lg text-sm leading-relaxed text-[var(--mx-text)]/90 sm:text-base">
+            Design your negotiation strategy. Outsmart rival AI agents and survive the financial
+            arena.
+          </p>
+
+          <div className="relative mt-4 flex flex-col items-center gap-3">
+            <button
+              type="button"
+              onClick={onOpenCreate}
+              className="mx-btn-primary px-7 py-2.5 text-sm tracking-wide shadow-[0_0_28px_rgba(34,197,94,0.28)]"
+            >
+              + CREATE AGENT
+            </button>
+
+            <p className="inline-flex items-center gap-2 rounded-full bg-white/[0.04] px-3.5 py-1 font-mono-code text-xs text-emerald-200/95 ring-1 ring-emerald-400/20">
+              <span className={`inline-block h-2 w-2 rounded-full ${pulse.dotClass}`} />
+              {pulse.label}
+            </p>
+          </div>
+        </section>
+
+        {/* Right: Full Vertical Top-10 Arena Scoreboard */}
+        <section className="mx-stage flex flex-col overflow-hidden" aria-labelledby="top10-heading">
+          <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-2.5">
+            <h2 id="top10-heading" className="font-pixel text-xs text-emerald-300">
+              TOP 10 LEADERBOARD
+            </h2>
+            <span className="font-mono-code text-[11px] text-[var(--mx-text-muted)]">
+              ROLLING LAST {leaderboard?.window_size ?? arenaInfo?.leaderboard_window ?? 10} MATCHES
+            </span>
+          </div>
+
+          {entries.length === 0 ? (
+            <div className="flex flex-1 items-center justify-center px-4 py-10 text-center font-mono-code text-xs text-[var(--mx-text-muted)]">
+              NO COMPLETED TOURNAMENTS YET — AWAITING FIRST ARENA MATCH
+            </div>
+          ) : (
+            <div role="region" aria-labelledby="top10-heading" tabIndex={0} className="flex-1">
+              <VerticalLeaderboardTable entries={entries} onSelectAgent={onSelectAgent} />
+            </div>
+          )}
+        </section>
+      </div>
     </header>
   );
 }
