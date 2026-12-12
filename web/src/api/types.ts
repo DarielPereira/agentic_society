@@ -151,6 +151,7 @@ export interface TournamentParticipantSummary {
   version_number: number;
   initial_balance: string;
   final_balance: string | null;
+  pre_elimination_balance?: string | null;
   final_rank: number | null;
   eliminated: boolean;
   idle_decay_amount: string | null;
@@ -172,6 +173,12 @@ export interface TournamentListItem {
   participants: TournamentParticipantSummary[];
 }
 
+export interface AgentBalanceSeries {
+  agent_id: string;
+  encounter_count: number;
+  balances: string[];
+}
+
 export interface TournamentDetail {
   id: string;
   mode: ScoringMode;
@@ -186,6 +193,7 @@ export interface TournamentDetail {
   doubler_agent_id: string | null;
   error_message: string | null;
   participants: TournamentParticipantSummary[];
+  balance_history?: AgentBalanceSeries[];
 }
 
 export interface SchedulerTriggerResponse {

@@ -36,7 +36,11 @@ from agentic_society.arena.models import (
 )
 from agentic_society.llm import get_agent_tool_schemas
 from agentic_society.models import CENT, AgentRole
-from agentic_society.prompts import build_belief_reflection_prompt, build_interaction_prompt
+from agentic_society.prompts import (
+    build_belief_reflection_prompt,
+    build_interaction_prompt,
+    compile_strategy_prompt,
+)
 
 _AGENT_NAME_RE = re.compile(r"^[A-Za-z0-9 _-]{3,24}$")
 
@@ -73,14 +77,23 @@ def _validate_agent_name(raw_name: str) -> str:
 
 
 def _validate_prompt(raw_prompt: str, max_chars: int) -> str:
-    clean = raw_prompt.strip()
-    if not clean:
-        raise ArenaValidationError("Strategy prompt must not be blank.")
-    if len(clean) > max_chars:
+    max_raw_chars = max_chars * 4
+    if len(raw_prompt) > max_raw_chars:
         raise ArenaValidationError(
-            f"Strategy prompt must be at most {max_chars} characters (got {len(clean)})."
+            f"Raw strategy prompt input must be at most {max_raw_chars} characters."
         )
-    return clean
+    compiled = compile_strategy_prompt(raw_prompt)
+    if not compiled:
+        raise ArenaValidationError(
+            "Strategy prompt must not be blank "
+            "(lines starting with '//' are removed when compiling)."
+        )
+    if len(compiled) > max_chars:
+        raise ArenaValidationError(
+            f"Compiled strategy prompt must be at most {max_chars} characters "
+            f"(got {len(compiled)})."
+        )
+    return compiled
 
 
 class ArenaService:
@@ -691,7 +704,7 @@ class ArenaService:
             doubler_label = f"{cfg.num_doublers} guaranteed"
 
         return ArenaInfoResponse(
-            name="Agentic Society Arena",
+            name="Trust me, I'll make you rich",
             scoring_mode=cfg.scoring_mode,
             agents_per_tournament=cfg.agents_per_tournament,
             num_rounds=cfg.num_rounds,
