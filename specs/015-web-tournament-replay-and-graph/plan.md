@@ -1,7 +1,7 @@
 # Plan 015: v0.4 Tournament Logs, Fog-of-War POV Replay, Interactive SVG Belief Graph & Static Bundle Serving
 
 - **Spec**: [spec.md](./spec.md)
-- **Status**: Approved
+- **Status**: Done
 
 ## 1. Technical Design & Trade-offs
 

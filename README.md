@@ -2,7 +2,7 @@
 
 A multi-agent social persuasion simulation engine where autonomous AI agents compete to maximize their monetary balance across structured, round-robin 1-on-1 negotiations under strict Fog of War, burned transfer fees, end-of-match idle decay, uncertain hidden asymmetric roles, and loser elimination redistribution.
 
-> **Current Milestone: v0.3 (Two-Layer Subjective Belief Graphs)** — 2-to-10-agent (`N=6` default, `K=6` steps/encounter) synchronous round-robin tournament engine (`Round -> Encounter -> Step`) with deterministic `Decimal` banking, `5%` burned transfer fees, capital-starved `$400` 2x `Doubler` with uncertain `1/(N+1)` existence, `50%` flat end-of-match idle decay, tied-loser(s) elimination & survivor split, unified single-call `take_turn` tooling with Fog-of-War-safe `[BANK]` transcript grounding, per-agent **Two-Layer Subjective Belief Graphs** (`--memory-mode graph|markdown`) separating verified bank facts from attributed dialogue claims, strict Fog of War, and real-time `rich` terminal observability with an end-of-match **Belief & Suspicion Summary**.
+> **Current Milestone: v0.4 (Web Arena Platform, Fog-of-War POV Replays & Interactive Belief Graphs — Complete)** — Full-stack Matrix-bit single-page Web Arena (`FastAPI + SQLite WAL + scrypt cookie auth` + `React 19 + Vite 6 + Tailwind v4`) layered cleanly atop the v0.3 6-agent round-robin persuasion engine (`5%` fee, `50%` idle decay, `$400` uncertain `Doubler`, tied-loser(s) elimination & survivor split, unified `take_turn`, two-layer Subjective Belief Graphs): periodic anti-collusion tournament scheduler with daily live cost fuse & spending-cap `429` auto-pause, Free vs. Registered versioned agent pool, rolling-window Top-10 leaderboard, 3-tab `How It Works` modal (animated 9-stage explainer, Rules handbook, verbatim `What the Agent Sees` prompt/tool viewer), Fog-of-War POV & developer Omniscient tournament replays with a synchronized interactive SVG Belief Graph viewer, and single-process FastAPI static SPA serving.
 
 ## Key Features (v0.3)
 
@@ -69,17 +69,19 @@ uv run --directory backend agentic-society --help
 
 *(You can also invoke the CLI via `uv run --directory backend python -m agentic_society`.)*
 
-### 4. Run the v0.4 Web Arena (API + Matrix-Bit SPA — Specs 012–014)
+### 4. Run the v0.4 Web Arena (Full-Stack API + Matrix-Bit SPA — Complete)
 ```bash
-# Terminal 1: Start the local Arena API in mock scoring mode on http://127.0.0.1:8000
+# Option A — Single-command production bundle mode (serves API + built SPA on http://127.0.0.1:8000)
+npm --prefix web install
+npm --prefix web run build
 uv run --directory backend agentic-society-api --mode mock --host 127.0.0.1 --port 8000
 
-# Terminal 2: Install & launch the Matrix-bit React/Vite SPA on http://127.0.0.1:5173
-npm --prefix web install
-npm --prefix web run dev
+# Option B — Dev HMR mode (API on :8000 + Vite HMR on http://127.0.0.1:5173)
+# Terminal 1: uv run --directory backend agentic-society-api --mode mock --host 127.0.0.1 --port 8000
+# Terminal 2: npm --prefix web run dev
 ```
-- **Backend API (`http://127.0.0.1:8000/docs`)**: Initializes a WAL-mode SQLite database (`state/arena.db`), idempotently seeds the 6 default house personas from `config/roster.json` as public `system` agents, runs a periodic server-side tournament scheduler with a daily live cost fuse (`ARENA_MAX_LIVE_MATCHES_PER_DAY`) and spending-cap `429` auto-pause, and serves `/api/auth/*`, `/api/icons`, `/api/agents*`, `/api/leaderboard`, `/api/arena/info`, `/api/arena/prompt-preview`, `/api/tournaments*` (Fog-of-War POV & dev omniscient replays), and `/api/dev/scheduler/*` (configure via `ARENA_*` variables in `.env.example`).
-- **Web Arena SPA (`http://127.0.0.1:5173`)**: Single-page Matrix-bit interface with an open Hero header, live scheduler status pill, 2-column Top-10 Leaderboard, 3-tab **How It Works** modal (**Overview** with a 9-stage animated tournament explainer, **Rules** handbook, and **What the Agent Sees** enriched verbatim prompt/tool inspector with one-click plain-text copy), **Login/Register**, **Create Agent** with a 16-icon pixel-art SVG picker, **Developer Scheduler** controls, URL-synced Bottom Block tabs, full **Agents** directory/stats/visibility-scoped prompt/version editor, and a **Tournaments** standings preview shell. *(Full Fog-of-War POV step timeline, interactive SVG Belief Graph viewer, and FastAPI static bundle serving arrive in Spec 015.)*
+- **Backend API (`http://127.0.0.1:8000/docs`)**: Initializes a WAL-mode SQLite database (`state/arena.db`), idempotently seeds the 6 default house personas from `config/roster.json` as public `system` agents (plus an optional local developer account synced from `ARENA_DEV_USERNAME` / `ARENA_DEV_PASSWORD`), runs a periodic server-side tournament scheduler with a daily live cost fuse (`ARENA_MAX_LIVE_MATCHES_PER_DAY`) and spending-cap `429` auto-pause, serves `/api/auth/*`, `/api/icons`, `/api/agents*`, `/api/leaderboard`, `/api/arena/info`, `/api/arena/prompt-preview`, `/api/tournaments*` (strict server-side Fog-of-War POV & dev omniscient replays), and `/api/dev/scheduler/*`, and automatically serves `web/dist` (`ARENA_WEB_DIST_DIR`) at `/` when built while keeping `/api/*` `404`s strictly JSON.
+- **Web Arena SPA (`http://127.0.0.1:8000` or `:5173`)**: Single-page Matrix-bit interface with an open Hero header, live scheduler status pill, 2-column Top-10 Leaderboard, 3-tab **How It Works** modal (**Overview** with a 9-stage animated tournament explainer, **Rules** handbook, and **What the Agent Sees** enriched verbatim prompt/tool inspector with one-click plain-text copy), **Login/Register**, **Create Agent** with a 16-icon pixel-art SVG picker, **Developer Scheduler** controls, URL-synced (`?tab=&agent=&match=&pov=`) **Agents** directory/stats/visibility-scoped prompt/version editor, and full **Tournaments** tab with 6-agent POV chips (`UNLOCKED` / `[CLASSIFIED]` / `OMNISCIENT (DEV)`), encounter scrubber, Fog-of-War step timeline, and synchronized interactive radial SVG **Belief Graph Viewer** (trust edges, verified cashflow badges, Doubler suspicion halos, Counterparty Inspector, Strategic Plan, and Attributed Claims).
 
 ## CLI Flags & Configuration
 
@@ -156,9 +158,9 @@ Reset fresh at the start of every tournament:
 │   │   ├── api/                     # Typed Arena API client & DTOs (credentials: "include")
 │   │   ├── lib/                     # URL query-parameter sync (?tab=&agent=&match=&pov=)
 │   │   ├── styles/                  # Modern Matrix-bit theme, native <dialog> & animation CSS
-│   │   └── components/              # TopBlock, 16-icon AgentIcon, RulesModal + ArenaFlowAnimation, Auth/Create/Dev modals, AgentsTab & Tournaments preview
+│   │   └── components/              # TopBlock, 16-icon AgentIcon, RulesModal + ArenaFlowAnimation, Auth/Create/Dev modals, AgentsTab, TournamentsTab & BeliefGraphViewer
 │   └── tests/                       # Offline Vitest + React Testing Library test suite
-├── specs/                           # Spec-Driven Development specs & plans (001–014)
+├── specs/                           # Spec-Driven Development specs & plans (001–015)
 └── docs/                            # Internal vision, roadmap, decisions & engineering principles
 ```
 
@@ -167,11 +169,11 @@ Reset fresh at the start of every tournament:
 - **MVP v0.1 (Done)**: 2-agent CLI simulation engine (`specs/001`–`004`).
 - **v0.2 / v0.2.1 / v0.2.2 (Done)**: 2–10 agent (`N=6` default, `K=6` steps) round-robin tournaments, `5%` transfer fee, `50%` idle decay, capital-starved `$400` uncertain `1/(N+1)` `Doubler`, tied-loser(s) elimination & survivor split, unified `take_turn` tooling with `[BANK]` transcript grounding, aggressive personas, and ranked leaderboard (`specs/005`–`009`).
 - **v0.3 (Done)**: Per-agent two-layer subjective belief graphs separating verified ledger transfers from attributed unverified dialogue claims, Python-merged delta patches (`update_beliefs`), `--memory-mode graph|markdown` toggle, audit snapshots, and Rich Belief & Suspicion Matrix (`specs/010`–`011`).
-- **v0.4 (In Progress)**:
+- **v0.4 (Done)**:
   - **Spec 012 (Done)**: FastAPI + SQLite (WAL) persistence, `username + password` `scrypt` session auth, curated 16-icon catalogue, Free vs. Registered versioned agent pool with anti-spam/visibility rules, and rolling-window Top-10 leaderboard API.
   - **Spec 013 (Done)**: Pluggable anti-collusion matchmaking (`<= 1` agent/owner), periodic server-side tournament scheduler with daily live cost fuse & `429` auto-pause, `DBTournamentObserver` match/belief persistence, and strict server-side Fog-of-War POV + dev omniscient replay API.
   - **Spec 014 (Done)**: Matrix-bit React 19 + Vite + Tailwind v4 SPA shell, 16-icon pixel-art SVG catalogue, Hero + 2-column Top-10 Leaderboard, 3-tab `How It Works` modal (Overview + 9-stage protocol-stack SVG animation, Rules handbook, enriched `What the Agent Sees` verbatim prompt/tool viewer via `/api/arena/prompt-preview`), Auth / Create Agent / Dev Scheduler modals, URL-synced tabs, and full Agents directory + version history editor.
-  - **Spec 015 (Next)**: Tournament Logs tab with 6-agent Fog-of-War POV timeline, interactive Matrix-styled SVG Belief Graph viewer, cross-tab Agent-History jumps, and FastAPI static bundle serving.
+  - **Spec 015 (Done)**: Full Tournament Logs tab with status filters, standings + decay/role reveal, 6-agent Fog-of-War POV switcher (`[CLASSIFIED]` / `OMNISCIENT (DEV)`), chronological encounter scrubber & step timeline, interactive radial Matrix SVG Belief Graph viewer (trust edges, verified cashflow, Doubler halos, Counterparty Inspector, Strategic Plan, Attributed Claims), cross-tab URL jumps, and optional FastAPI static `web/dist` serving.
 
 ## Development & Testing
 
