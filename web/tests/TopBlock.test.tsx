@@ -86,6 +86,12 @@ describe("TopBlock", () => {
     );
 
     expect(screen.getByRole("heading", { level: 1, name: /AGENTIC SOCIETY/i })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /Agentic Society mascot/i })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Design your negotiation strategy\. Outsmart rival AI agents and survive the financial arena\./i,
+      ),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/ACTIVE AGENTS/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/5% FEE/i)).not.toBeInTheDocument();
     expect(screen.getByText("Agent 1")).toBeInTheDocument();
@@ -95,8 +101,11 @@ describe("TopBlock", () => {
     fireEvent.click(screen.getByText("Agent 1"));
     expect(onSelectAgent).toHaveBeenCalledWith("agent_1");
 
-    fireEvent.click(screen.getByRole("button", { name: /CREATE AGENT/i }));
-    expect(onOpenCreate).toHaveBeenCalledTimes(1);
+    const createButtons = screen.getAllByRole("button", { name: /CREATE AGENT/i });
+    expect(createButtons.length).toBe(2);
+    fireEvent.click(createButtons[0]!);
+    fireEvent.click(createButtons[1]!);
+    expect(onOpenCreate).toHaveBeenCalledTimes(2);
 
     fireEvent.click(screen.getByRole("button", { name: /HOW IT WORKS/i }));
     expect(onOpenRules).toHaveBeenCalledTimes(1);
