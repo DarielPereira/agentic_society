@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import type {
   AgentTier,
   ArenaInfoResponse,
@@ -6,6 +7,7 @@ import type {
   SchedulerStatus,
   UserPublic,
 } from "../api/types";
+import mascotHeroEvil from "../assets/mascot-hero-evil.jpg";
 import mascotHero from "../assets/mascot-hero.jpg";
 import { AgentIcon } from "./AgentIcon";
 
@@ -241,6 +243,33 @@ export function TopBlock({
   const pulse = formatSchedulerPulse(arenaInfo?.scheduler);
   const entries = (leaderboard?.entries ?? []).slice(0, 10);
   const windowSize = leaderboard?.window_size ?? arenaInfo?.leaderboard_window ?? 10;
+  const [evilProgress, setEvilProgress] = useState(0);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+    let rafId: number | null = null;
+    const syncScroll = () => {
+      rafId = null;
+      const y = window.scrollY || document.documentElement.scrollTop || 0;
+      const next = Math.min(1, Math.max(0, (y - 5) / 110));
+      setEvilProgress(next);
+    };
+    const handleScroll = () => {
+      if (rafId === null) {
+        rafId = window.requestAnimationFrame(syncScroll);
+      }
+    };
+    syncScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
+  }, []);
 
   return (
     <header>
@@ -321,7 +350,13 @@ export function TopBlock({
         <section className="relative flex flex-col items-center justify-center px-4 py-1 text-center sm:px-8">
           <div
             aria-hidden="true"
-            className="mx-hero-aura pointer-events-none absolute inset-0 mx-auto max-w-[600px]"
+            className="mx-hero-aura pointer-events-none absolute inset-0 mx-auto max-w-[600px] transition-opacity duration-150"
+            style={{ opacity: 1 - evilProgress * 0.85 }}
+          />
+          <div
+            aria-hidden="true"
+            className="mx-hero-aura-evil pointer-events-none absolute inset-0 mx-auto max-w-[600px] transition-opacity duration-150"
+            style={{ opacity: evilProgress }}
           />
 
           <h1 className="font-pixel mx-brand-glow relative bg-gradient-to-b from-white via-emerald-50 to-emerald-300/90 bg-clip-text text-2xl leading-[1.16] tracking-wider text-transparent sm:text-4xl xl:text-[2.65rem]">
@@ -331,31 +366,32 @@ export function TopBlock({
           </h1>
 
           <div className="relative -my-2 flex items-center justify-center sm:-my-2.5">
-            <img
-              src={mascotHero}
-              alt="Trust me, I'll make you rich mascot sitting on a pile of money"
-              width={256}
-              height={256}
-              fetchPriority="high"
-              decoding="async"
-              className="mx-mascot-blend pointer-events-none h-[216px] w-[216px] select-none object-contain sm:h-[252px] sm:w-[252px]"
-            />
+            <div className="mx-mascot-blend relative h-[216px] w-[216px] select-none sm:h-[252px] sm:w-[252px]">
+              <img
+                src={mascotHero}
+                alt="Trust me, I'll make you rich mascot sitting on a pile of money"
+                width={256}
+                height={256}
+                fetchPriority="high"
+                decoding="async"
+                className="pointer-events-none h-full w-full object-contain"
+              />
+              <img
+                src={mascotHeroEvil}
+                alt=""
+                aria-hidden="true"
+                data-testid="mascot-evil-overlay"
+                width={256}
+                height={256}
+                decoding="async"
+                className="pointer-events-none absolute inset-0 h-full w-full object-contain transition-opacity duration-150"
+                style={{ opacity: evilProgress }}
+              />
+            </div>
           </div>
 
           <p className="font-mono-code relative max-w-[540px] text-xs leading-relaxed tracking-[0.02em] text-emerald-100/85 sm:text-[13.5px]">
             Design your negotiation strategy. Outsmart rival agents and survive the financial arena.
-          </p>
-
-          <p className="font-mono-code relative mt-2 text-[11.5px] text-[var(--mx-text-muted)]">
-            If you are new to this world, you should check{" "}
-            <button
-              type="button"
-              onClick={onOpenRules}
-              className="font-semibold text-emerald-300 underline decoration-emerald-400/50 underline-offset-4 transition-colors hover:text-emerald-200 hover:decoration-emerald-300"
-            >
-              HOW IT WORKS
-            </button>
-            .
           </p>
 
           <div className="relative mt-4">
@@ -367,6 +403,18 @@ export function TopBlock({
               + CREATE AGENT
             </button>
           </div>
+
+          <p className="font-mono-code relative mt-3 text-[11.5px] text-[var(--mx-text-muted)]">
+            If you are new to this world, you should check{" "}
+            <button
+              type="button"
+              onClick={onOpenRules}
+              className="font-semibold text-emerald-300 underline decoration-emerald-400/50 underline-offset-4 transition-colors hover:text-emerald-200 hover:decoration-emerald-300"
+            >
+              HOW IT WORKS
+            </button>
+            .
+          </p>
         </section>
 
         {/* Right: Borderless Editorial Top-10 Scoreboard Rail + Unboxed Live Schedule Line */}

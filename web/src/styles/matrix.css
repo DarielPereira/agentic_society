@@ -63,6 +63,15 @@ body {
   );
 }
 
+.mx-hero-aura-evil {
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(239, 68, 68, 0.28) 0%,
+    rgba(185, 28, 28, 0.12) 38%,
+    transparent 70%
+  );
+}
+
 .mx-mascot-blend {
   mix-blend-mode: lighten;
   mask-image: radial-gradient(circle at 50% 50%, #000 66%, rgba(0, 0, 0, 0.8) 80%, transparent 95%);
