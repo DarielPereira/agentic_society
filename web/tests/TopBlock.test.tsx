@@ -142,20 +142,27 @@ describe("TopBlock", () => {
     fireEvent.click(howItWorksButtons[1]!);
     expect(onOpenRules).toHaveBeenCalledTimes(2);
 
-    // Mascot & second title line start friendly and shift to evil red on scroll
+    // Mascot & second title line start friendly, never overlap mid-scroll, and shift to evil red
     const evilOverlay = screen.getByTestId("mascot-evil-overlay");
     expect(evilOverlay).toHaveStyle({ opacity: "0" });
     expect(friendlyPromise).toHaveStyle({ opacity: "1" });
     expect(evilPromise).toHaveStyle({ opacity: "0" });
-    Object.defineProperty(window, "scrollY", { value: 180, configurable: true });
-    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+    const rafSpy = vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
       cb(0);
       return 1;
     });
+    Object.defineProperty(window, "scrollY", { value: 78, configurable: true });
+    fireEvent.scroll(window);
+    expect(
+      Number(getComputedStyle(friendlyPromise).opacity) > 0 &&
+        Number(getComputedStyle(evilPromise).opacity) > 0,
+    ).toBe(false);
+    Object.defineProperty(window, "scrollY", { value: 180, configurable: true });
     fireEvent.scroll(window);
     expect(evilOverlay).toHaveStyle({ opacity: "1" });
     expect(friendlyPromise).toHaveStyle({ opacity: "0" });
     expect(evilPromise).toHaveStyle({ opacity: "1" });
+    rafSpy.mockRestore();
     Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
   });
 

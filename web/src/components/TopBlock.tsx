@@ -10,6 +10,7 @@ import type {
 import mascotHeroEvil from "../assets/mascot-hero-evil.jpg";
 import mascotHero from "../assets/mascot-hero.jpg";
 import { AgentIcon } from "./AgentIcon";
+import { PixelMorphHeadline } from "./PixelMorphHeadline";
 
 interface TopBlockProps {
   arenaInfo: ArenaInfoResponse | null;
@@ -250,14 +251,17 @@ export function TopBlock({
       return;
     }
     let rafId: number | null = null;
+    let scheduled = false;
     const syncScroll = () => {
+      scheduled = false;
       rafId = null;
       const y = window.scrollY || document.documentElement.scrollTop || 0;
       const next = Math.min(1, Math.max(0, (y - 8) / 140));
       setEvilProgress(next);
     };
     const handleScroll = () => {
-      if (rafId === null) {
+      if (!scheduled) {
+        scheduled = true;
         rafId = window.requestAnimationFrame(syncScroll);
       }
     };
@@ -392,23 +396,12 @@ export function TopBlock({
               </span>
             </span>
 
-            <span className="relative grid place-items-center">
-              <span
-                data-testid="hero-promise-friendly"
-                className="font-pixel mx-brand-glow col-start-1 row-start-1 bg-gradient-to-b from-white via-emerald-50 to-emerald-300/90 bg-clip-text text-3xl leading-[1.1] tracking-wider text-transparent transition-opacity duration-150 sm:text-5xl xl:text-[3.2rem]"
-                style={{ opacity: 1 - evilProgress }}
-              >
-                I&apos;LL MAKE YOU RICH
-              </span>
-              <span
-                aria-hidden="true"
-                data-testid="hero-promise-evil"
-                className="font-pixel mx-brand-glow-evil pointer-events-none col-start-1 row-start-1 bg-gradient-to-b from-rose-100 via-red-400 to-red-600 bg-clip-text text-3xl leading-[1.1] tracking-wider text-transparent transition-opacity duration-150 sm:text-5xl xl:text-[3.2rem]"
-                style={{ opacity: evilProgress }}
-              >
-                YOU&apos;LL MAKE ME RICH
-              </span>
-            </span>
+            <PixelMorphHeadline
+              friendlyText="I'LL MAKE YOU RICH"
+              evilText="YOU'LL MAKE ME RICH"
+              progress={evilProgress}
+              className="text-3xl leading-[1.1] tracking-wider sm:text-5xl xl:text-[3.2rem]"
+            />
           </h1>
 
           <p className="font-mono-code relative mt-3 max-w-[580px] text-sm leading-relaxed tracking-[0.02em] text-emerald-100/85 sm:text-[15px]">
