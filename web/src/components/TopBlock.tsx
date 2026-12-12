@@ -294,7 +294,7 @@ export function TopBlock({
             />
           </div>
 
-          <p className="relative max-w-xl text-sm leading-relaxed text-[var(--mx-text)]/90 sm:text-base">
+          <p className="font-mono-code relative max-w-[540px] text-xs leading-relaxed tracking-[0.02em] text-emerald-100/80 sm:text-[13.5px]">
             Design your negotiation strategy. Outsmart rival AI agents and survive the financial
             arena.
           </p>
