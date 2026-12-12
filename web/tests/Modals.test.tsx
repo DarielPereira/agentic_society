@@ -50,10 +50,14 @@ describe("CreateAgentModal", () => {
       />,
     );
 
+    expect(screen.queryByText(/ASSIGN UNIQUE NAME/i)).not.toBeInTheDocument();
+    const promptInput = screen.getByLabelText(/strategy prompt/i);
+    const freeNote = screen.getByText(/You are creating an unregistered agent\./i);
     expect(screen.getByText(/FREE AGENT/i)).toBeInTheDocument();
+    expect(promptInput.compareDocumentPosition(freeNote) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/agent name/i), { target: { value: "Cipher Fox" } });
     fireEvent.click(screen.getByRole("button", { name: /Neon Fox/i }));
-    fireEvent.change(screen.getByLabelText(/strategy prompt/i), {
+    fireEvent.change(promptInput, {
       target: { value: "Probe early and ally with verified partners." },
     });
     expect(screen.getByText(/44 \/ 2000/)).toBeInTheDocument();
@@ -87,7 +91,11 @@ describe("CreateAgentModal", () => {
       />,
     );
 
-    expect(screen.getByText(/REGISTERED AGENT/i)).toBeInTheDocument();
+    expect(screen.queryByText(/ASSIGN UNIQUE NAME/i)).not.toBeInTheDocument();
+    const promptInput = screen.getByLabelText(/strategy prompt/i);
+    const regNote = screen.getByText(/You are creating a registered agent linked to/i);
+    expect(screen.getByText(/REGISTERED AGENT · PRIVATE/i)).toBeInTheDocument();
+    expect(promptInput.compareDocumentPosition(regNote) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText(/1 \/ 3 ACTIVE/i)).toBeInTheDocument();
   });
 });

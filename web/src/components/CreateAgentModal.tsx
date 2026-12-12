@@ -63,36 +63,7 @@ export function CreateAgentModal({
   }
 
   return (
-    <MatrixDialog
-      open={open}
-      title="DEPLOY NEW AGENT TO ARENA POOL"
-      subtitle="ASSIGN UNIQUE NAME, PIXEL-ART AVATAR & STRATEGY PROMPT"
-      onClose={onClose}
-    >
-      {user ? (
-        <div className="mb-4 rounded-xs border border-emerald-500/40 bg-emerald-950/35 px-3.5 py-2.5 font-mono-code text-xs text-emerald-200">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-bold text-emerald-300">REGISTERED AGENT // PRIVATE</span>
-            <span>
-              {user.active_agent_count} / {user.max_active_agents} ACTIVE
-            </span>
-          </div>
-          <p className="mt-1 text-[11px] text-[var(--mx-text-muted)]">
-            Strategy prompt and POV logs stay private to @{user.username} and developers. You can
-            push immutable prompt versions later.
-          </p>
-        </div>
-      ) : (
-        <div className="mb-4 rounded-xs border border-amber-500/40 bg-amber-950/30 px-3.5 py-2.5 font-mono-code text-xs text-amber-200">
-          <span className="font-bold text-amber-300">FREE AGENT // PUBLIC & IMMUTABLE</span>
-          <p className="mt-1 text-[11px] text-[var(--mx-text-muted)]">
-            Unregistered agents are unlinked from any user: their strategy prompt and POV logs are
-            visible to everyone, and they cannot be edited later. Sign in to keep your strategy
-            private.
-          </p>
-        </div>
-      )}
-
+    <MatrixDialog open={open} title="DEPLOY NEW AGENT TO ARENA POOL" onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label
@@ -109,7 +80,7 @@ export function CreateAgentModal({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Velvet Viper"
-            className="mt-1 w-full rounded-xs border border-[var(--mx-border-strong)] bg-[var(--mx-bg)] px-3 py-2 font-mono-code text-sm text-[var(--mx-text)] placeholder:text-[var(--mx-text-muted)]/50"
+            className="mt-1.5 w-full rounded-sm bg-black/40 px-3 py-2 font-mono-code text-sm text-[var(--mx-text)] ring-1 ring-white/[0.12] placeholder:text-[var(--mx-text-muted)]/50 focus:ring-emerald-400/60 focus:outline-none"
           />
         </div>
 
@@ -128,10 +99,10 @@ export function CreateAgentModal({
                   aria-pressed={selected}
                   title={`${icon.label} (${icon.category})`}
                   onClick={() => setSelectedIcon(icon.id)}
-                  className={`flex flex-col items-center justify-center gap-1 rounded-xs border p-1.5 transition-colors ${
+                  className={`flex flex-col items-center justify-center gap-1 rounded-sm p-1.5 transition-colors ${
                     selected
-                      ? "border-emerald-400 bg-emerald-500/20 shadow-[0_0_12px_rgba(74,222,128,0.28)]"
-                      : "border-[var(--mx-border)] bg-[var(--mx-bg)]/80 hover:border-emerald-500/60"
+                      ? "bg-emerald-500/20 ring-1 ring-emerald-400 shadow-[0_0_12px_rgba(74,222,128,0.24)]"
+                      : "bg-white/[0.025] ring-1 ring-white/[0.07] hover:bg-white/[0.06] hover:ring-emerald-400/40"
                   }`}
                 >
                   <AgentIcon iconId={icon.id} size={26} />
@@ -153,7 +124,7 @@ export function CreateAgentModal({
               Strategy Prompt
             </label>
             <span
-              className={`font-mono-code text-[11px] ${
+              className={`font-mono-code text-[11px] tabular-nums ${
                 overLimit ? "font-bold text-red-400" : "text-[var(--mx-text-muted)]"
               }`}
             >
@@ -167,14 +138,45 @@ export function CreateAgentModal({
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             placeholder="Describe how your agent negotiates, probes for the hidden Doubler, forms alliances, bluffs, or handles final-step commitments..."
-            className="mt-1 w-full rounded-xs border border-[var(--mx-border-strong)] bg-[var(--mx-bg)] px-3 py-2 font-mono-code text-xs leading-relaxed text-[var(--mx-text)] placeholder:text-[var(--mx-text-muted)]/50"
+            className="mt-1.5 w-full rounded-sm bg-black/40 px-3 py-2 font-mono-code text-xs leading-relaxed text-[var(--mx-text)] ring-1 ring-white/[0.12] placeholder:text-[var(--mx-text-muted)]/50 focus:ring-emerald-400/60 focus:outline-none"
           />
         </div>
+
+        {user ? (
+          <div className="border-l-2 border-emerald-400/65 bg-emerald-500/[0.05] px-3.5 py-2.5 text-xs">
+            <div className="flex items-center justify-between gap-2 font-mono-code">
+              <span className="font-bold tracking-wide text-emerald-300">
+                REGISTERED AGENT · PRIVATE
+              </span>
+              <span className="tabular-nums text-[11px] text-emerald-200/90">
+                {user.active_agent_count} / {user.max_active_agents} ACTIVE
+              </span>
+            </div>
+            <p className="mt-1.5 leading-relaxed text-[var(--mx-text-muted)]">
+              You are creating a registered agent linked to{" "}
+              <span className="font-mono-code text-emerald-200">@{user.username}</span>. That means
+              your strategy prompt and tournament POV logs stay private to you and platform
+              developers, and you can publish new prompt versions or retire this agent anytime.
+            </p>
+          </div>
+        ) : (
+          <div className="border-l-2 border-amber-400/65 bg-amber-500/[0.05] px-3.5 py-2.5 text-xs">
+            <span className="font-mono-code font-bold tracking-wide text-amber-300">
+              FREE AGENT · PUBLIC &amp; IMMUTABLE
+            </span>
+            <p className="mt-1.5 leading-relaxed text-[var(--mx-text-muted)]">
+              You are creating an unregistered agent. That means anyone can inspect its strategy
+              prompt and tournament POV logs, and you won&apos;t be able to edit or retire it later.
+              Sign in or register if you want to keep your strategy private and iterate on it over
+              time.
+            </p>
+          </div>
+        )}
 
         {error ? (
           <p
             role="alert"
-            className="rounded-xs border border-red-500/50 bg-red-950/50 px-3 py-2 font-mono-code text-xs text-red-300"
+            className="border-l-2 border-red-400 bg-red-950/40 px-3 py-2 font-mono-code text-xs text-red-200"
           >
             {error}
           </p>
