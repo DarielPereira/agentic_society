@@ -136,7 +136,7 @@ export function CreateAgentModal({
         </fieldset>
 
         {/* Stylish Strategy Template Picker */}
-        <div className="space-y-2">
+        <div className="space-y-2 pt-2">
           <div className="relative flex items-center justify-center">
             <span className="text-center font-mono-code text-xs font-semibold uppercase tracking-wider text-emerald-200/90">
               Prefill From Strategy Template (optional)
@@ -193,35 +193,30 @@ export function CreateAgentModal({
         </div>
 
         <div>
-          <div className="relative flex items-center justify-center">
-            <label
-              htmlFor="agent-prompt"
-              className="text-center font-mono-code text-xs font-semibold uppercase tracking-wider text-emerald-200/90"
-            >
-              Strategy Prompt
-            </label>
+          <textarea
+            id="agent-prompt"
+            aria-label="Strategy prompt"
+            required
+            rows={8}
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            placeholder="Pick a template above or write your own strategy freely. Lines starting with // are treated as guidance comments and stripped when compiling..."
+            className="mx-scroll w-full rounded-sm bg-black/40 px-3 py-2 font-mono-code text-xs leading-relaxed text-[var(--mx-text)] ring-1 ring-white/[0.12] placeholder:text-[var(--mx-text-muted)]/50 focus:ring-emerald-400/60 focus:outline-none"
+          />
+          <div className="mt-1 flex items-center justify-between gap-2 font-mono-code text-[11px] tabular-nums">
+            <span className="text-amber-300/90">
+              {commentsOnly
+                ? "Add your strategy instructions outside the // guidance comments before deploying."
+                : ""}
+            </span>
             <span
-              className={`absolute right-0 font-mono-code text-[11px] tabular-nums ${
+              className={`shrink-0 ${
                 overLimit ? "font-bold text-red-400" : "text-[var(--mx-text-muted)]"
               }`}
             >
               {compiledLen} / {maxPromptChars}
             </span>
           </div>
-          <textarea
-            id="agent-prompt"
-            required
-            rows={8}
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Pick a template above or write your own strategy freely. Lines starting with // are treated as guidance comments and stripped when compiling..."
-            className="mx-scroll mt-1.5 w-full rounded-sm bg-black/40 px-3 py-2 font-mono-code text-xs leading-relaxed text-[var(--mx-text)] ring-1 ring-white/[0.12] placeholder:text-[var(--mx-text-muted)]/50 focus:ring-emerald-400/60 focus:outline-none"
-          />
-          {commentsOnly ? (
-            <p className="mt-1 font-mono-code text-[11px] text-amber-300/90">
-              Add your strategy instructions outside the // guidance comments before deploying.
-            </p>
-          ) : null}
         </div>
 
         {user ? (
