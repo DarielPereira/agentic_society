@@ -137,9 +137,12 @@ export function CreateAgentModal({
 
         {/* Stylish Strategy Template Picker */}
         <div className="space-y-2 pt-2">
-          <div className="relative flex items-center justify-center">
-            <span className="text-center font-mono-code text-xs font-semibold uppercase tracking-wider text-emerald-200/90">
-              Prefill From Strategy Template (optional)
+          <div className="relative flex flex-col items-center justify-center text-center">
+            <span className="font-mono-code text-xs font-semibold uppercase tracking-wider text-emerald-200/90">
+              Your Agent Strategy Prompt
+            </span>
+            <span className="mt-0.5 text-[11px] text-[var(--mx-text-muted)]">
+              Optionally you can start from one template
             </span>
             {prompt.length > 0 ? (
               <button
@@ -149,7 +152,7 @@ export function CreateAgentModal({
                   setSelectedTemplateId(null);
                   setError(null);
                 }}
-                className="absolute right-0 font-mono-code text-[10.5px] text-[var(--mx-text-muted)] transition-colors hover:text-emerald-300"
+                className="absolute right-0 top-0.5 font-mono-code text-[10.5px] text-[var(--mx-text-muted)] transition-colors hover:text-emerald-300"
               >
                 CLEAR
               </button>
