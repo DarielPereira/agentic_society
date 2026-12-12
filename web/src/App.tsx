@@ -332,12 +332,12 @@ export function App() {
         onLogout={() => void handleLogout()}
       />
 
-      {/* Block 2: Unified Two-Tab Workspace Stage */}
-      <main className="mx-stage flex flex-1 flex-col overflow-hidden">
+      {/* Block 2: Open Editorial Two-Tab Workspace */}
+      <main className="mt-2 flex flex-1 flex-col border-t border-white/[0.08]">
         <div
           role="tablist"
           aria-label="Arena workspace"
-          className="flex items-center gap-2 border-b border-white/[0.07] bg-white/[0.015] px-4 pt-1"
+          className="flex items-center gap-6 border-b border-white/[0.07]"
         >
           <button
             id="tab-tournaments"
@@ -345,9 +345,9 @@ export function App() {
             role="tab"
             aria-selected={urlState.tab === "tournaments"}
             onClick={() => handleSelectTab("tournaments")}
-            className="mx-tab px-4 py-3 text-xs font-semibold uppercase tracking-wider sm:text-[13px]"
+            className="mx-tab py-3.5 text-xs font-semibold uppercase tracking-[0.12em] sm:text-[13px]"
           >
-            TOURNAMENTS ({tournaments.length})
+            TOURNAMENTS <span className="ml-1 text-[11px] opacity-65">({tournaments.length})</span>
           </button>
           <button
             id="tab-agents"
@@ -355,9 +355,9 @@ export function App() {
             role="tab"
             aria-selected={urlState.tab === "agents"}
             onClick={() => handleSelectTab("agents")}
-            className="mx-tab px-4 py-3 text-xs font-semibold uppercase tracking-wider sm:text-[13px]"
+            className="mx-tab py-3.5 text-xs font-semibold uppercase tracking-[0.12em] sm:text-[13px]"
           >
-            AGENTS ({agents.length})
+            AGENTS <span className="ml-1 text-[11px] opacity-65">({agents.length})</span>
           </button>
         </div>
 

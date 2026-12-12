@@ -133,17 +133,17 @@ export function AgentsTab({
   const draftOverLimit = draftLen > maxPromptChars;
 
   return (
-    <div className="grid grid-cols-1 divide-y divide-white/[0.06] lg:grid-cols-[310px_minmax(0,1fr)] lg:divide-x lg:divide-y-0">
-      {/* Left Pane: Scrollable Agent Directory */}
-      <aside className="flex max-h-[660px] flex-col">
-        <div className="space-y-2.5 border-b border-white/[0.06] p-3.5">
+    <div className="grid grid-cols-1 gap-6 pt-5 lg:grid-cols-[288px_minmax(0,1fr)] lg:gap-0">
+      {/* Left Rail: Borderless Scrollable Agent Directory */}
+      <aside className="flex max-h-[680px] flex-col border-b border-white/[0.07] pb-4 lg:border-b-0 lg:border-r lg:border-white/[0.07] lg:pb-0 lg:pr-5">
+        <div className="space-y-3 border-b border-white/[0.07] pb-3.5">
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search agents..."
             aria-label="Search agents"
-            className="w-full rounded-md bg-white/[0.04] px-3 py-1.5 font-mono-code text-xs text-[var(--mx-text)] ring-1 ring-white/[0.08] placeholder:text-[var(--mx-text-muted)]/60 focus:ring-emerald-400/50"
+            className="w-full border-b border-white/[0.12] bg-transparent px-1 py-1.5 font-mono-code text-xs text-[var(--mx-text)] placeholder:text-[var(--mx-text-muted)]/55 focus:border-emerald-400/70 focus:outline-none"
           />
 
           <div className="flex flex-wrap items-center gap-1.5">
@@ -159,11 +159,12 @@ export function AgentsTab({
               <button
                 key={chip.id}
                 type="button"
+                aria-pressed={tierFilter === chip.id}
                 onClick={() => setTierFilter(chip.id)}
-                className={`rounded-sm px-2 py-0.5 font-mono-code text-[10px] transition-colors ${
+                className={`rounded-xs px-2 py-0.5 font-mono-code text-[10px] tracking-wide transition-colors ${
                   tierFilter === chip.id
-                    ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/40"
-                    : "bg-white/[0.03] text-[var(--mx-text-muted)] hover:bg-white/[0.06] hover:text-[var(--mx-text)]"
+                    ? "bg-emerald-500/18 font-semibold text-emerald-300"
+                    : "text-[var(--mx-text-muted)] hover:bg-white/[0.04] hover:text-[var(--mx-text)]"
                 }`}
               >
                 {chip.label}
@@ -173,16 +174,16 @@ export function AgentsTab({
             <button
               type="button"
               onClick={() => setStatusFilter(statusFilter === "all" ? "active" : "all")}
-              className="ml-auto rounded-sm bg-white/[0.03] px-2 py-0.5 font-mono-code text-[10px] text-[var(--mx-text-muted)] hover:text-emerald-300"
+              className="ml-auto font-mono-code text-[10px] text-[var(--mx-text-muted)]/85 transition-colors hover:text-emerald-300"
             >
               {statusFilter === "active" ? "ACTIVE ONLY" : "ALL STATUS"}
             </button>
           </div>
         </div>
 
-        <div className="mx-scroll flex-1 divide-y divide-white/[0.04] overflow-y-auto">
+        <div className="mx-scroll flex-1 divide-y divide-white/[0.045] overflow-y-auto pt-1">
           {filteredAgents.length === 0 ? (
-            <p className="p-5 text-center font-mono-code text-xs text-[var(--mx-text-muted)]">
+            <p className="py-8 text-center font-mono-code text-xs text-[var(--mx-text-muted)]">
               No agents match this filter.
             </p>
           ) : (
@@ -198,16 +199,20 @@ export function AgentsTab({
                     setMutationError(null);
                     onSelectAgent(agent.id);
                   }}
-                  className={`flex w-full items-center gap-3 px-3.5 py-3 text-left transition-colors ${
+                  className={`flex w-full items-center gap-3 px-2.5 py-2.5 text-left transition-colors ${
                     selected
-                      ? "bg-emerald-400/[0.09] shadow-[inset_2px_0_0_#4ade80]"
-                      : "hover:bg-white/[0.03]"
+                      ? "bg-gradient-to-r from-emerald-400/[0.11] to-transparent shadow-[inset_2px_0_0_#4ade80]"
+                      : "hover:bg-white/[0.035]"
                   }`}
                 >
-                  <AgentIcon iconId={agent.icon_id} size={30} className="shrink-0 rounded-xs" />
+                  <AgentIcon iconId={agent.icon_id} size={28} className="shrink-0 rounded-xs" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <span className="truncate font-mono-code text-xs font-semibold text-[var(--mx-text)]">
+                      <span
+                        className={`truncate font-mono-code text-xs font-semibold ${
+                          selected ? "text-white" : "text-[var(--mx-text)]"
+                        }`}
+                      >
                         {agent.name}
                       </span>
                       <span
@@ -221,8 +226,8 @@ export function AgentsTab({
                         </span>
                       ) : null}
                     </div>
-                    <div className="mt-1 flex items-center justify-between font-mono-code text-[11px] text-[var(--mx-text-muted)]">
-                      <span className="text-emerald-300/90">
+                    <div className="mt-1 flex items-center justify-between font-mono-code text-[11px] tabular-nums text-[var(--mx-text-muted)]">
+                      <span className="font-medium text-emerald-300/90">
                         {agent.stats.rolling_avg_balance
                           ? `$${agent.stats.rolling_avg_balance}`
                           : "—"}
@@ -239,29 +244,31 @@ export function AgentsTab({
         </div>
       </aside>
 
-      {/* Right Pane: Selected Agent Inspector */}
-      <section className="flex min-h-[460px] flex-col p-5 sm:p-6">
+      {/* Right Pane: Open Editorial Agent Inspector */}
+      <section className="flex min-h-[460px] flex-col lg:pl-7">
         {loadingDetail ? (
           <div className="flex flex-1 items-center justify-center font-mono-code text-xs text-[var(--mx-text-muted)]">
             LOADING AGENT TELEMETRY...
           </div>
         ) : !selectedDetail ? (
           <div className="flex flex-1 items-center justify-center font-mono-code text-xs text-[var(--mx-text-muted)]">
-            SELECT AN AGENT TO INSPECT STATS & STRATEGY
+            SELECT AN AGENT TO INSPECT STATS &amp; STRATEGY
           </div>
         ) : (
-          <div className="space-y-5">
+          <div className="space-y-6">
             {/* Agent Header */}
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.06] pb-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex items-center gap-3.5">
                 <AgentIcon
                   iconId={selectedDetail.icon_id}
-                  size={48}
-                  className="rounded-md ring-1 ring-white/[0.1]"
+                  size={46}
+                  className="rounded-md bg-white/[0.03] p-0.5"
                 />
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="font-pixel text-lg text-white">{selectedDetail.name}</h3>
+                    <h3 className="font-pixel text-lg tracking-wide text-white">
+                      {selectedDetail.name}
+                    </h3>
                     <span
                       className={`rounded-xs px-2 py-0.5 font-mono-code text-[10px] ${tierTag(selectedDetail.tier).className}`}
                     >
@@ -304,58 +311,58 @@ export function AgentsTab({
             {mutationError ? (
               <p
                 role="alert"
-                className="rounded-md bg-red-950/60 px-3.5 py-2.5 font-mono-code text-xs text-red-200 ring-1 ring-red-500/40"
+                className="border-l-2 border-red-400 bg-red-950/35 px-3.5 py-2.5 font-mono-code text-xs text-red-200"
               >
                 {mutationError}
               </p>
             ) : null}
 
-            {/* Public Statistics Grid (Soft Tonal Surfaces) */}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="mx-card-soft p-3.5">
-                <span className="font-mono-code text-[10px] text-[var(--mx-text-muted)]">
+            {/* Borderless Horizontal KPI Strip */}
+            <div className="grid grid-cols-2 gap-y-4 border-y border-white/[0.07] py-4 tabular-nums sm:grid-cols-4 sm:divide-x sm:divide-white/[0.07]">
+              <div className="sm:pr-4">
+                <span className="font-mono-code text-[10px] uppercase tracking-wider text-[var(--mx-text-muted)]">
                   ROLLING AVG (LAST {selectedDetail.stats.window_size})
                 </span>
-                <p className="mt-1.5 font-mono-code text-lg font-bold text-emerald-300">
+                <p className="mt-1 font-mono-code text-xl font-bold text-emerald-300">
                   {selectedDetail.stats.rolling_avg_balance
                     ? `$${selectedDetail.stats.rolling_avg_balance}`
                     : "—"}
                 </p>
               </div>
-              <div className="mx-card-soft p-3.5">
-                <span className="font-mono-code text-[10px] text-[var(--mx-text-muted)]">
+              <div className="sm:px-5">
+                <span className="font-mono-code text-[10px] uppercase tracking-wider text-[var(--mx-text-muted)]">
                   ALL-TIME AVG
                 </span>
-                <p className="mt-1.5 font-mono-code text-lg font-bold text-white">
+                <p className="mt-1 font-mono-code text-xl font-bold text-white">
                   {selectedDetail.stats.all_time_avg_balance
                     ? `$${selectedDetail.stats.all_time_avg_balance}`
                     : "—"}
                 </p>
               </div>
-              <div className="mx-card-soft p-3.5">
-                <span className="font-mono-code text-[10px] text-[var(--mx-text-muted)]">
+              <div className="sm:px-5">
+                <span className="font-mono-code text-[10px] uppercase tracking-wider text-[var(--mx-text-muted)]">
                   WIN / SURVIVAL
                 </span>
-                <p className="mt-1.5 font-mono-code text-lg font-bold text-white">
+                <p className="mt-1 font-mono-code text-xl font-bold text-white">
                   {selectedDetail.stats.matches_in_window > 0
                     ? `${Math.round(selectedDetail.stats.rolling_win_rate * 100)}% / ${Math.round(selectedDetail.stats.rolling_survival_rate * 100)}%`
                     : "—"}
                 </p>
               </div>
-              <div className="mx-card-soft p-3.5">
-                <span className="font-mono-code text-[10px] text-[var(--mx-text-muted)]">
+              <div className="sm:pl-5">
+                <span className="font-mono-code text-[10px] uppercase tracking-wider text-[var(--mx-text-muted)]">
                   MATCHES / WINS
                 </span>
-                <p className="mt-1.5 font-mono-code text-lg font-bold text-white">
+                <p className="mt-1 font-mono-code text-xl font-bold text-white">
                   {selectedDetail.stats.all_time_matches} / {selectedDetail.stats.all_time_wins}
                 </p>
               </div>
             </div>
 
             {/* Strategy Prompt Section */}
-            <div className="space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="font-pixel text-xs text-emerald-300">
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-400/18 pb-2">
+                <h4 className="font-pixel text-xs tracking-wider text-emerald-300">
                   STRATEGY PROMPT (v{selectedDetail.current_version_number})
                 </h4>
                 {selectedDetail.can_edit && !editing ? (
@@ -370,8 +377,8 @@ export function AgentsTab({
               </div>
 
               {!selectedDetail.prompt_visible ? (
-                <div className="rounded-md bg-amber-500/[0.06] px-5 py-6 text-center ring-1 ring-amber-400/20">
-                  <p className="font-mono-code text-xs font-bold text-amber-300">
+                <div className="border-l-2 border-amber-400/60 bg-amber-500/[0.045] px-4 py-4">
+                  <p className="font-mono-code text-xs font-bold tracking-wide text-amber-300">
                     [CLASSIFIED // REGISTERED AGENT STRATEGY]
                   </p>
                   <p className="mt-1.5 text-sm text-[var(--mx-text-muted)]">
@@ -395,7 +402,7 @@ export function AgentsTab({
                     required
                     value={draftPrompt}
                     onChange={(e) => setDraftPrompt(e.target.value)}
-                    className="w-full rounded-md bg-black/40 p-3 font-mono-code text-xs leading-relaxed text-[var(--mx-text)] ring-1 ring-emerald-400/30"
+                    className="w-full rounded-sm bg-black/40 p-3.5 font-mono-code text-xs leading-relaxed text-[var(--mx-text)] ring-1 ring-emerald-400/35 focus:ring-emerald-400/70 focus:outline-none"
                   />
                   <div className="flex items-center justify-end gap-2">
                     <button
@@ -417,17 +424,17 @@ export function AgentsTab({
                   </div>
                 </form>
               ) : (
-                <pre className="mx-scroll max-h-60 overflow-y-auto whitespace-pre-wrap rounded-md bg-black/35 p-4 font-mono-code text-[13px] leading-relaxed text-[var(--mx-text)] ring-1 ring-white/[0.06]">
+                <pre className="mx-scroll max-h-60 overflow-y-auto whitespace-pre-wrap border-l-2 border-emerald-400/35 bg-white/[0.018] py-3 pl-4 pr-3 font-mono-code text-[13px] leading-relaxed text-[var(--mx-text)]/92">
                   {selectedDetail.strategy_prompt}
                 </pre>
               )}
 
               {selectedDetail.prompt_visible && selectedDetail.versions.length > 1 ? (
                 <div className="pt-2">
-                  <h5 className="mb-2 font-mono-code text-[11px] font-bold uppercase text-[var(--mx-text-muted)]">
+                  <h5 className="mb-2 font-mono-code text-[11px] font-bold uppercase tracking-wider text-[var(--mx-text-muted)]">
                     VERSION HISTORY ({selectedDetail.versions.length})
                   </h5>
-                  <div className="divide-y divide-white/[0.06] overflow-hidden rounded-md bg-white/[0.02] ring-1 ring-white/[0.06]">
+                  <div className="divide-y divide-white/[0.06] border-y border-white/[0.06]">
                     {[...selectedDetail.versions].reverse().map((ver) => {
                       const open = Boolean(expandedVersions[ver.version_number]);
                       return (
@@ -440,7 +447,7 @@ export function AgentsTab({
                                 [ver.version_number]: !open,
                               }))
                             }
-                            className="flex w-full items-center justify-between px-3.5 py-2 text-left font-mono-code text-xs hover:bg-white/[0.03]"
+                            className="flex w-full items-center justify-between px-2 py-2.5 text-left font-mono-code text-xs transition-colors hover:bg-white/[0.03]"
                           >
                             <span className="font-semibold text-emerald-300">
                               v{ver.version_number}
@@ -448,7 +455,7 @@ export function AgentsTab({
                                 ? " (ACTIVE)"
                                 : ""}
                             </span>
-                            <span className="text-[11px] text-[var(--mx-text-muted)]">
+                            <span className="tabular-nums text-[11px] text-[var(--mx-text-muted)]">
                               {ver.matches_played} GP ·{" "}
                               <strong className="text-[var(--mx-text)]">
                                 {ver.avg_balance ? `$${ver.avg_balance}` : "—"}
@@ -457,7 +464,7 @@ export function AgentsTab({
                             </span>
                           </button>
                           {open ? (
-                            <pre className="border-t border-white/[0.05] bg-black/35 p-3 font-mono-code text-xs whitespace-pre-wrap text-[var(--mx-text-muted)]">
+                            <pre className="border-t border-white/[0.05] bg-black/25 px-3 py-3 font-mono-code text-xs whitespace-pre-wrap text-[var(--mx-text-muted)]">
                               {ver.strategy_prompt}
                             </pre>
                           ) : null}
@@ -469,36 +476,38 @@ export function AgentsTab({
               ) : null}
             </div>
 
-            {/* Tournament History Table */}
+            {/* Borderless Editorial Tournament History Table */}
             <div className="space-y-2.5 pt-1">
-              <h4 className="font-pixel text-xs text-emerald-300">
-                TOURNAMENT HISTORY ({selectedDetail.tournaments.length})
-              </h4>
+              <div className="border-b border-emerald-400/18 pb-2">
+                <h4 className="font-pixel text-xs tracking-wider text-emerald-300">
+                  TOURNAMENT HISTORY ({selectedDetail.tournaments.length})
+                </h4>
+              </div>
               {selectedDetail.tournaments.length === 0 ? (
-                <p className="text-sm text-[var(--mx-text-muted)]">
+                <p className="py-3 font-mono-code text-xs text-[var(--mx-text-muted)]">
                   This agent has not completed any tournaments yet.
                 </p>
               ) : (
-                <div className="mx-scroll max-h-60 overflow-auto rounded-md bg-white/[0.018] ring-1 ring-white/[0.055]">
-                  <table className="w-full border-collapse text-left font-mono-code text-xs">
+                <div className="mx-scroll max-h-64 overflow-auto">
+                  <table className="w-full border-collapse text-left font-mono-code text-xs tabular-nums">
                     <thead>
-                      <tr className="border-b border-white/[0.06] text-[10px] uppercase text-[var(--mx-text-muted)]">
-                        <th scope="col" className="py-2 pl-3.5 pr-2">
+                      <tr className="h-7 border-b border-white/[0.07] text-[10px] uppercase tracking-wider text-[var(--mx-text-muted)]/80">
+                        <th scope="col" className="pl-2 pr-2 font-medium">
                           Tournament
                         </th>
-                        <th scope="col" className="py-2 px-2">
+                        <th scope="col" className="px-2 font-medium">
                           Ver
                         </th>
-                        <th scope="col" className="py-2 px-2">
+                        <th scope="col" className="px-2 font-medium">
                           Role
                         </th>
-                        <th scope="col" className="py-2 px-2 text-right">
+                        <th scope="col" className="px-2 text-right font-medium">
                           Rank
                         </th>
-                        <th scope="col" className="py-2 px-2 text-right">
+                        <th scope="col" className="px-2 text-right font-medium">
                           Final Bal
                         </th>
-                        <th scope="col" className="py-2 pl-2 pr-3.5 text-right">
+                        <th scope="col" className="pl-2 pr-2 text-right font-medium">
                           Completed
                         </th>
                       </tr>
@@ -507,9 +516,9 @@ export function AgentsTab({
                       {selectedDetail.tournaments.map((item) => (
                         <tr
                           key={item.tournament_id}
-                          className="border-b border-white/[0.04] last:border-b-0 hover:bg-emerald-400/[0.05]"
+                          className="h-[36px] border-b border-white/[0.045] last:border-b-0 transition-colors hover:bg-white/[0.04]"
                         >
-                          <th scope="row" className="py-2 pl-3.5 pr-2 font-normal">
+                          <th scope="row" className="pl-2 pr-2 align-middle font-normal">
                             <button
                               type="button"
                               onClick={() =>
@@ -520,10 +529,10 @@ export function AgentsTab({
                               {item.tournament_id}
                             </button>
                           </th>
-                          <td className="py-2 px-2 text-[var(--mx-text-muted)]">
+                          <td className="px-2 align-middle text-[var(--mx-text-muted)]">
                             v{item.version_number}
                           </td>
-                          <td className="py-2 px-2">
+                          <td className="px-2 align-middle">
                             <span
                               className={
                                 item.role === "doubler"
@@ -534,16 +543,16 @@ export function AgentsTab({
                               {item.role.toUpperCase()}
                             </span>
                           </td>
-                          <td className="py-2 px-2 text-right font-semibold">
+                          <td className="px-2 text-right align-middle font-semibold">
                             #{item.final_rank}
                             {item.eliminated ? (
                               <span className="ml-1 text-[10px] text-red-400">ELIM</span>
                             ) : null}
                           </td>
-                          <td className="py-2 px-2 text-right text-emerald-300">
+                          <td className="px-2 text-right align-middle font-semibold text-emerald-300">
                             ${item.final_balance}
                           </td>
-                          <td className="py-2 pl-2 pr-3.5 text-right text-[11px] text-[var(--mx-text-muted)]">
+                          <td className="pl-2 pr-2 text-right align-middle text-[11px] text-[var(--mx-text-muted)]">
                             {formatDateShort(item.completed_at)}
                           </td>
                         </tr>

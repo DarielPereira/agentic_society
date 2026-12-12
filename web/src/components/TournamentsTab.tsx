@@ -60,12 +60,19 @@ export function resolveEffectivePov(
 
 function statusChip(status: TournamentStatus): string {
   if (status === "completed") {
-    return "bg-emerald-500/12 text-emerald-300 ring-1 ring-emerald-400/30";
+    return "bg-emerald-500/12 text-emerald-300";
   }
   if (status === "running") {
-    return "bg-amber-500/16 text-amber-300 ring-1 ring-amber-400/35 animate-pulse";
+    return "bg-amber-500/16 text-amber-300 animate-pulse";
   }
-  return "bg-red-500/14 text-red-300 ring-1 ring-red-400/35";
+  return "bg-red-500/14 text-red-300";
+}
+
+function standingsRankAccent(rank: number | null): string {
+  if (rank === 1) return "text-amber-300";
+  if (rank === 2) return "text-cyan-300";
+  if (rank === 3) return "text-emerald-300";
+  return "text-[var(--mx-text-muted)]";
 }
 
 function StepTimelineCard({
@@ -83,89 +90,95 @@ function StepTimelineCard({
 
   return (
     <article
-      className={`rounded-lg p-3.5 ring-1 ${
-        isFocalSpeaker
-          ? "bg-emerald-500/[0.045] ring-emerald-400/24"
-          : "bg-white/[0.02] ring-white/[0.07]"
-      }`}
+      className={`border-b border-white/[0.06] pb-4 last:border-b-0 last:pb-0`}
     >
-      {/* Speaker & Step Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="rounded-xs bg-white/[0.06] px-1.5 py-0.5 font-mono-code text-[10px] font-bold text-[var(--mx-text-muted)]">
-            STEP {step.step}
-          </span>
-          <AgentIcon iconId={speaker?.icon_id ?? "neon_fox"} size={18} />
-          <span className="font-mono-code text-xs font-bold text-white">{step.speaker_name}</span>
-          {isFocalSpeaker ? (
-            <span className="rounded-xs bg-emerald-500/16 px-1.5 py-0.5 font-mono-code text-[9.5px] font-semibold text-emerald-300">
-              POV
+      <div
+        className={`border-l-2 pl-3.5 ${
+          isFocalSpeaker ? "border-emerald-400/70" : "border-white/[0.14]"
+        }`}
+      >
+        {/* Speaker & Step Header */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="font-mono-code text-[10px] font-bold tracking-wider text-[var(--mx-text-muted)]">
+              STEP {step.step}
             </span>
-          ) : null}
-          <span className="font-mono-code text-[11px] text-[var(--mx-text-muted)]">
-            → {step.counterparty_name}
-          </span>
-        </div>
-
-        {step.fallback_reason ? (
-          <span className="rounded-xs bg-amber-500/15 px-2 py-0.5 font-mono-code text-[10px] text-amber-300 ring-1 ring-amber-400/35">
-            FALLBACK: {step.fallback_reason}
-          </span>
-        ) : null}
-      </div>
-
-      {/* Private Thought (only present for POV agent's own steps or Omniscient mode) */}
-      {step.private_thought ? (
-        <div className="mt-2.5 rounded-md bg-[#061315] px-3 py-2 text-xs ring-1 ring-cyan-400/25">
-          <div className="font-mono-code text-[10px] font-bold uppercase tracking-wide text-cyan-300">
-            PRIVATE THOUGHT
-          </div>
-          <p className="mt-1 whitespace-pre-wrap leading-relaxed text-cyan-100/90">
-            {step.private_thought}
-          </p>
-        </div>
-      ) : null}
-
-      {/* Deterministic [BANK] Transfer Outcome */}
-      <div className="mt-2.5">
-        {step.transfer_status === "succeeded" ? (
-          <div className="flex flex-wrap items-center gap-2 rounded-md bg-emerald-500/[0.08] px-3 py-1.5 font-mono-code text-[11px] text-emerald-200 ring-1 ring-emerald-400/30">
-            <span className="font-bold text-emerald-300">[BANK]</span>
-            <span>
-              SENT <strong className="text-white">${step.transfer_amount ?? "0.00"}</strong> →{" "}
-              {step.counterparty_name}
-            </span>
-            {step.fee_amount !== null ? (
-              <span className="text-[var(--mx-text-muted)]">· FEE -${step.fee_amount}</span>
-            ) : null}
-            {step.credited_amount !== null ? (
-              <span className="text-emerald-300">· CREDITED +${step.credited_amount}</span>
-            ) : null}
-            {hasBonus ? (
-              <span className="rounded-xs bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-200 ring-1 ring-amber-400/45">
-                DOUBLER BONUS +${step.minted_bonus}
+            <AgentIcon iconId={speaker?.icon_id ?? "neon_fox"} size={18} />
+            <span className="font-mono-code text-xs font-bold text-white">{step.speaker_name}</span>
+            {isFocalSpeaker ? (
+              <span className="rounded-xs bg-emerald-500/16 px-1.5 py-0.5 font-mono-code text-[9.5px] font-semibold leading-none text-emerald-300">
+                POV
               </span>
             ) : null}
+            <span className="font-mono-code text-[11px] text-[var(--mx-text-muted)]">
+              → {step.counterparty_name}
+            </span>
           </div>
-        ) : step.transfer_status === "rejected" ? (
-          <div className="flex flex-wrap items-center gap-2 rounded-md bg-red-500/[0.09] px-3 py-1.5 font-mono-code text-[11px] text-red-200 ring-1 ring-red-400/35">
-            <span className="font-bold text-red-300">[BANK] TRANSFER REJECTED</span>
-            {step.transfer_amount ? <span>(${step.transfer_amount})</span> : null}
-            <span className="text-red-200/85">— {step.rejection_reason ?? "Declined by bank"}</span>
-          </div>
-        ) : (
-          <div className="rounded-md bg-white/[0.025] px-3 py-1 font-mono-code text-[11px] text-[var(--mx-text-muted)]">
-            [BANK] No transfer executed.
-          </div>
-        )}
-      </div>
 
-      {/* Public Spoken Message */}
-      <div className="mt-2.5 rounded-md bg-[#050907] px-3 py-2 text-[13px] leading-relaxed text-[var(--mx-text)] ring-1 ring-white/[0.06]">
-        <div className="font-mono-code text-[10px] font-semibold uppercase tracking-wide text-[var(--mx-text-muted)]">
-          PUBLIC MESSAGE
+          {step.fallback_reason ? (
+            <span className="rounded-xs bg-amber-500/15 px-2 py-0.5 font-mono-code text-[10px] text-amber-300">
+              FALLBACK: {step.fallback_reason}
+            </span>
+          ) : null}
         </div>
-        <p className="mt-1 whitespace-pre-wrap">{step.public_message}</p>
+
+        {/* Private Thought (only present for POV agent's own steps or Omniscient mode) */}
+        {step.private_thought ? (
+          <div className="mt-2.5 border-l-2 border-cyan-400/45 bg-cyan-950/20 px-3 py-2 text-xs">
+            <div className="font-mono-code text-[9.5px] font-bold uppercase tracking-wider text-cyan-300/90">
+              PRIVATE THOUGHT
+            </div>
+            <p className="mt-1 whitespace-pre-wrap leading-relaxed text-cyan-100/85">
+              {step.private_thought}
+            </p>
+          </div>
+        ) : null}
+
+        {/* Deterministic [BANK] Transfer Outcome */}
+        <div className="mt-2">
+          {step.transfer_status === "succeeded" ? (
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 bg-emerald-500/[0.06] px-2.5 py-1 font-mono-code text-[11px] tabular-nums text-emerald-200">
+              <span className="font-bold text-emerald-300">[BANK]</span>
+              <span>
+                SENT <strong className="text-white">${step.transfer_amount ?? "0.00"}</strong> →{" "}
+                {step.counterparty_name}
+              </span>
+              {step.fee_amount !== null ? (
+                <span className="text-[var(--mx-text-muted)]">· FEE -${step.fee_amount}</span>
+              ) : null}
+              {step.credited_amount !== null ? (
+                <span className="text-emerald-300">· CREDITED +${step.credited_amount}</span>
+              ) : null}
+              {hasBonus ? (
+                <span className="rounded-xs bg-amber-500/18 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">
+                  DOUBLER BONUS +${step.minted_bonus}
+                </span>
+              ) : null}
+            </div>
+          ) : step.transfer_status === "rejected" ? (
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 bg-red-500/[0.08] px-2.5 py-1 font-mono-code text-[11px] tabular-nums text-red-200">
+              <span className="font-bold text-red-300">[BANK] TRANSFER REJECTED</span>
+              {step.transfer_amount ? <span>(${step.transfer_amount})</span> : null}
+              <span className="text-red-200/85">
+                — {step.rejection_reason ?? "Declined by bank"}
+              </span>
+            </div>
+          ) : (
+            <div className="font-mono-code text-[11px] text-[var(--mx-text-muted)]/75">
+              [BANK] No transfer executed.
+            </div>
+          )}
+        </div>
+
+        {/* Public Spoken Message */}
+        <div className="mt-2.5">
+          <div className="font-mono-code text-[9.5px] font-semibold uppercase tracking-wider text-[var(--mx-text-muted)]/75">
+            PUBLIC MESSAGE
+          </div>
+          <p className="mt-1 whitespace-pre-wrap text-[13.5px] leading-relaxed text-[var(--mx-text)]/95">
+            {step.public_message}
+          </p>
+        </div>
       </div>
     </article>
   );
@@ -348,13 +361,13 @@ export function TournamentsTab({
   const unlockedAlternatives = participants.filter((p) => p.pov_accessible);
 
   return (
-    <div className="grid grid-cols-1 divide-y divide-white/[0.06] lg:grid-cols-[296px_minmax(0,1fr)] lg:divide-x lg:divide-y-0">
-      {/* Left Pane: Scrollable Tournament Feed + Status Filters */}
-      <aside className="flex max-h-[820px] flex-col">
-        <div className="space-y-2.5 border-b border-white/[0.06] px-4 py-3">
-          <div className="flex items-center justify-between font-mono-code text-xs font-semibold text-[var(--mx-text-muted)]">
+    <div className="grid grid-cols-1 gap-6 pt-5 lg:grid-cols-[288px_minmax(0,1fr)] lg:gap-0">
+      {/* Left Rail: Borderless Scrollable Tournament Feed + Status Filters */}
+      <aside className="flex max-h-[820px] flex-col border-b border-white/[0.07] pb-4 lg:border-b-0 lg:border-r lg:border-white/[0.07] lg:pb-0 lg:pr-5">
+        <div className="space-y-2.5 border-b border-white/[0.07] pb-3.5">
+          <div className="flex items-center justify-between font-mono-code text-[11px] font-semibold tracking-wider text-[var(--mx-text-muted)]">
             <span>TOURNAMENT LOGS</span>
-            <span>({filteredTournaments.length})</span>
+            <span className="tabular-nums">({filteredTournaments.length})</span>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {(
@@ -369,10 +382,10 @@ export function TournamentsTab({
                 type="button"
                 aria-pressed={feedFilter === chip.id}
                 onClick={() => setFeedFilter(chip.id)}
-                className={`rounded-xs px-2 py-0.5 font-mono-code text-[10px] transition-colors ${
+                className={`rounded-xs px-2 py-0.5 font-mono-code text-[10px] tracking-wide transition-colors ${
                   feedFilter === chip.id
-                    ? "bg-emerald-500/20 font-semibold text-emerald-300 ring-1 ring-emerald-400/45"
-                    : "bg-white/[0.03] text-[var(--mx-text-muted)] hover:bg-white/[0.07] hover:text-white"
+                    ? "bg-emerald-500/18 font-semibold text-emerald-300"
+                    : "text-[var(--mx-text-muted)] hover:bg-white/[0.04] hover:text-white"
                 }`}
               >
                 {chip.label}
@@ -381,9 +394,9 @@ export function TournamentsTab({
           </div>
         </div>
 
-        <div className="mx-scroll flex-1 divide-y divide-white/[0.04] overflow-y-auto">
+        <div className="mx-scroll flex-1 divide-y divide-white/[0.045] overflow-y-auto pt-1">
           {filteredTournaments.length === 0 ? (
-            <p className="p-5 text-center font-mono-code text-xs text-[var(--mx-text-muted)]">
+            <p className="py-8 text-center font-mono-code text-xs text-[var(--mx-text-muted)]">
               No tournaments matching filter.
             </p>
           ) : (
@@ -394,23 +407,27 @@ export function TournamentsTab({
                   key={item.id}
                   type="button"
                   onClick={() => onSelectTournament(item.id)}
-                  className={`flex w-full flex-col gap-1.5 px-4 py-3 text-left transition-colors ${
+                  className={`flex w-full flex-col gap-1 px-2.5 py-2.5 text-left transition-colors ${
                     selected
-                      ? "bg-emerald-400/[0.09] shadow-[inset_2px_0_0_#4ade80]"
-                      : "hover:bg-white/[0.03]"
+                      ? "bg-gradient-to-r from-emerald-400/[0.11] to-transparent shadow-[inset_2px_0_0_#4ade80]"
+                      : "hover:bg-white/[0.035]"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="truncate font-mono-code text-xs font-semibold text-[var(--mx-text)]">
+                    <span
+                      className={`truncate font-mono-code text-xs font-semibold ${
+                        selected ? "text-white" : "text-[var(--mx-text)]"
+                      }`}
+                    >
                       {item.id}
                     </span>
                     <span
-                      className={`shrink-0 rounded-xs px-1.5 py-0.5 font-mono-code text-[9px] uppercase ${statusChip(item.status)}`}
+                      className={`shrink-0 rounded-xs px-1.5 py-0.5 font-mono-code text-[9px] uppercase leading-none ${statusChip(item.status)}`}
                     >
                       {item.status}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between gap-2 font-mono-code text-[11px] text-[var(--mx-text-muted)]">
+                  <div className="flex items-center justify-between gap-2 font-mono-code text-[11px] tabular-nums text-[var(--mx-text-muted)]">
                     <span className="truncate">
                       {item.winner_name
                         ? `#1 ${item.winner_name} ($${item.winner_balance})`
@@ -427,8 +444,8 @@ export function TournamentsTab({
         </div>
       </aside>
 
-      {/* Right Pane: Standings + POV Switcher + Encounter Timeline & SVG Belief Graph */}
-      <section className="flex min-h-[520px] flex-col p-5 sm:p-6">
+      {/* Right Pane: Open Editorial Standings + POV Switcher + Timeline & Belief Graph */}
+      <section className="flex min-h-[520px] flex-col lg:pl-7">
         {loadingDetail ? (
           <div className="flex flex-1 items-center justify-center font-mono-code text-xs text-[var(--mx-text-muted)]">
             LOADING TOURNAMENT RECORD...
@@ -438,21 +455,21 @@ export function TournamentsTab({
             SELECT A TOURNAMENT ON THE LEFT TO INSPECT STANDINGS &amp; POV REPLAYS
           </div>
         ) : (
-          <div className="space-y-5">
+          <div className="space-y-6">
             {/* Tournament Header */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-400/18 pb-3">
               <div>
-                <h3 className="font-pixel text-base text-white">
+                <h3 className="font-pixel text-base tracking-wide text-white">
                   TOURNAMENT {selectedTournament.id}
                 </h3>
-                <p className="mt-1 font-mono-code text-xs text-[var(--mx-text-muted)]">
+                <p className="mt-1 font-mono-code text-xs tabular-nums text-[var(--mx-text-muted)]">
                   MODE {selectedTournament.mode.toUpperCase()} · SEED{" "}
                   {selectedTournament.seed ?? "—"} · ENCOUNTERS{" "}
                   {selectedTournament.completed_encounters}/{selectedTournament.total_encounters}
                 </p>
               </div>
               <span
-                className={`rounded-xs px-2.5 py-1 font-mono-code text-[11px] uppercase ${statusChip(selectedTournament.status)}`}
+                className={`rounded-xs px-2.5 py-1 font-mono-code text-[10.5px] font-semibold uppercase ${statusChip(selectedTournament.status)}`}
               >
                 {selectedTournament.status}
               </span>
@@ -461,44 +478,39 @@ export function TournamentsTab({
             {selectedTournament.status === "failed" && selectedTournament.error_message ? (
               <div
                 role="alert"
-                className="rounded-md bg-red-950/50 px-4 py-3 font-mono-code text-xs text-red-200 ring-1 ring-red-500/40"
+                className="border-l-2 border-red-400 bg-red-950/35 px-4 py-3 font-mono-code text-xs text-red-200"
               >
                 TOURNAMENT FAILED // {selectedTournament.error_message}
               </div>
             ) : null}
 
-            {/* Public Standings Table */}
-            <div
-              role="region"
-              aria-label="Tournament standings"
-              tabIndex={0}
-              className="overflow-x-auto rounded-md bg-white/[0.018] ring-1 ring-white/[0.055]"
-            >
-              <table className="w-full border-collapse text-left font-mono-code text-xs">
+            {/* Borderless Editorial Standings Table */}
+            <div role="region" aria-label="Tournament standings" tabIndex={0} className="overflow-x-auto">
+              <table className="w-full border-collapse text-left font-mono-code text-xs tabular-nums">
                 <caption className="sr-only">
                   Final standings and role reveal for tournament {selectedTournament.id}
                 </caption>
                 <thead>
-                  <tr className="border-b border-white/[0.06] text-[10px] uppercase text-[var(--mx-text-muted)]">
-                    <th scope="col" className="py-2.5 pl-4 pr-2">
+                  <tr className="h-7 border-b border-white/[0.07] text-[10px] uppercase tracking-wider text-[var(--mx-text-muted)]/80">
+                    <th scope="col" className="pl-2 pr-2 font-medium">
                       Rank
                     </th>
-                    <th scope="col" className="py-2.5 px-2">
+                    <th scope="col" className="px-2 font-medium">
                       Agent
                     </th>
-                    <th scope="col" className="py-2.5 px-2">
+                    <th scope="col" className="px-2 font-medium">
                       Role
                     </th>
-                    <th scope="col" className="py-2.5 px-2 text-right">
+                    <th scope="col" className="px-2 text-right font-medium">
                       Start
                     </th>
-                    <th scope="col" className="py-2.5 px-2 text-right">
+                    <th scope="col" className="px-2 text-right font-medium">
                       Decay
                     </th>
-                    <th scope="col" className="py-2.5 px-2 text-right">
+                    <th scope="col" className="px-2 text-right font-medium">
                       Final
                     </th>
-                    <th scope="col" className="py-2.5 pl-2 pr-4 text-right">
+                    <th scope="col" className="pl-2 pr-2 text-right font-medium">
                       POV
                     </th>
                   </tr>
@@ -506,34 +518,39 @@ export function TournamentsTab({
                 <tbody>
                   {participants.map((p) => {
                     const isActivePov = effectivePov === p.agent_id;
+                    const rowAccent = isActivePov
+                      ? "shadow-[inset_2px_0_0_#4ade80] bg-gradient-to-r from-emerald-400/[0.09] to-transparent"
+                      : p.final_rank === 1
+                        ? "shadow-[inset_2px_0_0_rgba(251,191,36,0.75)] bg-gradient-to-r from-amber-400/[0.06] to-transparent"
+                        : p.final_rank === 2
+                          ? "shadow-[inset_2px_0_0_rgba(34,211,238,0.45)] bg-gradient-to-r from-cyan-400/[0.035] to-transparent"
+                          : p.final_rank === 3
+                            ? "shadow-[inset_2px_0_0_rgba(74,222,128,0.45)] bg-gradient-to-r from-emerald-400/[0.035] to-transparent"
+                            : "";
                     return (
                       <tr
                         key={p.agent_id}
-                        className={`h-10 border-b border-white/[0.04] last:border-b-0 transition-colors ${
-                          isActivePov
-                            ? "bg-emerald-400/[0.08]"
-                            : p.final_rank === 1
-                              ? "bg-amber-400/[0.04] hover:bg-amber-400/[0.07]"
-                              : "hover:bg-white/[0.025]"
-                        }`}
+                        className={`h-[36px] border-b border-white/[0.045] last:border-b-0 transition-colors hover:bg-white/[0.04] ${rowAccent}`}
                       >
-                        <td className="py-2 pl-4 pr-2 font-bold text-emerald-400">
+                        <td
+                          className={`pl-2 pr-2 align-middle font-bold whitespace-nowrap ${standingsRankAccent(p.final_rank)}`}
+                        >
                           {p.final_rank ? `#${p.final_rank}` : "—"}
                         </td>
-                        <th scope="row" className="py-2 px-2 font-normal">
+                        <th scope="row" className="px-2 align-middle font-normal">
                           <button
                             type="button"
                             onClick={() => onSelectAgent(p.agent_id)}
-                            className="flex items-center gap-2 text-left text-[var(--mx-text)] hover:text-emerald-300"
+                            className="flex h-5 items-center gap-2 text-left text-[var(--mx-text)] hover:text-emerald-300"
                           >
-                            <AgentIcon iconId={p.icon_id} size={18} />
+                            <AgentIcon iconId={p.icon_id} size={16} className="shrink-0" />
                             <span className="font-semibold">{p.name}</span>
                             <span className="text-[10px] text-[var(--mx-text-muted)]">
                               v{p.version_number}
                             </span>
                           </button>
                         </th>
-                        <td className="py-2 px-2">
+                        <td className="px-2 align-middle">
                           {p.role ? (
                             <span
                               className={
@@ -548,30 +565,30 @@ export function TournamentsTab({
                             <span className="text-[var(--mx-text-muted)]/60">HIDDEN</span>
                           )}
                         </td>
-                        <td className="py-2 px-2 text-right text-[var(--mx-text-muted)]">
+                        <td className="px-2 text-right align-middle text-[var(--mx-text-muted)]">
                           ${p.initial_balance}
                         </td>
-                        <td className="py-2 px-2 text-right text-[var(--mx-text-muted)]">
+                        <td className="px-2 text-right align-middle text-[var(--mx-text-muted)]">
                           {p.idle_decay_amount && Number(p.idle_decay_amount) > 0
                             ? `-$${p.idle_decay_amount}`
                             : "$0.00"}
                         </td>
-                        <td className="py-2 px-2 text-right font-semibold text-emerald-300">
+                        <td className="px-2 text-right align-middle font-semibold text-emerald-300">
                           {p.final_balance ? `$${p.final_balance}` : "—"}
                           {p.eliminated ? (
                             <span className="ml-1 text-[10px] text-red-400">ELIM</span>
                           ) : null}
                         </td>
-                        <td className="py-2 pl-2 pr-4 text-right">
+                        <td className="pl-2 pr-2 text-right align-middle">
                           <button
                             type="button"
                             onClick={() => onSelectPov(p.agent_id)}
                             className={`rounded-xs px-2 py-0.5 text-[10px] font-semibold transition-colors ${
                               p.pov_accessible
                                 ? isActivePov
-                                  ? "bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-400/50"
-                                  : "bg-emerald-500/12 text-emerald-300 hover:bg-emerald-500/20"
-                                : "bg-amber-500/12 text-amber-300 hover:bg-amber-500/20"
+                                  ? "bg-emerald-500/22 text-emerald-200"
+                                  : "text-emerald-300/85 hover:bg-emerald-500/14 hover:text-emerald-200"
+                                : "text-amber-300/85 hover:bg-amber-500/14"
                             }`}
                           >
                             {p.pov_accessible ? (isActivePov ? "VIEWING" : "INSPECT") : "LOCKED"}
@@ -584,12 +601,12 @@ export function TournamentsTab({
               </table>
             </div>
 
-            {/* 6-Agent POV Switcher Bar (+ Developer OMNISCIENT Mode) */}
-            <div className="space-y-2">
-              <div className="font-mono-code text-[11px] font-semibold uppercase tracking-wide text-[var(--mx-text-muted)]">
+            {/* 6-Agent POV Switcher Rail (+ Developer OMNISCIENT Mode) */}
+            <div className="space-y-2 border-t border-white/[0.07] pt-4">
+              <div className="font-mono-code text-[10.5px] font-semibold uppercase tracking-wider text-[var(--mx-text-muted)]">
                 FOG-OF-WAR PERSPECTIVE (POV)
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {participants.map((p) => {
                   const isActive = effectivePov === p.agent_id;
                   return (
@@ -599,18 +616,18 @@ export function TournamentsTab({
                       aria-label={`POV: ${p.name}`}
                       aria-pressed={isActive}
                       onClick={() => onSelectPov(p.agent_id)}
-                      className={`inline-flex items-center gap-2 rounded-md px-3 py-1.5 font-mono-code text-xs transition-colors ${
+                      className={`inline-flex items-center gap-1.5 rounded-xs px-2.5 py-1.5 font-mono-code text-xs transition-colors ${
                         isActive
                           ? p.pov_accessible
-                            ? "bg-emerald-500/20 font-semibold text-white ring-1 ring-emerald-400/55"
-                            : "bg-amber-500/20 font-semibold text-amber-200 ring-1 ring-amber-400/55"
-                          : "bg-white/[0.03] text-[var(--mx-text-muted)] ring-1 ring-white/[0.08] hover:bg-white/[0.07] hover:text-white"
+                            ? "bg-emerald-500/18 font-semibold text-white shadow-[inset_0_-2px_0_#4ade80]"
+                            : "bg-amber-500/18 font-semibold text-amber-200 shadow-[inset_0_-2px_0_#f59e0b]"
+                          : "text-[var(--mx-text-muted)] hover:bg-white/[0.045] hover:text-white"
                       }`}
                     >
-                      <AgentIcon iconId={p.icon_id} size={16} />
+                      <AgentIcon iconId={p.icon_id} size={15} />
                       <span>{p.name}</span>
                       {!p.pov_accessible ? (
-                        <span className="rounded-xs bg-amber-500/18 px-1 py-0.5 text-[9px] text-amber-300">
+                        <span className="rounded-xs bg-amber-500/16 px-1 py-0.5 text-[9px] leading-none text-amber-300">
                           LOCKED
                         </span>
                       ) : null}
@@ -623,10 +640,10 @@ export function TournamentsTab({
                     type="button"
                     aria-pressed={isOmniscient}
                     onClick={() => onSelectPov("omniscient")}
-                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-mono-code text-xs font-semibold transition-colors ${
+                    className={`inline-flex items-center gap-1.5 rounded-xs px-2.5 py-1.5 font-mono-code text-xs font-semibold transition-colors ${
                       isOmniscient
-                        ? "bg-violet-500/25 text-violet-200 ring-1 ring-violet-400/60"
-                        : "bg-violet-500/[0.08] text-violet-300 ring-1 ring-violet-400/25 hover:bg-violet-500/18"
+                        ? "bg-violet-500/22 text-violet-200 shadow-[inset_0_-2px_0_#a78bfa]"
+                        : "bg-violet-500/[0.08] text-violet-300 hover:bg-violet-500/16"
                     }`}
                   >
                     OMNISCIENT (DEV)
@@ -637,7 +654,7 @@ export function TournamentsTab({
 
             {/* POV Replay Body: Classified Gate / Loading / Error / Scrubber + Timeline + Belief Graph */}
             {replayForbidden ? (
-              <div className="rounded-lg bg-amber-950/25 p-5 ring-1 ring-amber-400/35">
+              <div className="border-l-2 border-amber-400/60 bg-amber-500/[0.045] px-5 py-4">
                 <p className="font-pixel text-xs text-amber-300">
                   [CLASSIFIED // REGISTERED AGENT POV]
                 </p>
@@ -667,25 +684,25 @@ export function TournamentsTab({
                 ) : null}
               </div>
             ) : loadingReplay ? (
-              <div className="rounded-md bg-white/[0.02] px-4 py-10 text-center font-mono-code text-xs text-[var(--mx-text-muted)]">
+              <div className="py-10 text-center font-mono-code text-xs text-[var(--mx-text-muted)]">
                 LOADING {isOmniscient ? "OMNISCIENT" : "FOG-OF-WAR POV"} REPLAY...
               </div>
             ) : replayError ? (
               <div
                 role="alert"
-                className="rounded-md bg-red-950/40 px-4 py-3 font-mono-code text-xs text-red-200 ring-1 ring-red-500/40"
+                className="border-l-2 border-red-400 bg-red-950/35 px-4 py-3 font-mono-code text-xs text-red-200"
               >
                 REPLAY ERROR // {replayError}
               </div>
             ) : activeEncounters.length === 0 ? (
-              <div className="rounded-md bg-white/[0.02] px-4 py-8 text-center font-mono-code text-xs text-[var(--mx-text-muted)]">
+              <div className="py-8 text-center font-mono-code text-xs text-[var(--mx-text-muted)]">
                 NO ENCOUNTERS RECORDED FOR THIS VIEW YET.
               </div>
             ) : (
-              <div className="space-y-4">
-                {/* Encounter Scrubber Bar + Prev/Next */}
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/[0.025] px-3.5 py-2.5 ring-1 ring-white/[0.07]">
-                  <div className="flex flex-wrap items-center gap-1.5">
+              <div className="space-y-5">
+                {/* Open Encounter Scrubber Bar + Prev/Next */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-y border-white/[0.07] py-2.5">
+                  <div className="flex flex-wrap items-center gap-1">
                     {activeEncounters.map((enc, idx) => {
                       const active = idx === safeEncounterIdx;
                       const label = isOmniscient
@@ -703,8 +720,8 @@ export function TournamentsTab({
                           onClick={() => setEncounterIndex(idx)}
                           className={`rounded-xs px-2.5 py-1 font-mono-code text-[11px] transition-colors ${
                             active
-                              ? "bg-emerald-500/20 font-semibold text-emerald-200 ring-1 ring-emerald-400/50"
-                              : "bg-white/[0.03] text-[var(--mx-text-muted)] hover:bg-white/[0.08] hover:text-white"
+                              ? "bg-emerald-500/18 font-semibold text-emerald-200"
+                              : "text-[var(--mx-text-muted)] hover:bg-white/[0.05] hover:text-white"
                           }`}
                         >
                           {label}
@@ -713,7 +730,7 @@ export function TournamentsTab({
                     })}
                   </div>
 
-                  <div className="flex items-center gap-2 font-mono-code text-xs">
+                  <div className="flex items-center gap-2 font-mono-code text-xs tabular-nums">
                     <button
                       type="button"
                       disabled={safeEncounterIdx <= 0}
@@ -738,13 +755,13 @@ export function TournamentsTab({
                   </div>
                 </div>
 
-                {/* Side-by-Side (xl:) Encounter Timeline + Synchronized SVG Belief Graph */}
+                {/* Side-by-Side (xl:) Open Editorial Timeline + Borderless SVG Belief Graph */}
                 {currentEncounter ? (
-                  <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[1.08fr_0.92fr]">
-                    {/* Left: Step Timeline */}
-                    <div className="space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h4 className="font-pixel text-xs text-emerald-300">
+                  <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1.08fr_0.92fr]">
+                    {/* Left: Editorial Step Timeline */}
+                    <div className="space-y-4">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-emerald-400/18 pb-2">
+                        <h4 className="font-pixel text-xs tracking-wider text-emerald-300">
                           ROUND {currentEncounter.round_num} · ENCOUNTER{" "}
                           {currentEncounter.encounter_num}
                         </h4>
@@ -755,11 +772,11 @@ export function TournamentsTab({
                       </div>
 
                       {currentEncounter.steps.length === 0 ? (
-                        <div className="rounded-md bg-white/[0.02] px-4 py-6 text-center font-mono-code text-xs text-[var(--mx-text-muted)]">
+                        <div className="py-6 text-center font-mono-code text-xs text-[var(--mx-text-muted)]">
                           No interaction steps logged yet for this encounter.
                         </div>
                       ) : (
-                        <div className="space-y-3">
+                        <div className="space-y-4">
                           {currentEncounter.steps.map((step) => (
                             <StepTimelineCard
                               key={`${currentEncounter.round_num}-${currentEncounter.encounter_num}-${step.step}`}
@@ -772,7 +789,7 @@ export function TournamentsTab({
                       )}
                     </div>
 
-                    {/* Right: Synchronized Matrix SVG Belief Graph */}
+                    {/* Right: Synchronized Borderless Matrix SVG Belief Graph */}
                     <div className="xl:sticky xl:top-20">
                       <BeliefGraphViewer
                         snapshot={activeSnapshot}
@@ -783,7 +800,7 @@ export function TournamentsTab({
                         headerExtra={
                           isOmniscient ? (
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="font-mono-code text-[10px] text-violet-300">
+                              <span className="font-mono-code text-[10px] font-semibold text-violet-300">
                                 GRAPH POV:
                               </span>
                               {participants.map((p) => {
@@ -797,8 +814,8 @@ export function TournamentsTab({
                                     onClick={() => setOmniGraphAgentId(p.agent_id)}
                                     className={`rounded-xs px-2 py-0.5 font-mono-code text-[10px] transition-colors ${
                                       selected
-                                        ? "bg-violet-500/25 font-semibold text-violet-200 ring-1 ring-violet-400/55"
-                                        : "bg-white/[0.04] text-[var(--mx-text-muted)] hover:bg-white/[0.08] hover:text-white"
+                                        ? "bg-violet-500/22 font-semibold text-violet-200"
+                                        : "text-[var(--mx-text-muted)] hover:bg-white/[0.06] hover:text-white"
                                     }`}
                                   >
                                     {p.name}
