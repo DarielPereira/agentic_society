@@ -244,6 +244,7 @@ class TournamentParticipantSummary(BaseModel):
     version_number: int
     initial_balance: str
     final_balance: str | None
+    pre_elimination_balance: str | None = None
     final_rank: int | None
     eliminated: bool
     idle_decay_amount: str | None

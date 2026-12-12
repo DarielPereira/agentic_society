@@ -233,7 +233,12 @@ def test_completed_tournament_reveals_doubler_and_enforces_strict_fow_pov(tmp_pa
     by_id = {p.agent_id: p for p in pub_detail.participants}
     assert by_id[ids["free_b"]].role == "doubler"
     assert by_id[ids["free_b"]].pov_accessible is True
+    assert by_id[ids["free_b"]].pre_elimination_balance is None
     assert by_id[ids["reg_a"]].pov_accessible is False
+    assert by_id[ids["reg_a"]].pre_elimination_balance is None
+    assert by_id[ids["free_c"]].eliminated is True
+    assert by_id[ids["free_c"]].final_balance == "0.00"
+    assert by_id[ids["free_c"]].pre_elimination_balance == "1000.00"
 
     # Access control on Registered Agent A's POV:
     with pytest.raises(PermissionDeniedError):

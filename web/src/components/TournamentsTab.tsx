@@ -668,10 +668,33 @@ export function TournamentsTab({
                             : "$0.00"}
                         </td>
                         <td className="px-2 text-right align-middle font-semibold text-emerald-300">
-                          {p.final_balance ? `$${p.final_balance}` : "—"}
                           {p.eliminated ? (
-                            <span className="ml-1 text-[10px] text-red-400">ELIM</span>
-                          ) : null}
+                            <span className="inline-flex items-center justify-end gap-1 whitespace-nowrap">
+                              {p.pre_elimination_balance ? (
+                                <>
+                                  <span className="font-normal text-[var(--mx-text-muted)]">
+                                    ${p.pre_elimination_balance}
+                                  </span>
+                                  <span className="text-red-400/75">→</span>
+                                </>
+                              ) : p.final_balance && Number(p.final_balance) > 0 ? (
+                                <>
+                                  <span className="font-normal text-[var(--mx-text-muted)]">
+                                    ${p.final_balance}
+                                  </span>
+                                  <span className="text-red-400/75">→</span>
+                                </>
+                              ) : null}
+                              <span className="text-red-300">$0.00</span>
+                              <span className="rounded-xs bg-red-500/15 px-1 py-0.5 text-[9px] font-bold leading-none text-red-300">
+                                ELIM
+                              </span>
+                            </span>
+                          ) : p.final_balance ? (
+                            `$${p.final_balance}`
+                          ) : (
+                            "—"
+                          )}
                         </td>
                         <td className="pl-2 pr-2 text-right align-middle">
                           <button
@@ -750,46 +773,85 @@ export function TournamentsTab({
               </div>
             ) : (
               <div className="space-y-5">
-                {/* Open Encounter Scrubber Bar + Prev/Next */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-y border-white/[0.07] py-2.5">
-                  <div className="flex flex-wrap items-center gap-1">
+                {/* Single-Row Two-Line Colored Encounter Picker + Prev/Next */}
+                <div className="flex items-center gap-3 border-y border-white/[0.07] py-2">
+                  <div className="mx-scroll flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-x-auto pb-0.5">
                     {activeEncounters.map((enc, idx) => {
                       const active = idx === safeEncounterIdx;
-                      const label = isOmniscient
-                        ? `R${enc.round_num}·E${enc.encounter_num} ${enc.opener_name.slice(0, 6)}×${enc.responder_name.slice(0, 6)}`
-                        : `R${enc.round_num}·E${enc.encounter_num} vs ${
-                            enc.opener_agent_id === effectivePov
-                              ? enc.responder_name
-                              : enc.opener_name
-                          }`;
+                      const roundAccent =
+                        enc.round_num === 1
+                          ? active
+                            ? "text-cyan-200"
+                            : "text-cyan-300/90"
+                          : enc.round_num === 2
+                            ? active
+                              ? "text-amber-200"
+                              : "text-amber-300/90"
+                            : active
+                              ? "text-violet-200"
+                              : "text-violet-300/90";
+                      const opponentName =
+                        enc.opener_agent_id === effectivePov
+                          ? enc.responder_name
+                          : enc.opener_name;
+                      const fullTitle = isOmniscient
+                        ? `Round ${enc.round_num}, Encounter ${enc.encounter_num}: ${enc.opener_name} vs ${enc.responder_name}`
+                        : `Round ${enc.round_num}, Encounter ${enc.encounter_num}: vs ${opponentName}`;
                       return (
                         <button
                           key={`${enc.round_num}-${enc.encounter_num}-${enc.opener_agent_id}-${enc.responder_agent_id}`}
                           type="button"
+                          title={fullTitle}
                           aria-pressed={active}
                           onClick={() => setEncounterIndex(idx)}
-                          className={`rounded-xs px-2.5 py-1 font-mono-code text-[11px] transition-colors ${
+                          className={`flex shrink-0 flex-col items-center justify-center rounded-xs px-2.5 py-1.5 text-center font-mono-code transition-colors ${
                             active
-                              ? "bg-emerald-500/18 font-semibold text-emerald-200"
-                              : "text-[var(--mx-text-muted)] hover:bg-white/[0.05] hover:text-white"
+                              ? "bg-emerald-500/16 shadow-[inset_0_-2px_0_#4ade80]"
+                              : "hover:bg-white/[0.05]"
                           }`}
                         >
-                          {label}
+                          <span
+                            className={`text-[10px] font-bold leading-tight tracking-wide ${roundAccent}`}
+                          >
+                            R{enc.round_num}·E{enc.encounter_num}
+                          </span>
+                          {isOmniscient ? (
+                            <span
+                              className={`mt-0.5 max-w-[84px] truncate text-[10px] leading-tight ${
+                                active ? "font-semibold text-violet-200" : "text-violet-300/75"
+                              }`}
+                            >
+                              {enc.opener_name.slice(0, 5)}×{enc.responder_name.slice(0, 5)}
+                            </span>
+                          ) : (
+                            <span className="mt-0.5 max-w-[84px] truncate text-[10.5px] leading-tight">
+                              <span className="text-[var(--mx-text-muted)]/70">vs </span>
+                              <span
+                                className={
+                                  active
+                                    ? "font-semibold text-emerald-200"
+                                    : "text-[var(--mx-text)]/90"
+                                }
+                              >
+                                {opponentName}
+                              </span>
+                            </span>
+                          )}
                         </button>
                       );
                     })}
                   </div>
 
-                  <div className="flex items-center gap-2 font-mono-code text-xs tabular-nums">
+                  <div className="flex shrink-0 items-center gap-1.5 font-mono-code text-xs tabular-nums">
                     <button
                       type="button"
                       disabled={safeEncounterIdx <= 0}
                       onClick={() => setEncounterIndex((i) => Math.max(0, i - 1))}
-                      className="mx-btn-ghost px-2.5 py-1 text-[11px]"
+                      className="mx-btn-ghost px-2 py-1 text-[10.5px]"
                     >
                       ◀ PREV
                     </button>
-                    <span className="text-[11px] text-[var(--mx-text-muted)]">
+                    <span className="min-w-[34px] text-center text-[11px] text-[var(--mx-text-muted)]">
                       {safeEncounterIdx + 1}/{activeEncounters.length}
                     </span>
                     <button
@@ -798,7 +860,7 @@ export function TournamentsTab({
                       onClick={() =>
                         setEncounterIndex((i) => Math.min(activeEncounters.length - 1, i + 1))
                       }
-                      className="mx-btn-ghost px-2.5 py-1 text-[11px]"
+                      className="mx-btn-ghost px-2 py-1 text-[10.5px]"
                     >
                       NEXT ▶
                     </button>

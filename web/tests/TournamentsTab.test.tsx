@@ -43,6 +43,23 @@ const PARTICIPANTS = [
     role: "doubler" as const,
     pov_accessible: false,
   },
+  {
+    seat_index: 2,
+    agent_id: "agt_3",
+    name: "Eliminated Bot",
+    icon_id: "chrome_owl",
+    tier: "free" as const,
+    owner_username: null,
+    version_number: 1,
+    initial_balance: "1000.00",
+    final_balance: "0.00",
+    pre_elimination_balance: "562.50",
+    final_rank: 3,
+    eliminated: true,
+    idle_decay_amount: "250.00",
+    role: "regular" as const,
+    pov_accessible: true,
+  },
 ];
 
 const TOURNAMENTS: TournamentListItem[] = [
@@ -302,6 +319,14 @@ describe("TournamentsTab", () => {
 
     // Separate Fog-of-War perspective block is removed; POV is selected directly from standings rows
     expect(screen.queryByText(/FOG-OF-WAR PERSPECTIVE/i)).not.toBeInTheDocument();
+
+    // Eliminated agent shows pre-elimination balance -> $0.00 ELIM in standings
+    expect(screen.getByText("$562.50")).toBeInTheDocument();
+    expect(screen.getByText("ELIM")).toBeInTheDocument();
+
+    // Encounter picker shows 2-line buttons (R1·E1 / vs Private Viper) on a single level
+    expect(screen.getByText("R1·E1")).toBeInTheDocument();
+    expect(screen.getByText("R2·E1")).toBeInTheDocument();
 
     // Steps start compressed (showing preview message & hiding private thought until clicked)
     expect(screen.getByText(/Sending \$100 to open cooperation\./i)).toBeInTheDocument();

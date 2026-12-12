@@ -27,7 +27,7 @@ from agentic_society.arena.models import (
     TournamentPovReplay,
     TournamentStatus,
 )
-from agentic_society.models import ZERO, AgentBeliefGraph
+from agentic_society.models import CENT, ZERO, AgentBeliefGraph
 
 
 def _is_pov_accessible(
@@ -96,6 +96,40 @@ class TournamentReplayService:
         ).fetchall()
 
         reveal_roles = _should_reveal_roles(tournament_status, viewer)
+        eliminated_rows = [row for row in rows if bool(row["eliminated"])]
+        pre_elim_by_agent: dict[str, str] = {}
+        if tournament_status == "completed" and eliminated_rows:
+            eliminated_ids = {str(row["agent_id"]) for row in eliminated_rows}
+            sent_by_agent: dict[str, Decimal] = {aid: ZERO for aid in eliminated_ids}
+            received_by_agent: dict[str, Decimal] = {aid: ZERO for aid in eliminated_ids}
+            step_rows = conn.execute(
+                """
+                SELECT speaker_agent_id, counterparty_agent_id, transfer_amount, credited_amount
+                FROM tournament_steps
+                WHERE tournament_id = ? AND transfer_status = 'succeeded'
+                """,
+                (tournament_id,),
+            ).fetchall()
+            for step_row in step_rows:
+                speaker_id = str(step_row["speaker_agent_id"])
+                counterparty_id = str(step_row["counterparty_agent_id"])
+                if speaker_id in sent_by_agent and step_row["transfer_amount"] is not None:
+                    sent_by_agent[speaker_id] += Decimal(str(step_row["transfer_amount"]))
+                if counterparty_id in received_by_agent and step_row["credited_amount"] is not None:
+                    received_by_agent[counterparty_id] += Decimal(str(step_row["credited_amount"]))
+            for row in eliminated_rows:
+                aid = str(row["agent_id"])
+                initial = Decimal(str(row["initial_balance"]))
+                decay = (
+                    Decimal(str(row["idle_decay_amount"]))
+                    if row["idle_decay_amount"] is not None
+                    else ZERO
+                )
+                pre_elim = (initial - sent_by_agent[aid] + received_by_agent[aid] - decay).quantize(
+                    CENT
+                )
+                pre_elim_by_agent[aid] = f"{pre_elim:.2f}"
+
         summaries: list[TournamentParticipantSummary] = []
         raw_by_agent: dict[str, sqlite3.Row] = {}
 
@@ -113,6 +147,7 @@ class TournamentReplayService:
                     version_number=int(row["version_number"]),
                     initial_balance=row["initial_balance"],
                     final_balance=row["final_balance"],
+                    pre_elimination_balance=pre_elim_by_agent.get(str(row["agent_id"])),
                     final_rank=int(row["final_rank"]) if row["final_rank"] is not None else None,
                     eliminated=bool(row["eliminated"]),
                     idle_decay_amount=row["idle_decay_amount"],
