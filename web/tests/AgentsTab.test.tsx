@@ -195,4 +195,90 @@ describe("AgentsTab", () => {
     expect(screen.getByText("Cipher Blade")).toBeInTheDocument();
     expect(screen.queryByText("Open Bot")).not.toBeInTheDocument();
   });
+
+  it("resets tier, status, and search filters back to ALL when logging out or switching profiles", () => {
+    const owner: UserPublic = {
+      id: "u1",
+      username: "neo",
+      is_developer: false,
+      active_agent_count: 1,
+      max_active_agents: 3,
+    };
+    const otherUser: UserPublic = {
+      id: "u2",
+      username: "trinity",
+      is_developer: false,
+      active_agent_count: 0,
+      max_active_agents: 3,
+    };
+
+    const { rerender } = render(
+      <AgentsTab
+        agents={[SUMMARY_FREE, SUMMARY_REG]}
+        selectedAgentId="agt_reg_1"
+        selectedDetail={null}
+        loadingDetail={false}
+        user={owner}
+        maxPromptChars={2000}
+        onSelectAgent={vi.fn()}
+        onSaveVersion={vi.fn()}
+        onToggleStatus={vi.fn()}
+        onOpenTournament={vi.fn()}
+      />,
+    );
+
+    // Filter to MINE + ACTIVE ONLY + search query
+    fireEvent.click(screen.getByRole("button", { name: /^MINE$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /ALL STATUS/i }));
+    fireEvent.change(screen.getByPlaceholderText(/search agents/i), {
+      target: { value: "cipher" },
+    });
+    expect(screen.getByText("Cipher Blade")).toBeInTheDocument();
+    expect(screen.queryByText("Open Bot")).not.toBeInTheDocument();
+
+    // Log out -> filters must reset to Show All
+    rerender(
+      <AgentsTab
+        agents={[SUMMARY_FREE, SUMMARY_REG]}
+        selectedAgentId="agt_reg_1"
+        selectedDetail={null}
+        loadingDetail={false}
+        user={null}
+        maxPromptChars={2000}
+        onSelectAgent={vi.fn()}
+        onSaveVersion={vi.fn()}
+        onToggleStatus={vi.fn()}
+        onOpenTournament={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: /^ALL$/i })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /ALL STATUS/i })).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/search agents/i)).toHaveValue("");
+    expect(screen.getByText("Open Bot")).toBeInTheDocument();
+    expect(screen.getByText("Cipher Blade")).toBeInTheDocument();
+
+    // Filter while anonymous, then log in as another profile -> resets to Show All
+    fireEvent.click(screen.getByRole("button", { name: /^FREE$/i }));
+    expect(screen.queryByText("Cipher Blade")).not.toBeInTheDocument();
+
+    rerender(
+      <AgentsTab
+        agents={[SUMMARY_FREE, SUMMARY_REG]}
+        selectedAgentId="agt_reg_1"
+        selectedDetail={null}
+        loadingDetail={false}
+        user={otherUser}
+        maxPromptChars={2000}
+        onSelectAgent={vi.fn()}
+        onSaveVersion={vi.fn()}
+        onToggleStatus={vi.fn()}
+        onOpenTournament={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: /^ALL$/i })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Open Bot")).toBeInTheDocument();
+    expect(screen.getByText("Cipher Blade")).toBeInTheDocument();
+  });
 });
