@@ -105,6 +105,11 @@ const DETAIL: TournamentDetail = {
   doubler_agent_id: "agt_2",
   error_message: null,
   participants: PARTICIPANTS,
+  balance_history: [
+    { agent_id: "agt_1", interaction_count: 2, balances: ["1000.00", "900.00", "1033.00", "1180.00"] },
+    { agent_id: "agt_2", interaction_count: 2, balances: ["400.00", "595.00", "455.00", "1100.00"] },
+    { agent_id: "agt_3", interaction_count: 2, balances: ["1000.00", "900.00", "812.50", "0.00"] },
+  ],
 };
 
 const POV_REPLAY: TournamentPovReplay = {
@@ -356,6 +361,15 @@ describe("TournamentsTab", () => {
     fireEvent.click(screen.getByRole("button", { name: /See agent card for Alice/i }));
     expect(onSelectAgent).toHaveBeenCalledWith("agt_1");
     expect(onSelectPov).toHaveBeenCalledTimes(1);
+
+    // Interactive toggle alternates between Scoreboard and Balance Graph views
+    fireEvent.click(screen.getByRole("button", { name: /BALANCE GRAPH/i }));
+    expect(screen.getByText(/BALANCE OVER INTERACTIONS/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Balance series: Eliminated Bot/i }));
+    expect(onSelectPov).toHaveBeenCalledWith("agt_3");
+
+    fireEvent.click(screen.getByRole("button", { name: /SCOREBOARD/i }));
+    expect(screen.getByRole("region", { name: /Tournament standings/i })).toBeInTheDocument();
   });
 
   it("shows CLASSIFIED panel when a locked registered POV is selected, and enables developer OMNISCIENT mode", async () => {

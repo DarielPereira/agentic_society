@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from agentic_society.arena.config import ScoringMode
 from agentic_society.models import AgentBeliefGraph
@@ -268,6 +268,14 @@ class TournamentListItem(BaseModel):
     participants: list[TournamentParticipantSummary]
 
 
+class AgentBalanceSeries(BaseModel):
+    """Per-agent balance trajectory across interactions plus final settlement."""
+
+    agent_id: str
+    interaction_count: int
+    balances: list[str]
+
+
 class TournamentDetail(BaseModel):
     """Public tournament summary returned by GET /api/tournaments/{id}."""
 
@@ -284,6 +292,7 @@ class TournamentDetail(BaseModel):
     doubler_agent_id: str | None
     error_message: str | None
     participants: list[TournamentParticipantSummary]
+    balance_history: list[AgentBalanceSeries] = Field(default_factory=list)
 
 
 class ReplayStep(BaseModel):
