@@ -106,7 +106,7 @@ export function CreateAgentModal({
 
         <fieldset>
           <legend className="mb-1.5 w-full text-center font-mono-code text-xs font-semibold uppercase tracking-wider text-emerald-200/90">
-            Select Avatar Icon ({icons.length} available)
+            Select Avatar Icon
           </legend>
           <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
             {icons.map((icon) => {
