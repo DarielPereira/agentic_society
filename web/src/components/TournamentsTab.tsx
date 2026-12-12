@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, arenaApi } from "../api/client";
 import type {
   BeliefSnapshotRecord,
@@ -280,6 +280,17 @@ export function TournamentsTab({
   const [encounterIndex, setEncounterIndex] = useState(0);
   const [omniGraphAgentId, setOmniGraphAgentId] = useState<string | null>(null);
   const [expandedSteps, setExpandedSteps] = useState<Record<number, boolean>>({});
+  const userKey = user?.id ?? null;
+  const prevUserKeyRef = useRef<string | null>(userKey);
+
+  // Reset tournament feed filter to "ALL" whenever active profile changes
+  useEffect(() => {
+    if (prevUserKeyRef.current !== userKey) {
+      prevUserKeyRef.current = userKey;
+      setFeedFilter("all");
+      setExpandedSteps({});
+    }
+  }, [userKey]);
 
   const filteredTournaments = useMemo(() => {
     if (feedFilter === "all") {

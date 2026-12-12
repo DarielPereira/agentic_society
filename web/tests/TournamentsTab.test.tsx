@@ -428,4 +428,61 @@ describe("TournamentsTab", () => {
     fireEvent.click(screen.getByRole("button", { name: /Graph POV: Private Viper/i }));
     expect(screen.getByText(/Harvest Alice's initial balance in Round 2\./i)).toBeInTheDocument();
   });
+
+  it("resets tournament feed filter back to ALL when changing profile or logging out", async () => {
+    const povSpy = vi.spyOn(arenaApi, "getTournamentPov").mockResolvedValue(POV_REPLAY);
+    const aliceUser: UserPublic = {
+      id: "u1",
+      username: "neo",
+      is_developer: false,
+      active_agent_count: 1,
+      max_active_agents: 3,
+    };
+
+    const { rerender } = render(
+      <TournamentsTab
+        tournaments={TOURNAMENTS}
+        selectedTournamentId="trn_done"
+        selectedTournament={DETAIL}
+        loadingDetail={false}
+        selectedPovId={null}
+        user={aliceUser}
+        onSelectTournament={vi.fn()}
+        onSelectPov={vi.fn()}
+        onSelectAgent={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(povSpy).toHaveBeenCalled();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /^RUNNING$/i }));
+    expect(screen.queryByText("trn_done")).not.toBeInTheDocument();
+    expect(screen.getByText("trn_live")).toBeInTheDocument();
+
+    // Log out -> tournament feed resets to ALL
+    rerender(
+      <TournamentsTab
+        tournaments={TOURNAMENTS}
+        selectedTournamentId="trn_done"
+        selectedTournament={DETAIL}
+        loadingDetail={false}
+        selectedPovId={null}
+        user={null}
+        onSelectTournament={vi.fn()}
+        onSelectPov={vi.fn()}
+        onSelectAgent={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /^ALL$/i })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+    });
+    expect(screen.getByText("trn_done")).toBeInTheDocument();
+    expect(screen.getByText("trn_live")).toBeInTheDocument();
+  });
 });

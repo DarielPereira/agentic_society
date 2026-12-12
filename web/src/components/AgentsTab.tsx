@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import type {
   AgentDetail,
   AgentStatus,
@@ -69,6 +69,20 @@ export function AgentsTab({
   const [busyMutation, setBusyMutation] = useState(false);
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [expandedVersions, setExpandedVersions] = useState<Record<number, boolean>>({});
+  const userKey = user?.id ?? null;
+  const prevUserKeyRef = useRef<string | null>(userKey);
+
+  // Reset filters and transient edit state to "Show All" whenever active profile changes
+  useEffect(() => {
+    if (prevUserKeyRef.current !== userKey) {
+      prevUserKeyRef.current = userKey;
+      setTierFilter("all");
+      setStatusFilter("all");
+      setSearch("");
+      setEditing(false);
+      setMutationError(null);
+    }
+  }, [userKey]);
 
   const normalizedSearch = search.trim().toLowerCase();
   const filteredAgents = agents.filter((agent) => {

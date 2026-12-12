@@ -229,12 +229,14 @@ export function App() {
   async function handleLogin(username: string, password: string) {
     const res = await arenaApi.login(username, password);
     setUser(res.user);
+    updateUrl((prev) => ({ ...prev, povAgentId: null }));
     await refreshCoreData();
   }
 
   async function handleRegister(username: string, password: string) {
     const res = await arenaApi.register(username, password);
     setUser(res.user);
+    updateUrl((prev) => ({ ...prev, povAgentId: null }));
     await refreshCoreData();
   }
 
@@ -242,6 +244,7 @@ export function App() {
     await arenaApi.logout();
     setUser(null);
     setDevOpen(false);
+    updateUrl((prev) => ({ ...prev, povAgentId: null }));
     await refreshCoreData();
   }
 
