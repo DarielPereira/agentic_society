@@ -106,9 +106,9 @@ const DETAIL: TournamentDetail = {
   error_message: null,
   participants: PARTICIPANTS,
   balance_history: [
-    { agent_id: "agt_1", interaction_count: 2, balances: ["1000.00", "900.00", "1033.00", "1180.00"] },
-    { agent_id: "agt_2", interaction_count: 2, balances: ["400.00", "595.00", "455.00", "1100.00"] },
-    { agent_id: "agt_3", interaction_count: 2, balances: ["1000.00", "900.00", "812.50", "0.00"] },
+    { agent_id: "agt_1", encounter_count: 2, balances: ["1000.00", "900.00", "1033.00", "1180.00"] },
+    { agent_id: "agt_2", encounter_count: 2, balances: ["400.00", "595.00", "455.00", "1100.00"] },
+    { agent_id: "agt_3", encounter_count: 2, balances: ["1000.00", "900.00", "812.50", "0.00"] },
   ],
 };
 
@@ -364,7 +364,7 @@ describe("TournamentsTab", () => {
 
     // Interactive toggle alternates between Scoreboard and Balance Graph views
     fireEvent.click(screen.getByRole("button", { name: /BALANCE GRAPH/i }));
-    expect(screen.getByText(/BALANCE OVER INTERACTIONS/i)).toBeInTheDocument();
+    expect(screen.getByText(/BALANCE PER ENCOUNTER/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Balance series: Eliminated Bot/i }));
     expect(onSelectPov).toHaveBeenCalledWith("agt_3");
 

@@ -26,27 +26,17 @@ function computeNiceMax(rawMax: number): number {
   return Math.ceil((base * 1.06) / step) * step;
 }
 
-function buildXAxisTicks(maxInteraction: number, hasSettlement: boolean): Array<{ idx: number; label: string }> {
-  if (maxInteraction <= 0) {
-    return [{ idx: 0, label: "Start" }];
+function buildXAxisTicks(maxEncounter: number): Array<{ idx: number; label: string }> {
+  if (maxEncounter <= 0) {
+    return [{ idx: 0, label: "0" }];
   }
-  const step =
-    maxInteraction <= 6
-      ? 1
-      : maxInteraction <= 16
-        ? 2
-        : maxInteraction <= 35
-          ? 5
-          : 10;
+  const step = maxEncounter <= 12 ? 1 : maxEncounter <= 24 ? 2 : 5;
   const ticks: Array<{ idx: number; label: string }> = [{ idx: 0, label: "0" }];
-  for (let i = step; i <= maxInteraction; i += step) {
+  for (let i = step; i <= maxEncounter; i += step) {
     ticks.push({ idx: i, label: String(i) });
   }
-  if (ticks[ticks.length - 1]?.idx !== maxInteraction) {
-    ticks.push({ idx: maxInteraction, label: String(maxInteraction) });
-  }
-  if (hasSettlement) {
-    ticks.push({ idx: maxInteraction + 1, label: "Final" });
+  if (ticks[ticks.length - 1]?.idx !== maxEncounter) {
+    ticks.push({ idx: maxEncounter, label: String(maxEncounter) });
   }
   return ticks;
 }
@@ -70,19 +60,19 @@ export function BalanceHistoryChart({
     return map;
   }, [balanceHistory]);
 
-  const { maxPoints, maxInteraction, hasSettlement, yMax } = useMemo(() => {
+  const { maxPoints, maxEncounter, hasSettlement, yMax } = useMemo(() => {
     let pts = 0;
-    let maxInt = 0;
+    let maxEnc = 0;
     let maxVal = 1000;
     let settled = false;
     for (const s of balanceHistory) {
       if (s.balances.length > pts) {
         pts = s.balances.length;
       }
-      if (s.interaction_count > maxInt) {
-        maxInt = s.interaction_count;
+      if (s.encounter_count > maxEnc) {
+        maxEnc = s.encounter_count;
       }
-      if (s.balances.length > s.interaction_count + 1) {
+      if (s.balances.length > s.encounter_count + 1) {
         settled = true;
       }
       for (const raw of s.balances) {
@@ -94,7 +84,7 @@ export function BalanceHistoryChart({
     }
     return {
       maxPoints: pts,
-      maxInteraction: maxInt,
+      maxEncounter: maxEnc,
       hasSettlement: settled,
       yMax: computeNiceMax(maxVal),
     };
@@ -115,7 +105,7 @@ export function BalanceHistoryChart({
   const yFor = (val: number): number => PAD_T + PLOT_H - (Math.max(0, val) / yMax) * PLOT_H;
 
   const yTicks = [0, 0.25, 0.5, 0.75, 1].map((frac) => Math.round(yMax * frac));
-  const xTicks = buildXAxisTicks(maxInteraction, hasSettlement);
+  const xTicks = buildXAxisTicks(maxEncounter);
   const effectiveScrubIdx =
     scrubIndex !== null ? Math.min(Math.max(scrubIndex, 0), maxIdx) : null;
 
@@ -123,10 +113,10 @@ export function BalanceHistoryChart({
     effectiveScrubIdx === null
       ? "FINAL BALANCES"
       : effectiveScrubIdx === 0
-        ? "START (INTERACTION 0)"
+        ? "START (ENCOUNTER 0)"
         : hasSettlement && effectiveScrubIdx === maxIdx
           ? "FINAL SETTLEMENT (AFTER DECAY & REDISTRIBUTION)"
-          : `AFTER INTERACTION #${effectiveScrubIdx}`;
+          : `AFTER ENCOUNTER #${effectiveScrubIdx}`;
 
   function handlePointerMove(event: React.MouseEvent<SVGSVGElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -144,7 +134,7 @@ export function BalanceHistoryChart({
       {/* Header Telemetry Bar */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 font-mono-code text-[11px]">
         <span className="font-semibold tracking-wider text-emerald-200/90">
-          BALANCE OVER INTERACTIONS
+          BALANCE PER ENCOUNTER
         </span>
         <span className="tabular-nums text-[var(--mx-text-muted)]">{scrubLabel}</span>
       </div>
@@ -156,7 +146,7 @@ export function BalanceHistoryChart({
           preserveAspectRatio="xMidYMid meet"
           className="h-full w-full select-none"
           role="img"
-          aria-label="Agent balance progression across tournament interactions"
+          aria-label="Agent balance progression across tournament encounters"
           onMouseMove={handlePointerMove}
           onMouseLeave={() => setScrubIndex(null)}
         >
@@ -187,12 +177,12 @@ export function BalanceHistoryChart({
             );
           })}
 
-          {/* Settlement Divider Line (separates gameplay interactions from Final decay/redistribution) */}
-          {hasSettlement && maxInteraction > 0 ? (
+          {/* Settlement Divider Line (separates gameplay encounters from Final decay/redistribution) */}
+          {hasSettlement && maxEncounter > 0 ? (
             <line
-              x1={xFor(maxInteraction)}
+              x1={xFor(maxEncounter)}
               y1={PAD_T}
-              x2={xFor(maxInteraction)}
+              x2={xFor(maxEncounter)}
               y2={PAD_T + PLOT_H}
               stroke="rgba(251, 191, 36, 0.25)"
               strokeDasharray="4 4"
@@ -202,7 +192,6 @@ export function BalanceHistoryChart({
           {/* X-Axis Ticks & Labels */}
           {xTicks.map((tick) => {
             const x = xFor(tick.idx);
-            const isFinalTick = tick.label === "Final";
             return (
               <g key={`x-${tick.idx}-${tick.label}`}>
                 <line
@@ -217,8 +206,7 @@ export function BalanceHistoryChart({
                   y={CHART_H - 10}
                   textAnchor="middle"
                   fontSize="9.5"
-                  fontWeight={isFinalTick ? "700" : "400"}
-                  fill={isFinalTick ? "#fde68a" : "#8ea99a"}
+                  fill="#8ea99a"
                   fontFamily="monospace"
                 >
                   {tick.label}
@@ -236,7 +224,7 @@ export function BalanceHistoryChart({
             fill="rgba(142, 169, 154, 0.65)"
             fontFamily="monospace"
           >
-            INTERACTION COUNT
+            ENCOUNTER COUNT
           </text>
 
           {/* Scrub Vertical Crosshair */}
