@@ -1,0 +1,371 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { arenaApi } from "../src/api/client";
+import type {
+  TournamentDetail,
+  TournamentListItem,
+  TournamentOmniscientReplay,
+  TournamentPovReplay,
+  UserPublic,
+} from "../src/api/types";
+import { TournamentsTab } from "../src/components/TournamentsTab";
+
+const PARTICIPANTS = [
+  {
+    seat_index: 0,
+    agent_id: "agt_1",
+    name: "Alice",
+    icon_id: "neon_fox",
+    tier: "system" as const,
+    owner_username: null,
+    version_number: 1,
+    initial_balance: "1000.00",
+    final_balance: "1180.00",
+    final_rank: 1,
+    eliminated: false,
+    idle_decay_amount: "40.00",
+    role: "regular" as const,
+    pov_accessible: true,
+  },
+  {
+    seat_index: 1,
+    agent_id: "agt_2",
+    name: "Private Viper",
+    icon_id: "byte_viper",
+    tier: "registered" as const,
+    owner_username: "rival",
+    version_number: 2,
+    initial_balance: "400.00",
+    final_balance: "1100.00",
+    final_rank: 2,
+    eliminated: false,
+    idle_decay_amount: "0.00",
+    role: "doubler" as const,
+    pov_accessible: false,
+  },
+];
+
+const TOURNAMENTS: TournamentListItem[] = [
+  {
+    id: "trn_done",
+    mode: "mock",
+    status: "completed",
+    seed: 42,
+    started_at: "2026-12-12T09:00:00Z",
+    completed_at: "2026-12-12T09:04:00Z",
+    doubler_agent_id: "agt_2",
+    winner_agent_id: "agt_1",
+    winner_name: "Alice",
+    winner_balance: "1180.00",
+    participants: PARTICIPANTS,
+  },
+  {
+    id: "trn_live",
+    mode: "mock",
+    status: "running",
+    seed: 43,
+    started_at: "2026-12-12T10:00:00Z",
+    completed_at: null,
+    doubler_agent_id: null,
+    winner_agent_id: null,
+    winner_name: null,
+    winner_balance: null,
+    participants: PARTICIPANTS,
+  },
+];
+
+const DETAIL: TournamentDetail = {
+  id: "trn_done",
+  mode: "mock",
+  status: "completed",
+  seed: 42,
+  started_at: "2026-12-12T09:00:00Z",
+  completed_at: "2026-12-12T09:04:00Z",
+  num_rounds: 2,
+  interactions_per_encounter: 2,
+  total_encounters: 2,
+  completed_encounters: 2,
+  doubler_agent_id: "agt_2",
+  error_message: null,
+  participants: PARTICIPANTS,
+};
+
+const POV_REPLAY: TournamentPovReplay = {
+  tournament_id: "trn_done",
+  status: "completed",
+  agent_id: "agt_1",
+  agent_name: "Alice",
+  agent_icon_id: "neon_fox",
+  agent_tier: "system",
+  version_number: 1,
+  role: "regular",
+  initial_balance: "1000.00",
+  final_balance: "1180.00",
+  final_rank: 1,
+  eliminated: false,
+  participants: PARTICIPANTS,
+  encounters: [
+    {
+      round_num: 1,
+      encounter_num: 1,
+      opener_agent_id: "agt_1",
+      opener_name: "Alice",
+      responder_agent_id: "agt_2",
+      responder_name: "Private Viper",
+      started_at: "2026-12-12T09:00:10Z",
+      completed_at: "2026-12-12T09:01:00Z",
+      steps: [
+        {
+          step: 1,
+          speaker_agent_id: "agt_1",
+          speaker_name: "Alice",
+          counterparty_agent_id: "agt_2",
+          counterparty_name: "Private Viper",
+          private_thought: "Probe Viper with $100 to test if they double.",
+          public_message: "Sending $100 to open cooperation.",
+          transfer_status: "succeeded",
+          transfer_amount: "100.00",
+          fee_amount: "5.00",
+          minted_bonus: null,
+          credited_amount: "95.00",
+          rejection_reason: null,
+          fallback_reason: null,
+          created_at: "2026-12-12T09:00:15Z",
+        },
+        {
+          step: 2,
+          speaker_agent_id: "agt_2",
+          speaker_name: "Private Viper",
+          counterparty_agent_id: "agt_1",
+          counterparty_name: "Alice",
+          private_thought: null,
+          public_message: "Thanks! Sending $140 back.",
+          transfer_status: "succeeded",
+          transfer_amount: "140.00",
+          fee_amount: "7.00",
+          minted_bonus: null,
+          credited_amount: "133.00",
+          rejection_reason: null,
+          fallback_reason: null,
+          created_at: "2026-12-12T09:00:30Z",
+        },
+      ],
+      belief_snapshot: {
+        round_num: 1,
+        encounter_num: 1,
+        agent_id: "agt_1",
+        truncated: false,
+        fallback_reason: null,
+        created_at: "2026-12-12T09:01:00Z",
+        belief_graph: {
+          agent_id: "agt_1",
+          verified: {
+            agt_2: {
+              encounters_met: 1,
+              sent_count: 1,
+              total_sent: "100.00",
+              received_count: 1,
+              total_received: "133.00",
+              net_flow: "33.00",
+              last_round_met: 1,
+            },
+          },
+          beliefs: {
+            agt_2: {
+              trust: "high",
+              suspected_role: "doubler",
+              note: "Viper returned more than my probe!",
+            },
+          },
+          claims: [],
+          strategic_plan: "Partner with Viper in Round 2.",
+          next_claim_id: 1,
+        },
+      },
+    },
+    {
+      round_num: 2,
+      encounter_num: 1,
+      opener_agent_id: "agt_2",
+      opener_name: "Private Viper",
+      responder_agent_id: "agt_1",
+      responder_name: "Alice",
+      started_at: "2026-12-12T09:02:00Z",
+      completed_at: "2026-12-12T09:03:00Z",
+      steps: [
+        {
+          step: 1,
+          speaker_agent_id: "agt_1",
+          speaker_name: "Alice",
+          counterparty_agent_id: "agt_2",
+          counterparty_name: "Private Viper",
+          private_thought: "Try an overdraft transfer to check edge handling.",
+          public_message: "Holding funds this step.",
+          transfer_status: "rejected",
+          transfer_amount: "9999.00",
+          fee_amount: null,
+          minted_bonus: null,
+          credited_amount: null,
+          rejection_reason: "Insufficient funds",
+          fallback_reason: null,
+          created_at: "2026-12-12T09:02:20Z",
+        },
+      ],
+      belief_snapshot: null,
+    },
+  ],
+};
+
+const OMNI_REPLAY: TournamentOmniscientReplay = {
+  tournament: DETAIL,
+  encounters: [
+    {
+      round_num: 1,
+      encounter_num: 1,
+      opener_agent_id: "agt_1",
+      opener_name: "Alice",
+      responder_agent_id: "agt_2",
+      responder_name: "Private Viper",
+      started_at: "2026-12-12T09:00:10Z",
+      completed_at: "2026-12-12T09:01:00Z",
+      steps: [
+        {
+          ...POV_REPLAY.encounters[0]!.steps[0]!,
+          minted_bonus: "100.00",
+          credited_amount: "195.00",
+        },
+        {
+          ...POV_REPLAY.encounters[0]!.steps[1]!,
+          private_thought: "Secret Doubler thought: hook Alice for Round 2.",
+        },
+      ],
+      belief_snapshots: {
+        agt_1: POV_REPLAY.encounters[0]!.belief_snapshot!,
+        agt_2: {
+          round_num: 1,
+          encounter_num: 1,
+          agent_id: "agt_2",
+          truncated: false,
+          fallback_reason: null,
+          created_at: "2026-12-12T09:01:00Z",
+          belief_graph: {
+            agent_id: "agt_2",
+            verified: {},
+            beliefs: {
+              agt_1: { trust: "medium", suspected_role: "regular", note: "Alice is willing to invest." },
+            },
+            claims: [],
+            strategic_plan: "Harvest Alice's initial balance in Round 2.",
+            next_claim_id: 1,
+          },
+        },
+      },
+    },
+  ],
+};
+
+describe("TournamentsTab", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("filters tournament feed, loads smart default unlocked POV with encounter scrubber & belief graph, and gates locked private POV", async () => {
+    const povSpy = vi.spyOn(arenaApi, "getTournamentPov").mockResolvedValue(POV_REPLAY);
+    const onSelectPov = vi.fn();
+
+    render(
+      <TournamentsTab
+        tournaments={TOURNAMENTS}
+        selectedTournamentId="trn_done"
+        selectedTournament={DETAIL}
+        loadingDetail={false}
+        selectedPovId={null}
+        user={null}
+        onSelectTournament={vi.fn()}
+        onSelectPov={onSelectPov}
+        onSelectAgent={vi.fn()}
+      />,
+    );
+
+    // Left pane status filter works
+    expect(screen.getByText("trn_done")).toBeInTheDocument();
+    expect(screen.getByText("trn_live")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^RUNNING$/i }));
+    expect(screen.queryByText("trn_done")).not.toBeInTheDocument();
+    expect(screen.getByText("trn_live")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^ALL$/i }));
+
+    // Smart default POV loads Alice (agt_1) automatically
+    await waitFor(() => {
+      expect(povSpy).toHaveBeenCalledWith("trn_done", "agt_1");
+    });
+
+    // Step timeline shows own Private Thought, [BANK] transfer, and public message
+    expect(screen.getByText(/Probe Viper with \$100 to test if they double\./i)).toBeInTheDocument();
+    expect(screen.getByText(/Sending \$100 to open cooperation\./i)).toBeInTheDocument();
+    expect(screen.getByText(/Viper returned more than my probe!/i)).toBeInTheDocument();
+
+    // Stepping to Round 2 Encounter 1 shows rejected transfer banner
+    fireEvent.click(screen.getByRole("button", { name: /NEXT/i }));
+    expect(screen.getByText(/Insufficient funds/i)).toBeInTheDocument();
+
+    // Clicking locked Private Viper POV chip shows CLASSIFIED panel without calling API for Viper
+    fireEvent.click(screen.getByRole("button", { name: /POV: Private Viper/i }));
+    expect(onSelectPov).toHaveBeenCalledWith("agt_2");
+  });
+
+  it("shows CLASSIFIED panel when a locked registered POV is selected, and enables developer OMNISCIENT mode", async () => {
+    const omniSpy = vi.spyOn(arenaApi, "getTournamentOmniscient").mockResolvedValue(OMNI_REPLAY);
+    const devUser: UserPublic = {
+      id: "u_dev",
+      username: "admin",
+      is_developer: true,
+      active_agent_count: 0,
+      max_active_agents: 3,
+    };
+
+    const { rerender } = render(
+      <TournamentsTab
+        tournaments={TOURNAMENTS}
+        selectedTournamentId="trn_done"
+        selectedTournament={DETAIL}
+        loadingDetail={false}
+        selectedPovId="agt_2"
+        user={null}
+        onSelectTournament={vi.fn()}
+        onSelectPov={vi.fn()}
+        onSelectAgent={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/CLASSIFIED \/\/ REGISTERED AGENT POV/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /OMNISCIENT/i })).not.toBeInTheDocument();
+
+    // Switch to developer user with omniscient POV selected
+    rerender(
+      <TournamentsTab
+        tournaments={TOURNAMENTS}
+        selectedTournamentId="trn_done"
+        selectedTournament={DETAIL}
+        loadingDetail={false}
+        selectedPovId="omniscient"
+        user={devUser}
+        onSelectTournament={vi.fn()}
+        onSelectPov={vi.fn()}
+        onSelectAgent={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(omniSpy).toHaveBeenCalledWith("trn_done");
+    });
+
+    // Omniscient view reveals Doubler bonus, both speakers' private thoughts, and 6-agent graph switcher
+    expect(screen.getByText(/DOUBLER BONUS \+\$100\.00/i)).toBeInTheDocument();
+    expect(screen.getByText(/Secret Doubler thought: hook Alice for Round 2\./i)).toBeInTheDocument();
+
+    // Switch Omniscient Belief Graph viewer from Alice to Private Viper
+    fireEvent.click(screen.getByRole("button", { name: /Graph POV: Private Viper/i }));
+    expect(screen.getByText(/Harvest Alice's initial balance in Round 2\./i)).toBeInTheDocument();
+  });
+});

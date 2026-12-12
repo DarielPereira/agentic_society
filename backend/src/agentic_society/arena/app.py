@@ -4,11 +4,13 @@ import argparse
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import replace
+from pathlib import Path
 
 import uvicorn
-from fastapi import FastAPI, Query, Request, Response
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from agentic_society.arena.auth import AuthService, AuthUser, hash_password
 from agentic_society.arena.config import ArenaConfig, ScoringMode, load_arena_config
@@ -330,7 +332,35 @@ def create_app(config: ArenaConfig | None = None) -> FastAPI:
             scheduler=scheduler.get_status(),
         )
 
+    if cfg.web_dist_dir is not None:
+        _mount_web_spa(app, cfg.web_dist_dir)
+
     return app
+
+
+def _mount_web_spa(app: FastAPI, web_dist_dir: Path) -> None:
+    """Optionally serve built React/Vite static assets while keeping /api/* strictly JSON."""
+    resolved_root = web_dist_dir.resolve()
+    index_file = resolved_root / "index.html"
+    if not index_file.is_file():
+        return
+
+    assets_dir = resolved_root / "assets"
+    if assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="web_assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def serve_spa(full_path: str) -> FileResponse:
+        cleaned = full_path.lstrip("/")
+        if cleaned == "api" or cleaned.startswith("api/"):
+            raise HTTPException(status_code=404, detail="Not Found")
+
+        if cleaned:
+            candidate = (resolved_root / cleaned).resolve()
+            if candidate.is_relative_to(resolved_root) and candidate.is_file():
+                return FileResponse(candidate)
+
+        return FileResponse(index_file)
 
 
 def main(argv: Sequence[str] | None = None) -> int:

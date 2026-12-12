@@ -28,6 +28,7 @@ class ArenaConfig:
     base_dir: Path
     config_dir: Path
     db_path: Path
+    web_dist_dir: Path | None = None
     scoring_mode: ScoringMode = "live"
     host: str = "127.0.0.1"
     port: int = 8000
@@ -128,6 +129,12 @@ def load_arena_config(
     raw_db = get_val("ARENA_DB_PATH") or "state/arena.db"
     db_path = _resolve_path(raw_db, resolved_base)
     config_dir = (resolved_base / "config").resolve()
+    raw_web_dist = get_val("ARENA_WEB_DIST_DIR")
+    web_dist_dir = (
+        _resolve_path(raw_web_dist, resolved_base)
+        if raw_web_dist is not None
+        else (resolved_base / "web" / "dist").resolve()
+    )
 
     raw_cors = get_val("ARENA_CORS_ORIGINS")
     if raw_cors is None:
@@ -172,6 +179,7 @@ def load_arena_config(
         base_dir=resolved_base,
         config_dir=config_dir,
         db_path=db_path,
+        web_dist_dir=web_dist_dir,
         scoring_mode=scoring_mode,
         host=get_val("ARENA_HOST") or "127.0.0.1",
         port=opt_int("ARENA_PORT", 8000, minimum=1),
