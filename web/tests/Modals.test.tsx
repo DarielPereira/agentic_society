@@ -13,9 +13,9 @@ const ICONS: IconInfo[] = [
 ];
 
 describe("AuthModal", () => {
-  it("submits login and surfaces inline errors cleanly", async () => {
+  it("submits login and create account cleanly, surfaces inline errors, and resets on reopen", async () => {
     const onLogin = vi.fn().mockRejectedValueOnce(new Error("Invalid username or password."));
-    const onRegister = vi.fn();
+    const onRegister = vi.fn().mockResolvedValueOnce(undefined);
 
     const { rerender } = render(
       <AuthModal
@@ -27,6 +27,7 @@ describe("AuthModal", () => {
     );
 
     expect(screen.queryByText(/PRIVATE STRATEGY PROMPTS, VERSION HISTORY/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^SIGN IN$/i })).not.toBeInTheDocument();
     const passwordInput = screen.getByLabelText(/password/i);
     const ownershipNote = screen.getByText(/Registered users preserve ownership over the agents they create/i);
     expect(
@@ -41,8 +42,7 @@ describe("AuthModal", () => {
       expect(screen.getByText("Invalid username or password.")).toBeInTheDocument();
     });
 
-    // Closing and reopening clears memorized inputs, mode, and error
-    fireEvent.click(screen.getByRole("button", { name: /CREATE ACCOUNT/i }));
+    // Closing and reopening clears memorized inputs and error
     rerender(
       <AuthModal open={false} onClose={vi.fn()} onLogin={onLogin} onRegister={onRegister} />,
     );
@@ -52,7 +52,14 @@ describe("AuthModal", () => {
     expect((screen.getByLabelText(/username/i) as HTMLInputElement).value).toBe("");
     expect((screen.getByLabelText(/password/i) as HTMLInputElement).value).toBe("");
     expect(screen.queryByText("Invalid username or password.")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^LOGIN$/i })).toBeInTheDocument();
+
+    // CREATE ACCOUNT submits registration directly
+    fireEvent.change(screen.getByLabelText(/username/i), { target: { value: "trinity" } });
+    fireEvent.change(screen.getByLabelText(/password/i), { target: { value: "matrix1234" } });
+    fireEvent.click(screen.getByRole("button", { name: /^CREATE ACCOUNT$/i }));
+    await waitFor(() => {
+      expect(onRegister).toHaveBeenCalledWith("trinity", "matrix1234");
+    });
   });
 });
 

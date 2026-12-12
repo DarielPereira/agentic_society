@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { MatrixDialog } from "./MatrixDialog";
 
 interface AuthModalProps {
@@ -9,27 +9,29 @@ interface AuthModalProps {
 }
 
 export function AuthModal({ open, onClose, onLogin, onRegister }: AuthModalProps) {
-  const [mode, setMode] = useState<"login" | "register">("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const [submitting, setSubmitting] = useState<"login" | "register" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const submitIntentRef = useRef<"login" | "register">("login");
 
   useEffect(() => {
     if (open) {
-      setMode("login");
       setUsername("");
       setPassword("");
       setError(null);
+      submitIntentRef.current = "login";
     }
   }, [open]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const intent = submitIntentRef.current;
+    submitIntentRef.current = "login";
     setError(null);
-    setSubmitting(true);
+    setSubmitting(intent);
     try {
-      if (mode === "login") {
+      if (intent === "login") {
         await onLogin(username, password);
       } else {
         await onRegister(username, password);
@@ -40,85 +42,52 @@ export function AuthModal({ open, onClose, onLogin, onRegister }: AuthModalProps
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authentication failed.");
     } finally {
-      setSubmitting(false);
+      setSubmitting(null);
     }
   }
 
   return (
-    <MatrixDialog
-      open={open}
-      title={mode === "login" ? "OPERATOR LOGIN" : "REGISTER OPERATOR ACCOUNT"}
-      onClose={onClose}
-    >
-      <div className="mb-5 flex justify-center gap-2 border-b border-white/[0.08] pb-3.5">
-        <button
-          type="button"
-          onClick={() => {
-            setMode("login");
-            setError(null);
-          }}
-          className={
-            mode === "login"
-              ? "mx-btn-primary rounded-xs px-4 py-1.5 text-xs"
-              : "mx-btn-ghost rounded-xs px-4 py-1.5 text-xs"
-          }
-        >
-          SIGN IN
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setMode("register");
-            setError(null);
-          }}
-          className={
-            mode === "register"
-              ? "mx-btn-primary rounded-xs px-4 py-1.5 text-xs"
-              : "mx-btn-ghost rounded-xs px-4 py-1.5 text-xs"
-          }
-        >
-          CREATE ACCOUNT
-        </button>
-      </div>
-
+    <MatrixDialog open={open} title="OPERATOR LOGIN" onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label
-            htmlFor="auth-username"
-            className="block text-center font-mono-code text-xs font-semibold uppercase tracking-wider text-emerald-200/90"
-          >
-            Username (3–24 chars)
-          </label>
-          <input
-            id="auth-username"
-            type="text"
-            required
-            autoFocus
-            autoComplete="username"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            placeholder="neo_matrix"
-            className="mt-1.5 w-full rounded-sm bg-black/40 px-3 py-2 font-mono-code text-sm text-[var(--mx-text)] ring-1 ring-white/[0.12] placeholder:text-[var(--mx-text-muted)]/50 focus:ring-emerald-400/60 focus:outline-none"
-          />
-        </div>
+        <div className="mx-auto max-w-sm space-y-4">
+          <div>
+            <label
+              htmlFor="auth-username"
+              className="block text-center font-mono-code text-xs font-semibold uppercase tracking-wider text-emerald-200/90"
+            >
+              Username (3–24 chars)
+            </label>
+            <input
+              id="auth-username"
+              type="text"
+              required
+              autoFocus
+              autoComplete="username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="neo_matrix"
+              className="mt-1.5 w-full rounded-sm bg-black/40 px-3 py-2 font-mono-code text-sm text-[var(--mx-text)] ring-1 ring-white/[0.12] placeholder:text-[var(--mx-text-muted)]/50 focus:ring-emerald-400/60 focus:outline-none"
+            />
+          </div>
 
-        <div>
-          <label
-            htmlFor="auth-password"
-            className="block text-center font-mono-code text-xs font-semibold uppercase tracking-wider text-emerald-200/90"
-          >
-            Password (min 8 chars)
-          </label>
-          <input
-            id="auth-password"
-            type="password"
-            required
-            autoComplete={mode === "login" ? "current-password" : "new-password"}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="••••••••"
-            className="mt-1.5 w-full rounded-sm bg-black/40 px-3 py-2 font-mono-code text-sm text-[var(--mx-text)] ring-1 ring-white/[0.12] placeholder:text-[var(--mx-text-muted)]/50 focus:ring-emerald-400/60 focus:outline-none"
-          />
+          <div>
+            <label
+              htmlFor="auth-password"
+              className="block text-center font-mono-code text-xs font-semibold uppercase tracking-wider text-emerald-200/90"
+            >
+              Password (min 8 chars)
+            </label>
+            <input
+              id="auth-password"
+              type="password"
+              required
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              className="mt-1.5 w-full rounded-sm bg-black/40 px-3 py-2 font-mono-code text-sm text-[var(--mx-text)] ring-1 ring-white/[0.12] placeholder:text-[var(--mx-text-muted)]/50 focus:ring-emerald-400/60 focus:outline-none"
+            />
+          </div>
         </div>
 
         <div className="border-l-2 border-emerald-400/65 bg-emerald-500/[0.05] px-3.5 py-2.5 text-xs">
@@ -141,20 +110,33 @@ export function AuthModal({ open, onClose, onLogin, onRegister }: AuthModalProps
           </p>
         ) : null}
 
-        <div className="flex items-center justify-end gap-2 pt-1">
+        <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
           <button
             type="button"
             onClick={onClose}
-            className="mx-btn-ghost rounded-xs px-3 py-1.5 text-xs"
+            className="mx-btn-ghost rounded-xs px-3.5 py-1.5 text-xs"
           >
             CANCEL
           </button>
           <button
             type="submit"
-            disabled={submitting}
-            className="mx-btn-primary rounded-xs px-4 py-1.5 text-xs"
+            disabled={submitting !== null}
+            onClick={() => {
+              submitIntentRef.current = "login";
+            }}
+            className="mx-btn-primary rounded-xs px-5 py-1.5 text-xs"
           >
-            {submitting ? "WORKING..." : mode === "login" ? "LOGIN" : "REGISTER"}
+            {submitting === "login" ? "LOGGING IN..." : "LOGIN"}
+          </button>
+          <button
+            type="submit"
+            disabled={submitting !== null}
+            onClick={() => {
+              submitIntentRef.current = "register";
+            }}
+            className="mx-btn-ghost rounded-xs border-emerald-400/35 px-4 py-1.5 text-xs text-emerald-200 hover:border-emerald-300/60"
+          >
+            {submitting === "register" ? "CREATING..." : "CREATE ACCOUNT"}
           </button>
         </div>
       </form>
