@@ -71,13 +71,6 @@ function statusChip(status: TournamentStatus): string {
   return "bg-red-500/14 text-red-300";
 }
 
-function standingsRankAccent(rank: number | null): string {
-  if (rank === 1) return "text-amber-300";
-  if (rank === 2) return "text-cyan-300";
-  if (rank === 3) return "text-emerald-300";
-  return "text-[var(--mx-text-muted)]";
-}
-
 function StepTimelineCard({
   step,
   participantsById,
@@ -722,7 +715,8 @@ export function TournamentsTab({
                         className="h-[36px] cursor-pointer border-b border-white/[0.045] last:border-b-0 transition-colors hover:bg-white/[0.045]"
                       >
                         <td
-                          className={`px-2 text-center align-middle font-bold whitespace-nowrap ${standingsRankAccent(p.final_rank)}`}
+                          className="px-2 text-center align-middle font-bold whitespace-nowrap"
+                          style={{ color: agentColor }}
                         >
                           {p.final_rank ? `#${p.final_rank}` : "—"}
                         </td>
