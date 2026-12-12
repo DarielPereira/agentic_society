@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import type { IconInfo, UserPublic } from "../api/types";
 import {
   STRATEGY_TEMPLATES,
@@ -34,6 +34,19 @@ export function CreateAgentModal({
   const [prompt, setPrompt] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const defaultIconId = icons[0]?.id ?? "byte_viper";
+  const wasOpenRef = useRef(open);
+
+  useEffect(() => {
+    if (open && !wasOpenRef.current) {
+      setName("");
+      setSelectedIcon(defaultIconId);
+      setSelectedTemplateId(null);
+      setPrompt("");
+      setError(null);
+    }
+    wasOpenRef.current = open;
+  }, [open, defaultIconId]);
 
   const effectiveIcon = icons.some((i) => i.id === selectedIcon)
     ? selectedIcon

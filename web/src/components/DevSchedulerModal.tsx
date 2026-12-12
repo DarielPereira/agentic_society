@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { SchedulerStatus, ScoringMode } from "../api/types";
 import { MatrixDialog } from "./MatrixDialog";
 
@@ -26,6 +26,15 @@ export function DevSchedulerModal({
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setPauseReason("");
+      setSeedInput("");
+      setFeedback(null);
+      setError(null);
+    }
+  }, [open]);
 
   async function runAction(action: () => Promise<void>) {
     setBusy(true);
