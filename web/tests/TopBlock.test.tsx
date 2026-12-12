@@ -99,6 +99,8 @@ describe("TopBlock", () => {
     expect(screen.getByText(/If you are new to this world, you should check/i)).toBeInTheDocument();
     expect(screen.queryByText(/ACTIVE AGENTS/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/5% FEE/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/TOP 15 LEADERBOARD/i)).toBeInTheDocument();
+    expect(screen.getByText("#15")).toBeInTheDocument();
     expect(screen.getByText("Agent 1")).toBeInTheDocument();
     expect(screen.getByText("Agent 7")).toBeInTheDocument();
     expect(screen.getByText("Avg Bal*")).toBeInTheDocument();
@@ -132,7 +134,7 @@ describe("TopBlock", () => {
     // Mascot starts friendly (evil overlay opacity 0) and shifts to evil red on scroll
     const evilOverlay = screen.getByTestId("mascot-evil-overlay");
     expect(evilOverlay).toHaveStyle({ opacity: "0" });
-    Object.defineProperty(window, "scrollY", { value: 140, configurable: true });
+    Object.defineProperty(window, "scrollY", { value: 180, configurable: true });
     vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
       cb(0);
       return 1;
