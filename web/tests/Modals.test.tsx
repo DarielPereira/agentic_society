@@ -118,7 +118,7 @@ describe("CreateAgentModal", () => {
     fireEvent.click(screen.getByRole("button", { name: /Free Creation/i }));
     expect(promptInput.value).toContain("any structure or style");
     expect(promptInput.value).toContain('Lines starting with "//" are automatically removed');
-    expect(screen.getByText(/\/\/ comments stripped on compile/i)).toBeInTheDocument();
+    expect(screen.queryByText(/\/\/ comments stripped on compile/i)).not.toBeInTheDocument();
     expect(screen.getByText(/0 \/ 2000/)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/agent name/i), { target: { value: "Shark Bot" } });

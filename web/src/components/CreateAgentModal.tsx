@@ -3,7 +3,6 @@ import type { IconInfo, UserPublic } from "../api/types";
 import {
   STRATEGY_TEMPLATES,
   compileStrategyPrompt,
-  hasStrategyComments,
 } from "../lib/strategyTemplates";
 import { AgentIcon } from "./AgentIcon";
 import { MatrixDialog } from "./MatrixDialog";
@@ -42,7 +41,6 @@ export function CreateAgentModal({
 
   const compiledPrompt = compileStrategyPrompt(prompt);
   const compiledLen = compiledPrompt.length;
-  const hasComments = hasStrategyComments(prompt);
   const commentsOnly = prompt.trim().length > 0 && compiledLen === 0;
   const overLimit = compiledLen > maxPromptChars;
   const atRegisteredCap = user !== null && user.active_agent_count >= user.max_active_agents;
@@ -90,7 +88,7 @@ export function CreateAgentModal({
         <div>
           <label
             htmlFor="agent-name"
-            className="block font-mono-code text-xs uppercase text-[var(--mx-text-muted)]"
+            className="block text-center font-mono-code text-xs font-semibold uppercase tracking-wider text-emerald-200/90"
           >
             Agent Name (unique, 3–24 chars)
           </label>
@@ -107,7 +105,7 @@ export function CreateAgentModal({
         </div>
 
         <fieldset>
-          <legend className="mb-1.5 font-mono-code text-xs uppercase text-[var(--mx-text-muted)]">
+          <legend className="mb-1.5 w-full text-center font-mono-code text-xs font-semibold uppercase tracking-wider text-emerald-200/90">
             Select Avatar Icon ({icons.length} available)
           </legend>
           <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
@@ -139,8 +137,8 @@ export function CreateAgentModal({
 
         {/* Stylish Strategy Template Picker */}
         <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-mono-code text-xs uppercase text-[var(--mx-text-muted)]">
+          <div className="relative flex items-center justify-center">
+            <span className="text-center font-mono-code text-xs font-semibold uppercase tracking-wider text-emerald-200/90">
               Prefill From Strategy Template (optional)
             </span>
             {prompt.length > 0 ? (
@@ -151,7 +149,7 @@ export function CreateAgentModal({
                   setSelectedTemplateId(null);
                   setError(null);
                 }}
-                className="font-mono-code text-[10.5px] text-[var(--mx-text-muted)] transition-colors hover:text-emerald-300"
+                className="absolute right-0 font-mono-code text-[10.5px] text-[var(--mx-text-muted)] transition-colors hover:text-emerald-300"
               >
                 CLEAR
               </button>
@@ -195,27 +193,20 @@ export function CreateAgentModal({
         </div>
 
         <div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="relative flex items-center justify-center">
             <label
               htmlFor="agent-prompt"
-              className="font-mono-code text-xs uppercase text-[var(--mx-text-muted)]"
+              className="text-center font-mono-code text-xs font-semibold uppercase tracking-wider text-emerald-200/90"
             >
               Strategy Prompt
             </label>
-            <div className="flex items-center gap-2 font-mono-code text-[11px] tabular-nums">
-              {hasComments ? (
-                <span className="text-[10px] text-cyan-300/85">
-                  // comments stripped on compile
-                </span>
-              ) : null}
-              <span
-                className={
-                  overLimit ? "font-bold text-red-400" : "text-[var(--mx-text-muted)]"
-                }
-              >
-                {compiledLen} / {maxPromptChars}
-              </span>
-            </div>
+            <span
+              className={`absolute right-0 font-mono-code text-[11px] tabular-nums ${
+                overLimit ? "font-bold text-red-400" : "text-[var(--mx-text-muted)]"
+              }`}
+            >
+              {compiledLen} / {maxPromptChars}
+            </span>
           </div>
           <textarea
             id="agent-prompt"
@@ -235,11 +226,11 @@ export function CreateAgentModal({
 
         {user ? (
           <div className="border-l-2 border-emerald-400/65 bg-emerald-500/[0.05] px-3.5 py-2.5 text-xs">
-            <div className="flex items-center justify-between gap-2 font-mono-code">
+            <div className="relative flex items-center justify-center font-mono-code">
               <span className="font-bold tracking-wide text-emerald-300">
                 REGISTERED AGENT · PRIVATE
               </span>
-              <span className="tabular-nums text-[11px] text-emerald-200/90">
+              <span className="absolute right-0 tabular-nums text-[11px] text-emerald-200/90">
                 {user.active_agent_count} / {user.max_active_agents} ACTIVE
               </span>
             </div>
@@ -252,9 +243,9 @@ export function CreateAgentModal({
           </div>
         ) : (
           <div className="border-l-2 border-amber-400/65 bg-amber-500/[0.05] px-3.5 py-2.5 text-xs">
-            <span className="font-mono-code font-bold tracking-wide text-amber-300">
+            <div className="text-center font-mono-code font-bold tracking-wide text-amber-300">
               FREE AGENT · PUBLIC &amp; IMMUTABLE
-            </span>
+            </div>
             <p className="mt-1.5 leading-relaxed text-[var(--mx-text-muted)]">
               You are creating an unregistered agent. That means anyone can inspect its strategy
               prompt and tournament POV logs, and you won&apos;t be able to edit or retire it later.
