@@ -300,16 +300,27 @@ describe("TournamentsTab", () => {
       expect(povSpy).toHaveBeenCalledWith("trn_done", "agt_1");
     });
 
-    // Step timeline shows own Private Thought, [BANK] transfer, and public message
-    expect(screen.getByText(/Probe Viper with \$100 to test if they double\./i)).toBeInTheDocument();
+    // Separate Fog-of-War perspective block is removed; POV is selected directly from standings rows
+    expect(screen.queryByText(/FOG-OF-WAR PERSPECTIVE/i)).not.toBeInTheDocument();
+
+    // Steps start compressed (showing preview message & hiding private thought until clicked)
     expect(screen.getByText(/Sending \$100 to open cooperation\./i)).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Probe Viper with \$100 to test if they double\./i),
+    ).not.toBeInTheDocument();
     expect(screen.getByText(/Viper returned more than my probe!/i)).toBeInTheDocument();
 
-    // Stepping to Round 2 Encounter 1 shows rejected transfer banner
+    // Clicking Step 1 expands full Private Thought, [BANK] transfer details, and public message
+    fireEvent.click(screen.getByRole("button", { name: /Step 1: Alice to Private Viper/i }));
+    expect(screen.getByText(/Probe Viper with \$100 to test if they double\./i)).toBeInTheDocument();
+
+    // Stepping to Round 2 Encounter 1 resets steps collapsed; expanding Step 1 shows rejected transfer banner
     fireEvent.click(screen.getByRole("button", { name: /NEXT/i }));
+    expect(screen.queryByText(/Insufficient funds/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Step 1: Alice to Private Viper/i }));
     expect(screen.getByText(/Insufficient funds/i)).toBeInTheDocument();
 
-    // Clicking locked Private Viper POV chip shows CLASSIFIED panel without calling API for Viper
+    // Clicking locked Private Viper POV in the standings row selects Viper without separate Fog-of-War bar
     fireEvent.click(screen.getByRole("button", { name: /POV: Private Viper/i }));
     expect(onSelectPov).toHaveBeenCalledWith("agt_2");
   });
@@ -360,7 +371,9 @@ describe("TournamentsTab", () => {
       expect(omniSpy).toHaveBeenCalledWith("trn_done");
     });
 
-    // Omniscient view reveals Doubler bonus, both speakers' private thoughts, and 6-agent graph switcher
+    // Omniscient view reveals Doubler bonus badge on collapsed row; expanding all reveals both speakers' private thoughts
+    expect(screen.getByText(/2× \+\$100\.00/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /EXPAND ALL/i }));
     expect(screen.getByText(/DOUBLER BONUS \+\$100\.00/i)).toBeInTheDocument();
     expect(screen.getByText(/Secret Doubler thought: hook Alice for Round 2\./i)).toBeInTheDocument();
 
