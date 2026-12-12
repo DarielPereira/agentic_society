@@ -337,7 +337,7 @@ export function App() {
         <div
           role="tablist"
           aria-label="Arena workspace"
-          className="flex items-center gap-6 border-b border-white/[0.07]"
+          className="flex items-center justify-center gap-8 border-b border-white/[0.08] sm:gap-14"
         >
           <button
             id="tab-tournaments"
@@ -345,9 +345,12 @@ export function App() {
             role="tab"
             aria-selected={urlState.tab === "tournaments"}
             onClick={() => handleSelectTab("tournaments")}
-            className="mx-tab py-3.5 text-xs font-semibold uppercase tracking-[0.12em] sm:text-[13px]"
+            className="mx-tab font-pixel py-4 text-sm uppercase tracking-[0.12em] sm:text-base"
           >
-            TOURNAMENTS <span className="ml-1 text-[11px] opacity-65">({tournaments.length})</span>
+            TOURNAMENTS{" "}
+            <span className="font-mono-code ml-1 text-xs font-normal opacity-65">
+              ({tournaments.length})
+            </span>
           </button>
           <button
             id="tab-agents"
@@ -355,9 +358,12 @@ export function App() {
             role="tab"
             aria-selected={urlState.tab === "agents"}
             onClick={() => handleSelectTab("agents")}
-            className="mx-tab py-3.5 text-xs font-semibold uppercase tracking-[0.12em] sm:text-[13px]"
+            className="mx-tab font-pixel py-4 text-sm uppercase tracking-[0.12em] sm:text-base"
           >
-            AGENTS <span className="ml-1 text-[11px] opacity-65">({agents.length})</span>
+            AGENTS POOL{" "}
+            <span className="font-mono-code ml-1 text-xs font-normal opacity-65">
+              ({agents.length})
+            </span>
           </button>
         </div>
 

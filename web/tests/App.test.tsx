@@ -269,12 +269,16 @@ describe("App SPA integration", () => {
       expect(screen.getByText("Alice ruthless predator strategy.")).toBeInTheDocument();
     });
 
+    expect(screen.getByRole("tab", { name: /AGENTS POOL/i })).toBeInTheDocument();
+
     // Clicking tournament history row jumps cleanly to TOURNAMENTS tab, syncs URL, and renders Alice's POV replay + belief graph
     fireEvent.click(screen.getByRole("button", { name: "trn_demo_1" }));
 
     await waitFor(() => {
-      expect(screen.getByText(/Alice deep-link POV thought\./i)).toBeInTheDocument();
+      expect(screen.getByText(/Hello from Alice POV\./i)).toBeInTheDocument();
     });
+    fireEvent.click(screen.getByRole("button", { name: /Step 1: Alice to Bob/i }));
+    expect(screen.getByText(/Alice deep-link POV thought\./i)).toBeInTheDocument();
     expect(screen.getByText(/Alice Round 2 plan\./i)).toBeInTheDocument();
     expect(window.location.search).toContain("tab=tournaments");
     expect(window.location.search).toContain("match=trn_demo_1");

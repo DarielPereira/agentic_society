@@ -256,55 +256,57 @@ export function AgentsTab({
           </div>
         ) : (
           <div className="space-y-6">
-            {/* Agent Header */}
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex items-center gap-3.5">
-                <AgentIcon
-                  iconId={selectedDetail.icon_id}
-                  size={46}
-                  className="rounded-md bg-white/[0.03] p-0.5"
-                />
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="font-pixel text-lg tracking-wide text-white">
-                      {selectedDetail.name}
-                    </h3>
-                    <span
-                      className={`rounded-xs px-2 py-0.5 font-mono-code text-[10px] ${tierTag(selectedDetail.tier).className}`}
-                    >
-                      {selectedDetail.tier.toUpperCase()}
-                    </span>
-                    <span className="rounded-xs bg-white/[0.05] px-2 py-0.5 font-mono-code text-[10px] text-[var(--mx-text-muted)]">
-                      v{selectedDetail.current_version_number}
-                    </span>
-                    <span
-                      className={`rounded-xs px-2 py-0.5 font-mono-code text-[10px] ${
-                        selectedDetail.status === "active"
-                          ? "bg-emerald-500/12 text-emerald-300"
-                          : "bg-red-500/12 text-red-300"
-                      }`}
-                    >
-                      {selectedDetail.status.toUpperCase()}
-                    </span>
-                  </div>
-                  <p className="mt-1 font-mono-code text-xs text-[var(--mx-text-muted)]">
-                    {selectedDetail.owner_username
-                      ? `OWNER: @${selectedDetail.owner_username}`
-                      : "PUBLIC UNLINKED AGENT"}{" "}
-                    · {selectedDetail.id}
-                  </p>
+            {/* Centered Shadowed Agent Header */}
+            <div className="relative rounded-md bg-gradient-to-b from-emerald-500/[0.06] via-white/[0.025] to-transparent px-5 py-5 text-center shadow-[0_10px_28px_rgba(0,0,0,0.34)] ring-1 ring-white/[0.05]">
+              <div className="flex flex-col items-center">
+                <div className="flex items-center justify-center gap-3">
+                  <AgentIcon
+                    iconId={selectedDetail.icon_id}
+                    size={40}
+                    className="shrink-0 rounded-md bg-white/[0.04] p-0.5"
+                  />
+                  <h3 className="font-pixel text-xl tracking-wider text-white sm:text-2xl">
+                    {selectedDetail.name}
+                  </h3>
                 </div>
+                <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
+                  <span
+                    className={`rounded-xs px-2 py-0.5 font-mono-code text-[10px] ${tierTag(selectedDetail.tier).className}`}
+                  >
+                    {selectedDetail.tier.toUpperCase()}
+                  </span>
+                  <span className="rounded-xs bg-white/[0.06] px-2 py-0.5 font-mono-code text-[10px] text-[var(--mx-text-muted)]">
+                    v{selectedDetail.current_version_number}
+                  </span>
+                  <span
+                    className={`rounded-xs px-2 py-0.5 font-mono-code text-[10px] ${
+                      selectedDetail.status === "active"
+                        ? "bg-emerald-500/12 text-emerald-300"
+                        : "bg-red-500/12 text-red-300"
+                    }`}
+                  >
+                    {selectedDetail.status.toUpperCase()}
+                  </span>
+                </div>
+                <p className="mt-2 font-mono-code text-xs text-[var(--mx-text-muted)]">
+                  {selectedDetail.owner_username
+                    ? `OWNER: @${selectedDetail.owner_username}`
+                    : "PUBLIC UNLINKED AGENT"}{" "}
+                  · {selectedDetail.id}
+                </p>
               </div>
 
               {selectedDetail.can_toggle_status ? (
-                <button
-                  type="button"
-                  disabled={busyMutation}
-                  onClick={handleToggleStatus}
-                  className="mx-btn-ghost px-3 py-1.5 text-xs"
-                >
-                  {selectedDetail.status === "active" ? "RETIRE AGENT" : "REACTIVATE AGENT"}
-                </button>
+                <div className="mt-3 flex justify-center sm:absolute sm:right-4 sm:top-4 sm:mt-0">
+                  <button
+                    type="button"
+                    disabled={busyMutation}
+                    onClick={handleToggleStatus}
+                    className="mx-btn-ghost px-3 py-1.5 text-xs"
+                  >
+                    {selectedDetail.status === "active" ? "RETIRE AGENT" : "REACTIVATE AGENT"}
+                  </button>
+                </div>
               ) : null}
             </div>
 

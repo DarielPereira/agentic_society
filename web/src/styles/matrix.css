@@ -166,7 +166,6 @@ dialog.mx-dialog::backdrop {
 .mx-tab[role="tab"] {
   position: relative;
   color: var(--mx-text-muted);
-  font-family: var(--mx-font-mono);
   transition: color 140ms ease;
 }
 
