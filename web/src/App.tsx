@@ -18,7 +18,7 @@ import { CreateAgentModal } from "./components/CreateAgentModal";
 import { DevSchedulerModal } from "./components/DevSchedulerModal";
 import { RulesModal } from "./components/RulesModal";
 import { TopBlock } from "./components/TopBlock";
-import { TournamentsPreviewTab } from "./components/TournamentsPreviewTab";
+import { TournamentsTab } from "./components/TournamentsTab";
 import {
   type ArenaTab,
   type ArenaUrlState,
@@ -218,8 +218,12 @@ export function App() {
       ...prev,
       tab: "tournaments",
       matchId: tournamentId,
-      povAgentId: povAgentId ?? prev.povAgentId,
+      povAgentId: povAgentId ?? (tournamentId === prev.matchId ? prev.povAgentId : null),
     }));
+  }
+
+  function handleSelectPov(povId: string | null) {
+    updateUrl((prev) => ({ ...prev, povAgentId: povId }));
   }
 
   async function handleLogin(username: string, password: string) {
@@ -362,12 +366,15 @@ export function App() {
           aria-labelledby="tab-tournaments"
           hidden={urlState.tab !== "tournaments"}
         >
-          <TournamentsPreviewTab
+          <TournamentsTab
             tournaments={tournaments}
             selectedTournamentId={urlState.matchId}
             selectedTournament={selectedTournamentDetail}
             loadingDetail={loadingTournamentDetail}
+            selectedPovId={urlState.povAgentId}
+            user={user}
             onSelectTournament={(tid) => handleOpenTournament(tid)}
+            onSelectPov={handleSelectPov}
             onSelectAgent={handleSelectAgent}
           />
         </div>

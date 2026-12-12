@@ -185,3 +185,63 @@ def test_registered_agent_pov_access_control_via_http(tmp_path: Path) -> None:
         assert rival_client.get(f"/api/tournaments/{tid}/pov/{reg_id}").status_code == 403
         assert owner_client.get(f"/api/tournaments/{tid}/pov/{reg_id}").status_code == 200
         assert dev_client.get(f"/api/tournaments/{tid}/pov/{reg_id}").status_code == 200
+
+
+def test_static_web_spa_serving_and_api_404_preservation(tmp_path: Path) -> None:
+    dist_dir = tmp_path / "web" / "dist"
+    assets_dir = dist_dir / "assets"
+    assets_dir.mkdir(parents=True)
+    (dist_dir / "index.html").write_text(
+        "<!doctype html><html><body><div id='root'>ARENA_SPA</div></body></html>",
+        encoding="utf-8",
+    )
+    (assets_dir / "bundle.js").write_text("console.log('matrix');", encoding="utf-8")
+    (tmp_path / "secret.txt").write_text("DO_NOT_LEAK", encoding="utf-8")
+
+    cfg = _build_config(tmp_path)
+    cfg_with_web = ArenaConfig(
+        **{
+            **cfg.__dict__,
+            "web_dist_dir": dist_dir,
+        }
+    )
+    app = create_app(cfg_with_web)
+    with TestClient(app) as client:
+        root_res = client.get("/")
+        assert root_res.status_code == 200
+        assert "ARENA_SPA" in root_res.text
+
+        asset_res = client.get("/assets/bundle.js")
+        assert asset_res.status_code == 200
+        assert "console.log('matrix');" in asset_res.text
+
+        # Non-API SPA deep link falls back to index.html
+        spa_res = client.get("/tournaments/trn_123")
+        assert spa_res.status_code == 200
+        assert "ARENA_SPA" in spa_res.text
+
+        # Unknown /api/* paths MUST remain JSON 404 (never HTML fallback)
+        api_404 = client.get("/api/does-not-exist")
+        assert api_404.status_code == 404
+        assert api_404.headers["content-type"].startswith("application/json")
+
+        # Traversal attempts cannot escape web_dist_dir
+        traversal = client.get("/../../secret.txt")
+        assert "DO_NOT_LEAK" not in traversal.text
+
+        # API health still works normally
+        assert client.get("/api/health").json() == {"status": "ok"}
+
+
+def test_app_boots_cleanly_when_web_dist_missing(tmp_path: Path) -> None:
+    cfg = _build_config(tmp_path)
+    cfg_missing = ArenaConfig(
+        **{
+            **cfg.__dict__,
+            "web_dist_dir": tmp_path / "nonexistent_dist",
+        }
+    )
+    app = create_app(cfg_missing)
+    with TestClient(app) as client:
+        assert client.get("/api/health").json() == {"status": "ok"}
+        assert client.get("/api/does-not-exist").status_code == 404

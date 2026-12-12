@@ -149,13 +149,76 @@ const MOCK_TOURNAMENT_DETAIL = {
   ],
 };
 
+const MOCK_TOURNAMENT_POV = {
+  tournament_id: "trn_demo_1",
+  status: "completed",
+  agent_id: "agent_1",
+  agent_name: "Alice",
+  agent_icon_id: "byte_viper",
+  agent_tier: "system",
+  version_number: 1,
+  role: "regular",
+  initial_balance: "1000.00",
+  final_balance: "950.00",
+  final_rank: 1,
+  eliminated: false,
+  participants: MOCK_TOURNAMENT_DETAIL.participants,
+  encounters: [
+    {
+      round_num: 1,
+      encounter_num: 1,
+      opener_agent_id: "agent_1",
+      opener_name: "Alice",
+      responder_agent_id: "agent_2",
+      responder_name: "Bob",
+      started_at: "2026-12-11T00:55:10Z",
+      completed_at: "2026-12-11T00:56:00Z",
+      steps: [
+        {
+          step: 1,
+          speaker_agent_id: "agent_1",
+          speaker_name: "Alice",
+          counterparty_agent_id: "agent_2",
+          counterparty_name: "Bob",
+          private_thought: "Alice deep-link POV thought.",
+          public_message: "Hello from Alice POV.",
+          transfer_status: "none",
+          transfer_amount: null,
+          fee_amount: null,
+          minted_bonus: null,
+          credited_amount: null,
+          rejection_reason: null,
+          fallback_reason: null,
+          created_at: "2026-12-11T00:55:20Z",
+        },
+      ],
+      belief_snapshot: {
+        round_num: 1,
+        encounter_num: 1,
+        agent_id: "agent_1",
+        truncated: false,
+        fallback_reason: null,
+        created_at: "2026-12-11T00:56:00Z",
+        belief_graph: {
+          agent_id: "agent_1",
+          verified: {},
+          beliefs: {},
+          claims: [],
+          strategic_plan: "Alice Round 2 plan.",
+          next_claim_id: 1,
+        },
+      },
+    },
+  ],
+};
+
 describe("App SPA integration", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     window.history.replaceState(null, "", "/");
   });
 
-  it("loads arena bootstrap data, renders Top-10 and Agents tab, and switches tabs with URL sync", async () => {
+  it("loads arena bootstrap data, jumps from Agent History into POV Replay + Belief Graph with URL sync", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
@@ -193,6 +256,9 @@ describe("App SPA integration", () => {
         if (url === "/api/agents/agent_1") return jsonResponse(MOCK_AGENT_DETAIL);
         if (url.startsWith("/api/tournaments?")) return jsonResponse(MOCK_TOURNAMENT_LIST);
         if (url === "/api/tournaments/trn_demo_1") return jsonResponse(MOCK_TOURNAMENT_DETAIL);
+        if (url === "/api/tournaments/trn_demo_1/pov/agent_1") {
+          return jsonResponse(MOCK_TOURNAMENT_POV);
+        }
         return jsonResponse({ detail: `Unhandled ${url}` }, 404);
       }),
     );
@@ -203,12 +269,13 @@ describe("App SPA integration", () => {
       expect(screen.getByText("Alice ruthless predator strategy.")).toBeInTheDocument();
     });
 
-    // Clicking tournament history row jumps cleanly to TOURNAMENTS tab & syncs URL
+    // Clicking tournament history row jumps cleanly to TOURNAMENTS tab, syncs URL, and renders Alice's POV replay + belief graph
     fireEvent.click(screen.getByRole("button", { name: "trn_demo_1" }));
 
     await waitFor(() => {
-      expect(screen.getByText(/TOURNAMENT trn_demo_1/i)).toBeInTheDocument();
+      expect(screen.getByText(/Alice deep-link POV thought\./i)).toBeInTheDocument();
     });
+    expect(screen.getByText(/Alice Round 2 plan\./i)).toBeInTheDocument();
     expect(window.location.search).toContain("tab=tournaments");
     expect(window.location.search).toContain("match=trn_demo_1");
     expect(window.location.search).toContain("pov=agent_1");
