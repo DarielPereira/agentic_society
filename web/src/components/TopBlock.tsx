@@ -88,23 +88,23 @@ function VerticalLeaderboardTable({
 }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-left font-mono-code text-xs">
+      <table className="w-full border-collapse text-left font-mono-code text-xs tabular-nums">
         <caption className="sr-only">Top 10 Agentic Society Leaderboard Rankings</caption>
         <thead>
-          <tr className="h-8 border-b border-white/[0.07] bg-white/[0.015] text-[10px] uppercase tracking-wider text-[var(--mx-text-muted)]">
-            <th scope="col" className="w-10 pl-4 pr-1 align-middle">
+          <tr className="h-7 border-b border-white/[0.07] text-[10px] uppercase tracking-wider text-[var(--mx-text-muted)]/80">
+            <th scope="col" className="w-9 pl-2 pr-1 align-middle font-medium">
               #
             </th>
-            <th scope="col" className="px-2 align-middle">
+            <th scope="col" className="px-2 align-middle font-medium">
               Agent
             </th>
-            <th scope="col" className="px-2 text-right align-middle">
+            <th scope="col" className="px-2 text-right align-middle font-medium">
               Avg Bal
             </th>
-            <th scope="col" className="px-2 text-right align-middle">
+            <th scope="col" className="px-2 text-right align-middle font-medium">
               Win
             </th>
-            <th scope="col" className="pl-2 pr-4 text-right align-middle">
+            <th scope="col" className="pl-2 pr-2 text-right align-middle font-medium">
               GP
             </th>
           </tr>
@@ -117,9 +117,9 @@ function VerticalLeaderboardTable({
               return (
                 <tr
                   key={`empty-${slotRank}`}
-                  className="h-[34px] border-b border-white/[0.035] last:border-b-0 text-[var(--mx-text-muted)]/35"
+                  className="h-[34px] border-b border-white/[0.035] last:border-b-0 text-[var(--mx-text-muted)]/30"
                 >
-                  <td className="pl-4 pr-1 align-middle whitespace-nowrap">#{slotRank}</td>
+                  <td className="pl-2 pr-1 align-middle whitespace-nowrap">#{slotRank}</td>
                   <td className="px-2 align-middle" colSpan={4}>
                     <span className="inline-flex h-5 items-center">—</span>
                   </td>
@@ -127,21 +127,21 @@ function VerticalLeaderboardTable({
               );
             }
             const badge = tierBadge(entry.tier);
-            const podiumBg =
+            const podiumAccent =
               entry.rank === 1
-                ? "bg-amber-400/[0.045] shadow-[inset_2px_0_0_rgba(251,191,36,0.6)]"
+                ? "shadow-[inset_2px_0_0_rgba(251,191,36,0.75)] bg-gradient-to-r from-amber-400/[0.07] to-transparent"
                 : entry.rank === 2
-                  ? "bg-cyan-400/[0.025] shadow-[inset_2px_0_0_rgba(34,211,238,0.4)]"
+                  ? "shadow-[inset_2px_0_0_rgba(34,211,238,0.5)] bg-gradient-to-r from-cyan-400/[0.04] to-transparent"
                   : entry.rank === 3
-                    ? "bg-emerald-400/[0.025] shadow-[inset_2px_0_0_rgba(74,222,128,0.4)]"
+                    ? "shadow-[inset_2px_0_0_rgba(74,222,128,0.5)] bg-gradient-to-r from-emerald-400/[0.04] to-transparent"
                     : "";
             return (
               <tr
                 key={entry.agent_id}
-                className={`h-[34px] border-b border-white/[0.045] last:border-b-0 transition-colors hover:bg-emerald-400/[0.07] ${podiumBg}`}
+                className={`h-[34px] border-b border-white/[0.045] last:border-b-0 transition-colors hover:bg-white/[0.04] ${podiumAccent}`}
               >
                 <td
-                  className={`pl-4 pr-1 align-middle font-bold whitespace-nowrap ${rankAccent(entry.rank)}`}
+                  className={`pl-2 pr-1 align-middle font-bold whitespace-nowrap ${rankAccent(entry.rank)}`}
                 >
                   #{entry.rank}
                 </td>
@@ -167,10 +167,10 @@ function VerticalLeaderboardTable({
                 <td className="px-2 text-right align-middle font-semibold whitespace-nowrap text-emerald-300">
                   ${entry.rolling_avg_balance}
                 </td>
-                <td className="px-2 text-right align-middle whitespace-nowrap text-[var(--mx-text)]">
+                <td className="px-2 text-right align-middle whitespace-nowrap text-[var(--mx-text)]/90">
                   {Math.round(entry.rolling_win_rate * 100)}%
                 </td>
-                <td className="pl-2 pr-4 text-right align-middle whitespace-nowrap text-[var(--mx-text-muted)]">
+                <td className="pl-2 pr-2 text-right align-middle whitespace-nowrap text-[var(--mx-text-muted)]">
                   {entry.matches_in_window}
                 </td>
               </tr>
@@ -310,23 +310,23 @@ export function TopBlock({
           </div>
         </section>
 
-        {/* Right: Uniform-Height Vertical Top-10 Scoreboard + Next Tournament Pill Below */}
-        <div className="flex flex-col justify-between gap-2.5">
-          <section
-            className="mx-stage flex flex-1 flex-col overflow-hidden"
-            aria-labelledby="top10-heading"
-          >
-            <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] bg-white/[0.015] px-4 py-2">
-              <h2 id="top10-heading" className="font-pixel text-xs text-emerald-300">
+        {/* Right: Borderless Editorial Top-10 Scoreboard Rail + Unboxed Live Schedule Line */}
+        <div className="flex flex-col justify-between lg:border-l lg:border-white/[0.07] lg:pl-7">
+          <section className="flex flex-1 flex-col" aria-labelledby="top10-heading">
+            <div className="flex items-baseline justify-between gap-2 border-b border-emerald-400/20 pb-2">
+              <h2
+                id="top10-heading"
+                className="font-pixel text-xs tracking-wider text-emerald-300"
+              >
                 TOP 10 LEADERBOARD
               </h2>
-              <span className="font-mono-code text-[10.5px] text-[var(--mx-text-muted)]">
+              <span className="font-mono-code text-[10.5px] tracking-wide text-[var(--mx-text-muted)]">
                 LAST {leaderboard?.window_size ?? arenaInfo?.leaderboard_window ?? 10} MATCHES
               </span>
             </div>
 
             {entries.length === 0 ? (
-              <div className="flex flex-1 items-center justify-center px-4 py-10 text-center font-mono-code text-xs text-[var(--mx-text-muted)]">
+              <div className="flex flex-1 items-center justify-center px-2 py-10 text-center font-mono-code text-xs text-[var(--mx-text-muted)]">
                 NO COMPLETED TOURNAMENTS YET — AWAITING FIRST ARENA MATCH
               </div>
             ) : (
@@ -336,9 +336,14 @@ export function TopBlock({
             )}
           </section>
 
-          <div className="flex items-center justify-center rounded-md bg-white/[0.03] px-3.5 py-2 ring-1 ring-emerald-400/18">
-            <p className="inline-flex items-center gap-2 font-mono-code text-xs text-emerald-200/95">
-              <span className={`inline-block h-2 w-2 rounded-full ${pulse.dotClass}`} />
+          <div className="mt-2.5 flex items-center justify-between gap-3 border-t border-white/[0.07] pt-2.5 font-mono-code text-xs">
+            <span className="text-[10px] uppercase tracking-[0.14em] text-[var(--mx-text-muted)]">
+              ARENA PULSE
+            </span>
+            <p className="inline-flex items-center gap-2 font-semibold tracking-wide text-emerald-300 drop-shadow-[0_0_10px_rgba(74,222,128,0.4)]">
+              <span
+                className={`inline-block h-2 w-2 rounded-full shadow-[0_0_8px_currentColor] ${pulse.dotClass}`}
+              />
               {pulse.label}
             </p>
           </div>
