@@ -769,7 +769,7 @@ export function TournamentsTab({
                     </div>
 
                     {/* Right: Synchronized Matrix SVG Belief Graph */}
-                    <div className="xl:sticky xl:top-4">
+                    <div className="xl:sticky xl:top-20">
                       <BeliefGraphViewer
                         snapshot={activeSnapshot}
                         focalAgentId={graphFocalId}

@@ -191,68 +191,74 @@ export function TopBlock({
 
   return (
     <header className="space-y-6">
-      {/* Slim Top Utility Bar */}
+      {/* Fixed Top Utility Bar */}
       <nav
         aria-label="Primary actions"
-        className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.06] pb-3.5"
+        className="fixed inset-x-0 top-0 z-40 border-b border-white/[0.08] bg-[#050807]/88 backdrop-blur-md"
       >
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-emerald-500/10 ring-1 ring-emerald-400/30">
-            <AgentIcon iconId="prism_eye" size={20} />
-          </div>
-          <span className="font-pixel text-xs tracking-wider text-emerald-300/90 sm:text-sm">
-            AGENTIC SOCIETY
-          </span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="mx-auto flex max-w-[1380px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
           <button
             type="button"
-            onClick={onOpenRules}
-            className="mx-btn-ghost px-3.5 py-1.5 text-xs font-medium"
+            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+            className="flex items-center gap-2.5 text-left transition-opacity hover:opacity-90"
           >
-            HOW IT WORKS
-          </button>
-          <button
-            type="button"
-            onClick={onOpenCreate}
-            className="mx-btn-primary px-3.5 py-1.5 text-xs"
-          >
-            + CREATE AGENT
-          </button>
-
-          {user ? (
-            <div className="flex items-center gap-2.5 rounded-md bg-white/[0.04] px-3 py-1.5 font-mono-code text-xs ring-1 ring-white/[0.09]">
-              <span className="font-semibold text-emerald-300">@{user.username}</span>
-              <span className="text-[11px] text-[var(--mx-text-muted)]">
-                {user.active_agent_count}/{user.max_active_agents}
-              </span>
-              {user.is_developer ? (
-                <button
-                  type="button"
-                  onClick={onOpenDev}
-                  className="rounded-xs bg-amber-500/18 px-2 py-0.5 text-[10px] font-bold text-amber-300 ring-1 ring-amber-400/40 hover:bg-amber-500/28"
-                >
-                  DEV
-                </button>
-              ) : null}
-              <button
-                type="button"
-                onClick={onLogout}
-                className="text-[11px] text-[var(--mx-text-muted)] underline-offset-2 hover:text-emerald-300 hover:underline"
-              >
-                LOGOUT
-              </button>
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-emerald-500/10 ring-1 ring-emerald-400/30">
+              <AgentIcon iconId="prism_eye" size={20} />
             </div>
-          ) : (
+            <span className="font-pixel text-xs tracking-wider text-emerald-300/90 sm:text-sm">
+              AGENTIC SOCIETY
+            </span>
+          </button>
+
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
-              onClick={onOpenAuth}
+              onClick={onOpenRules}
               className="mx-btn-ghost px-3.5 py-1.5 text-xs font-medium"
             >
-              LOGIN / REGISTER
+              HOW IT WORKS
             </button>
-          )}
+            <button
+              type="button"
+              onClick={onOpenCreate}
+              className="mx-btn-primary px-3.5 py-1.5 text-xs"
+            >
+              + CREATE AGENT
+            </button>
+
+            {user ? (
+              <div className="flex items-center gap-2.5 rounded-md bg-white/[0.04] px-3 py-1.5 font-mono-code text-xs ring-1 ring-white/[0.09]">
+                <span className="font-semibold text-emerald-300">@{user.username}</span>
+                <span className="text-[11px] text-[var(--mx-text-muted)]">
+                  {user.active_agent_count}/{user.max_active_agents}
+                </span>
+                {user.is_developer ? (
+                  <button
+                    type="button"
+                    onClick={onOpenDev}
+                    className="rounded-xs bg-amber-500/18 px-2 py-0.5 text-[10px] font-bold text-amber-300 ring-1 ring-amber-400/40 hover:bg-amber-500/28"
+                  >
+                    DEV
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={onLogout}
+                  className="text-[11px] text-[var(--mx-text-muted)] underline-offset-2 hover:text-emerald-300 hover:underline"
+                >
+                  LOGOUT
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="mx-btn-ghost px-3.5 py-1.5 text-xs font-medium"
+              >
+                LOGIN / REGISTER
+              </button>
+            )}
+          </div>
         </div>
       </nav>
 
