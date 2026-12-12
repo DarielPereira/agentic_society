@@ -289,6 +289,7 @@ describe("TournamentsTab", () => {
   it("filters tournament feed, loads smart default unlocked POV with encounter scrubber & belief graph, and gates locked private POV", async () => {
     const povSpy = vi.spyOn(arenaApi, "getTournamentPov").mockResolvedValue(POV_REPLAY);
     const onSelectPov = vi.fn();
+    const onSelectAgent = vi.fn();
 
     render(
       <TournamentsTab
@@ -300,7 +301,7 @@ describe("TournamentsTab", () => {
         user={null}
         onSelectTournament={vi.fn()}
         onSelectPov={onSelectPov}
-        onSelectAgent={vi.fn()}
+        onSelectAgent={onSelectAgent}
       />,
     );
 
@@ -317,8 +318,9 @@ describe("TournamentsTab", () => {
       expect(povSpy).toHaveBeenCalledWith("trn_done", "agt_1");
     });
 
-    // Separate Fog-of-War perspective block is removed; POV is selected directly from standings rows
+    // Separate Fog-of-War perspective block and POV column header are removed
     expect(screen.queryByText(/FOG-OF-WAR PERSPECTIVE/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: /^POV$/i })).not.toBeInTheDocument();
 
     // Eliminated agent shows pre-elimination balance -> $0.00 ELIM in standings
     expect(screen.getByText("$562.50")).toBeInTheDocument();
@@ -345,9 +347,15 @@ describe("TournamentsTab", () => {
     fireEvent.click(screen.getByRole("button", { name: /Step 1: Alice to Private Viper/i }));
     expect(screen.getByText(/Insufficient funds/i)).toBeInTheDocument();
 
-    // Clicking locked Private Viper POV in the standings row selects Viper without separate Fog-of-War bar
+    // Clicking Private Viper's name in the standings row selects Viper's POV
     fireEvent.click(screen.getByRole("button", { name: /POV: Private Viper/i }));
     expect(onSelectPov).toHaveBeenCalledWith("agt_2");
+    expect(onSelectAgent).not.toHaveBeenCalled();
+
+    // Clicking "See agent card" jumps to the agent card without changing POV
+    fireEvent.click(screen.getByRole("button", { name: /See agent card for Alice/i }));
+    expect(onSelectAgent).toHaveBeenCalledWith("agt_1");
+    expect(onSelectPov).toHaveBeenCalledTimes(1);
   });
 
   it("shows CLASSIFIED panel when a locked registered POV is selected, and enables developer OMNISCIENT mode", async () => {

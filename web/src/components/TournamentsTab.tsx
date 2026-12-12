@@ -598,7 +598,7 @@ export function TournamentsTab({
                       Final
                     </th>
                     <th scope="col" className="px-2 text-center font-semibold">
-                      POV
+                      <span className="sr-only">Agent card</span>
                     </th>
                   </tr>
                 </thead>
@@ -630,18 +630,33 @@ export function TournamentsTab({
                         <th scope="row" className="px-2 text-center align-middle font-normal">
                           <button
                             type="button"
+                            aria-label={`POV: ${p.name}`}
+                            aria-pressed={isActivePov}
                             onClick={(e) => {
                               e.stopPropagation();
-                              onSelectAgent(p.agent_id);
+                              onSelectPov(p.agent_id);
                             }}
-                            title={`Open ${p.name} in Agents Pool`}
-                            className="inline-flex h-5 items-center justify-center gap-2 text-[var(--mx-text)] underline-offset-2 hover:text-emerald-300 hover:underline"
+                            title={
+                              p.pov_accessible
+                                ? `Inspect ${p.name}'s POV replay`
+                                : `${p.name}'s POV is classified`
+                            }
+                            className={`inline-flex h-5 items-center justify-center gap-2 transition-colors ${
+                              isActivePov
+                                ? "text-emerald-200"
+                                : "text-[var(--mx-text)] hover:text-emerald-300"
+                            }`}
                           >
                             <AgentIcon iconId={p.icon_id} size={16} className="shrink-0" />
                             <span className="font-semibold">{p.name}</span>
                             <span className="text-[10px] text-[var(--mx-text-muted)]">
                               v{p.version_number}
                             </span>
+                            {!p.pov_accessible ? (
+                              <span className="rounded-xs bg-amber-500/15 px-1 py-0.5 text-[9px] font-semibold leading-none text-amber-300">
+                                LOCKED
+                              </span>
+                            ) : null}
                           </button>
                         </th>
                         <td className="px-2 text-center align-middle">
@@ -699,23 +714,14 @@ export function TournamentsTab({
                         <td className="px-2 text-center align-middle">
                           <button
                             type="button"
-                            aria-label={`POV: ${p.name}`}
-                            aria-pressed={isActivePov}
+                            aria-label={`See agent card for ${p.name}`}
                             onClick={(e) => {
                               e.stopPropagation();
-                              onSelectPov(p.agent_id);
+                              onSelectAgent(p.agent_id);
                             }}
-                            className={`rounded-xs px-2 py-0.5 text-[10px] font-semibold transition-colors ${
-                              p.pov_accessible
-                                ? isActivePov
-                                  ? "bg-emerald-500/22 text-emerald-200"
-                                  : "text-emerald-300/85 hover:bg-emerald-500/14 hover:text-emerald-200"
-                                : isActivePov
-                                  ? "bg-amber-500/22 text-amber-200"
-                                  : "text-amber-300/85 hover:bg-amber-500/14"
-                            }`}
+                            className="whitespace-nowrap rounded-xs bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-[var(--mx-text-muted)] ring-1 ring-white/[0.08] transition-colors hover:bg-emerald-500/14 hover:text-emerald-200 hover:ring-emerald-400/35"
                           >
-                            {p.pov_accessible ? (isActivePov ? "VIEWING" : "INSPECT") : "LOCKED"}
+                            See agent card
                           </button>
                         </td>
                       </tr>
