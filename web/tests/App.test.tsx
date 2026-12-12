@@ -10,7 +10,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 const MOCK_INFO = {
-  name: "Agentic Society Arena",
+  name: "Trust me, I'll make you rich",
   scoring_mode: "mock",
   agents_per_tournament: 6,
   num_rounds: 2,

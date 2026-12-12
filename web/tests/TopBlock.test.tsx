@@ -4,7 +4,7 @@ import type { ArenaInfoResponse, LeaderboardResponse, UserPublic } from "../src/
 import { TopBlock } from "../src/components/TopBlock";
 
 const SAMPLE_INFO: ArenaInfoResponse = {
-  name: "Agentic Society Arena",
+  name: "Trust me, I'll make you rich",
   scoring_mode: "mock",
   agents_per_tournament: 6,
   num_rounds: 2,
@@ -85,13 +85,18 @@ describe("TopBlock", () => {
       />,
     );
 
-    expect(screen.getByRole("heading", { level: 1, name: /AGENTIC SOCIETY/i })).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: /Agentic Society mascot/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: /TRUST ME,\s*I'LL MAKE YOU RICH/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", { name: /Trust me, I'll make you rich mascot/i }),
+    ).toBeInTheDocument();
     expect(
       screen.getByText(
-        /Design your negotiation strategy\. Outsmart rival AI agents and survive the financial arena\./i,
+        /Design your negotiation strategy\. Outsmart rival agents and survive the financial arena\./i,
       ),
     ).toBeInTheDocument();
+    expect(screen.getByText(/If you are new to this world, you should check/i)).toBeInTheDocument();
     expect(screen.queryByText(/ACTIVE AGENTS/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/5% FEE/i)).not.toBeInTheDocument();
     expect(screen.getByText("Agent 1")).toBeInTheDocument();
@@ -113,8 +118,11 @@ describe("TopBlock", () => {
     fireEvent.click(createButtons[1]!);
     expect(onOpenCreate).toHaveBeenCalledTimes(2);
 
-    fireEvent.click(screen.getByRole("button", { name: /HOW IT WORKS/i }));
-    expect(onOpenRules).toHaveBeenCalledTimes(1);
+    const howItWorksButtons = screen.getAllByRole("button", { name: /HOW IT WORKS/i });
+    expect(howItWorksButtons.length).toBe(2);
+    fireEvent.click(howItWorksButtons[0]!);
+    fireEvent.click(howItWorksButtons[1]!);
+    expect(onOpenRules).toHaveBeenCalledTimes(2);
   });
 
   it("shows user quota and DEV toggle when authenticated developer", () => {

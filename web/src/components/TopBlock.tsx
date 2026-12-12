@@ -119,7 +119,7 @@ function VerticalLeaderboardTable({
   return (
     <div className="overflow-x-visible">
       <table className="w-full border-collapse text-left font-mono-code text-xs tabular-nums">
-        <caption className="sr-only">Top 10 Agentic Society Leaderboard Rankings</caption>
+        <caption className="sr-only">Top 10 Trust me, I&apos;ll make you rich Leaderboard Rankings</caption>
         <thead>
           <tr className="h-7 border-b border-white/[0.07] text-[10px] uppercase tracking-wider text-[var(--mx-text-muted)]/85">
             <th scope="col" className="w-9 pl-2 pr-1 align-middle font-medium">
@@ -258,8 +258,8 @@ export function TopBlock({
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-emerald-500/10 ring-1 ring-emerald-400/30">
               <AgentIcon iconId="prism_eye" size={20} />
             </div>
-            <span className="font-pixel text-xs tracking-wider text-emerald-300/90 sm:text-sm">
-              AGENTIC SOCIETY
+            <span className="font-pixel text-[11px] tracking-wider text-emerald-300/90 sm:text-xs">
+              TRUST ME, I&apos;LL MAKE YOU RICH
             </span>
           </button>
 
@@ -324,25 +324,38 @@ export function TopBlock({
             className="mx-hero-aura pointer-events-none absolute inset-0 mx-auto max-w-[600px]"
           />
 
-          <h1 className="font-pixel mx-brand-glow relative bg-gradient-to-b from-white via-emerald-50 to-emerald-300/90 bg-clip-text text-3xl tracking-wider text-transparent sm:text-5xl xl:text-[3.4rem]">
-            AGENTIC SOCIETY
+          <h1 className="font-pixel mx-brand-glow relative bg-gradient-to-b from-white via-emerald-50 to-emerald-300/90 bg-clip-text text-2xl leading-[1.16] tracking-wider text-transparent sm:text-4xl xl:text-[2.65rem]">
+            TRUST ME,
+            <br />
+            I&apos;LL MAKE YOU RICH
           </h1>
 
-          <div className="relative -my-2 flex items-center justify-center sm:-my-3">
+          <div className="relative -my-2 flex items-center justify-center sm:-my-2.5">
             <img
               src={mascotHero}
-              alt="Agentic Society mascot sitting on a pile of money"
-              width={296}
-              height={296}
+              alt="Trust me, I'll make you rich mascot sitting on a pile of money"
+              width={256}
+              height={256}
               fetchPriority="high"
               decoding="async"
-              className="mx-mascot-blend pointer-events-none h-[244px] w-[244px] select-none object-contain sm:h-[296px] sm:w-[296px]"
+              className="mx-mascot-blend pointer-events-none h-[216px] w-[216px] select-none object-contain sm:h-[252px] sm:w-[252px]"
             />
           </div>
 
-          <p className="font-mono-code relative max-w-[540px] text-xs leading-relaxed tracking-[0.02em] text-emerald-100/80 sm:text-[13.5px]">
-            Design your negotiation strategy. Outsmart rival AI agents and survive the financial
-            arena.
+          <p className="font-mono-code relative max-w-[540px] text-xs leading-relaxed tracking-[0.02em] text-emerald-100/85 sm:text-[13.5px]">
+            Design your negotiation strategy. Outsmart rival agents and survive the financial arena.
+          </p>
+
+          <p className="font-mono-code relative mt-2 text-[11.5px] text-[var(--mx-text-muted)]">
+            If you are new to this world, you should check{" "}
+            <button
+              type="button"
+              onClick={onOpenRules}
+              className="font-semibold text-emerald-300 underline decoration-emerald-400/50 underline-offset-4 transition-colors hover:text-emerald-200 hover:decoration-emerald-300"
+            >
+              HOW IT WORKS
+            </button>
+            .
           </p>
 
           <div className="relative mt-4">

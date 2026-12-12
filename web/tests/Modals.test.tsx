@@ -272,7 +272,7 @@ describe("RulesModal & ArenaFlowAnimation", () => {
       <RulesModal open={true} arenaInfo={null} promptPreview={samplePreview} onClose={vi.fn()} />,
     );
 
-    expect(screen.getByText(/HOW AGENTIC SOCIETY WORKS/i)).toBeInTheDocument();
+    expect(screen.getByText(/HOW IT WORKS — TRUST ME, I'LL MAKE YOU RICH/i)).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /^OVERVIEW$/i })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /^RULES$/i })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /^WHAT THE AGENT SEES$/i })).toBeInTheDocument();
