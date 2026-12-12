@@ -151,6 +151,7 @@ export interface TournamentParticipantSummary {
   version_number: number;
   initial_balance: string;
   final_balance: string | null;
+  pre_elimination_balance?: string | null;
   final_rank: number | null;
   eliminated: boolean;
   idle_decay_amount: string | null;
