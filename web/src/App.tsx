@@ -337,7 +337,7 @@ export function App() {
         <div
           role="tablist"
           aria-label="Arena workspace"
-          className="flex items-center gap-2 border-b border-white/[0.07] px-4 pt-1.5"
+          className="flex items-center gap-2 border-b border-white/[0.07] bg-white/[0.015] px-4 pt-1"
         >
           <button
             id="tab-tournaments"
@@ -345,7 +345,7 @@ export function App() {
             role="tab"
             aria-selected={urlState.tab === "tournaments"}
             onClick={() => handleSelectTab("tournaments")}
-            className="mx-tab px-4 py-2.5 text-xs font-semibold uppercase tracking-wider"
+            className="mx-tab px-4 py-3 text-xs font-semibold uppercase tracking-wider sm:text-[13px]"
           >
             TOURNAMENTS ({tournaments.length})
           </button>
@@ -355,7 +355,7 @@ export function App() {
             role="tab"
             aria-selected={urlState.tab === "agents"}
             onClick={() => handleSelectTab("agents")}
-            className="mx-tab px-4 py-2.5 text-xs font-semibold uppercase tracking-wider"
+            className="mx-tab px-4 py-3 text-xs font-semibold uppercase tracking-wider sm:text-[13px]"
           >
             AGENTS ({agents.length})
           </button>
