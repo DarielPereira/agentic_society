@@ -6,6 +6,7 @@ import type {
   AgentTier,
   UserPublic,
 } from "../api/types";
+import { compileStrategyPrompt } from "../lib/strategyTemplates";
 import { AgentIcon } from "./AgentIcon";
 
 type TierFilter = "all" | AgentTier | "mine";
@@ -104,7 +105,14 @@ export function AgentsTab({
     setMutationError(null);
     setBusyMutation(true);
     try {
-      await onSaveVersion(selectedDetail.id, draftPrompt.trim());
+      const compiled = compileStrategyPrompt(draftPrompt);
+      if (!compiled) {
+        setMutationError(
+          'Strategy prompt must include instructions outside "//" comment lines.',
+        );
+        return;
+      }
+      await onSaveVersion(selectedDetail.id, compiled);
       setEditing(false);
     } catch (err) {
       setMutationError(err instanceof Error ? err.message : "Failed to save prompt version.");
@@ -129,7 +137,7 @@ export function AgentsTab({
     }
   }
 
-  const draftLen = draftPrompt.trim().length;
+  const draftLen = compileStrategyPrompt(draftPrompt).length;
   const draftOverLimit = draftLen > maxPromptChars;
 
   return (

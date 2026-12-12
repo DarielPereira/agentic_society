@@ -1,5 +1,10 @@
 import { type FormEvent, useState } from "react";
 import type { IconInfo, UserPublic } from "../api/types";
+import {
+  STRATEGY_TEMPLATES,
+  compileStrategyPrompt,
+  hasStrategyComments,
+} from "../lib/strategyTemplates";
 import { AgentIcon } from "./AgentIcon";
 import { MatrixDialog } from "./MatrixDialog";
 
@@ -26,6 +31,7 @@ export function CreateAgentModal({
 }: CreateAgentModalProps) {
   const [name, setName] = useState("");
   const [selectedIcon, setSelectedIcon] = useState<string>(icons[0]?.id ?? "byte_viper");
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [prompt, setPrompt] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,15 +40,30 @@ export function CreateAgentModal({
     ? selectedIcon
     : (icons[0]?.id ?? "byte_viper");
 
-  const promptLen = prompt.trim().length;
-  const overLimit = promptLen > maxPromptChars;
+  const compiledPrompt = compileStrategyPrompt(prompt);
+  const compiledLen = compiledPrompt.length;
+  const hasComments = hasStrategyComments(prompt);
+  const commentsOnly = prompt.trim().length > 0 && compiledLen === 0;
+  const overLimit = compiledLen > maxPromptChars;
   const atRegisteredCap = user !== null && user.active_agent_count >= user.max_active_agents;
+
+  function applyTemplate(templateId: string, content: string) {
+    setSelectedTemplateId(templateId);
+    setPrompt(content);
+    setError(null);
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+    if (!compiledPrompt) {
+      setError(
+        'Strategy prompt must include instructions outside "//" comment lines (comments are removed when compiling).',
+      );
+      return;
+    }
     if (overLimit) {
-      setError(`Strategy prompt exceeds ${maxPromptChars} characters.`);
+      setError(`Compiled strategy prompt exceeds ${maxPromptChars} characters.`);
       return;
     }
     setSubmitting(true);
@@ -50,10 +71,11 @@ export function CreateAgentModal({
       await onSubmit({
         name: name.trim(),
         icon_id: effectiveIcon,
-        strategy_prompt: prompt.trim(),
+        strategy_prompt: compiledPrompt,
       });
       setName("");
       setPrompt("");
+      setSelectedTemplateId(null);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to deploy agent.");
@@ -115,31 +137,100 @@ export function CreateAgentModal({
           </div>
         </fieldset>
 
+        {/* Stylish Strategy Template Picker */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono-code text-xs uppercase text-[var(--mx-text-muted)]">
+              Prefill From Strategy Template (optional)
+            </span>
+            {prompt.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setPrompt("");
+                  setSelectedTemplateId(null);
+                  setError(null);
+                }}
+                className="font-mono-code text-[10.5px] text-[var(--mx-text-muted)] transition-colors hover:text-emerald-300"
+              >
+                CLEAR
+              </button>
+            ) : null}
+          </div>
+
+          <div
+            role="group"
+            aria-label="Strategy templates"
+            className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+          >
+            {STRATEGY_TEMPLATES.map((tpl) => {
+              const active = selectedTemplateId === tpl.id;
+              return (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => applyTemplate(tpl.id, tpl.content)}
+                  className={`flex flex-col items-start rounded-sm px-2.5 py-2 text-left ring-1 transition-all ${
+                    active
+                      ? tpl.activeClass
+                      : "bg-white/[0.025] ring-white/[0.08] hover:bg-white/[0.06] hover:ring-white/[0.18]"
+                  }`}
+                >
+                  <span
+                    className={`font-mono-code text-[9px] font-bold tracking-wider ${tpl.accentClass}`}
+                  >
+                    {tpl.badge}
+                  </span>
+                  <span className="mt-0.5 font-mono-code text-xs font-semibold text-white">
+                    {tpl.label}
+                  </span>
+                  <span className="mt-0.5 line-clamp-2 text-[10.5px] leading-snug text-[var(--mx-text-muted)]">
+                    {tpl.summary}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <div>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <label
               htmlFor="agent-prompt"
               className="font-mono-code text-xs uppercase text-[var(--mx-text-muted)]"
             >
               Strategy Prompt
             </label>
-            <span
-              className={`font-mono-code text-[11px] tabular-nums ${
-                overLimit ? "font-bold text-red-400" : "text-[var(--mx-text-muted)]"
-              }`}
-            >
-              {promptLen} / {maxPromptChars}
-            </span>
+            <div className="flex items-center gap-2 font-mono-code text-[11px] tabular-nums">
+              {hasComments ? (
+                <span className="text-[10px] text-cyan-300/85">
+                  // comments stripped on compile
+                </span>
+              ) : null}
+              <span
+                className={
+                  overLimit ? "font-bold text-red-400" : "text-[var(--mx-text-muted)]"
+                }
+              >
+                {compiledLen} / {maxPromptChars}
+              </span>
+            </div>
           </div>
           <textarea
             id="agent-prompt"
             required
-            rows={6}
+            rows={8}
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Describe how your agent negotiates, probes for the hidden Doubler, forms alliances, bluffs, or handles final-step commitments..."
-            className="mt-1.5 w-full rounded-sm bg-black/40 px-3 py-2 font-mono-code text-xs leading-relaxed text-[var(--mx-text)] ring-1 ring-white/[0.12] placeholder:text-[var(--mx-text-muted)]/50 focus:ring-emerald-400/60 focus:outline-none"
+            placeholder="Pick a template above or write your own strategy freely. Lines starting with // are treated as guidance comments and stripped when compiling..."
+            className="mx-scroll mt-1.5 w-full rounded-sm bg-black/40 px-3 py-2 font-mono-code text-xs leading-relaxed text-[var(--mx-text)] ring-1 ring-white/[0.12] placeholder:text-[var(--mx-text-muted)]/50 focus:ring-emerald-400/60 focus:outline-none"
           />
+          {commentsOnly ? (
+            <p className="mt-1 font-mono-code text-[11px] text-amber-300/90">
+              Add your strategy instructions outside the // guidance comments before deploying.
+            </p>
+          ) : null}
         </div>
 
         {user ? (
