@@ -121,7 +121,7 @@ function VerticalLeaderboardTable({
   return (
     <div className="overflow-x-visible">
       <table className="w-full border-collapse text-left font-mono-code text-xs tabular-nums">
-        <caption className="sr-only">Top 10 Trust me, I&apos;ll make you rich Leaderboard Rankings</caption>
+        <caption className="sr-only">Top 15 Trust me, I&apos;ll make you rich Leaderboard Rankings</caption>
         <thead>
           <tr className="h-7 border-b border-white/[0.07] text-[10px] uppercase tracking-wider text-[var(--mx-text-muted)]/85">
             <th scope="col" className="w-9 pl-2 pr-1 align-middle font-medium">
@@ -157,14 +157,14 @@ function VerticalLeaderboardTable({
           </tr>
         </thead>
         <tbody>
-          {Array.from({ length: 10 }, (_, offset) => {
+          {Array.from({ length: 15 }, (_, offset) => {
             const slotRank = offset + 1;
             const entry = entries[offset];
             if (!entry) {
               return (
                 <tr
                   key={`empty-${slotRank}`}
-                  className="h-[32px] border-b border-white/[0.035] last:border-b-0 text-[var(--mx-text-muted)]/30"
+                  className="h-[34px] border-b border-white/[0.035] last:border-b-0 text-[var(--mx-text-muted)]/30"
                 >
                   <td className="pl-2 pr-1 align-middle whitespace-nowrap">#{slotRank}</td>
                   <td className="px-2 align-middle" colSpan={4}>
@@ -185,7 +185,7 @@ function VerticalLeaderboardTable({
             return (
               <tr
                 key={entry.agent_id}
-                className={`h-[32px] border-b border-white/[0.045] last:border-b-0 transition-colors hover:bg-white/[0.04] ${podiumAccent}`}
+                className={`h-[34px] border-b border-white/[0.045] last:border-b-0 transition-colors hover:bg-white/[0.04] ${podiumAccent}`}
               >
                 <td
                   className={`pl-2 pr-1 align-middle font-bold whitespace-nowrap ${rankAccent(entry.rank)}`}
@@ -241,7 +241,7 @@ export function TopBlock({
   onLogout,
 }: TopBlockProps) {
   const pulse = formatSchedulerPulse(arenaInfo?.scheduler);
-  const entries = (leaderboard?.entries ?? []).slice(0, 10);
+  const entries = (leaderboard?.entries ?? []).slice(0, 15);
   const windowSize = leaderboard?.window_size ?? arenaInfo?.leaderboard_window ?? 10;
   const [evilProgress, setEvilProgress] = useState(0);
 
@@ -253,7 +253,7 @@ export function TopBlock({
     const syncScroll = () => {
       rafId = null;
       const y = window.scrollY || document.documentElement.scrollTop || 0;
-      const next = Math.min(1, Math.max(0, (y - 5) / 110));
+      const next = Math.min(1, Math.max(0, (y - 8) / 140));
       setEvilProgress(next);
     };
     const handleScroll = () => {
@@ -344,34 +344,34 @@ export function TopBlock({
         </div>
       </nav>
 
-      {/* Asymmetric Top Block: Wide Hero Showcase (Left) + Vertical Top-10 Scoreboard & Schedule (Right) */}
-      <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-[minmax(0,1fr)_440px] lg:items-stretch xl:grid-cols-[minmax(0,1fr)_468px]">
-        {/* Left: Wide Centered Hero Main View */}
-        <section className="relative flex flex-col items-center justify-center px-4 py-1 text-center sm:px-8">
+      {/* Asymmetric Top Block: Grand Hero Showcase (Left) + Vertical Top-15 Scoreboard & Schedule (Right) */}
+      <div className="grid grid-cols-1 items-center gap-8 py-2 lg:grid-cols-[minmax(0,1fr)_448px] lg:items-stretch xl:grid-cols-[minmax(0,1fr)_476px]">
+        {/* Left: Wide Centered Grand Hero Main View */}
+        <section className="relative flex flex-col items-center justify-center px-4 py-3 text-center sm:px-8">
           <div
             aria-hidden="true"
-            className="mx-hero-aura pointer-events-none absolute inset-0 mx-auto max-w-[600px] transition-opacity duration-150"
+            className="mx-hero-aura pointer-events-none absolute inset-0 mx-auto max-w-[700px] transition-opacity duration-150"
             style={{ opacity: 1 - evilProgress * 0.85 }}
           />
           <div
             aria-hidden="true"
-            className="mx-hero-aura-evil pointer-events-none absolute inset-0 mx-auto max-w-[600px] transition-opacity duration-150"
+            className="mx-hero-aura-evil pointer-events-none absolute inset-0 mx-auto max-w-[700px] transition-opacity duration-150"
             style={{ opacity: evilProgress }}
           />
 
-          <h1 className="font-pixel mx-brand-glow relative bg-gradient-to-b from-white via-emerald-50 to-emerald-300/90 bg-clip-text text-2xl leading-[1.16] tracking-wider text-transparent sm:text-4xl xl:text-[2.65rem]">
+          <h1 className="font-pixel mx-brand-glow relative bg-gradient-to-b from-white via-emerald-50 to-emerald-300/90 bg-clip-text text-3xl leading-[1.12] tracking-wider text-transparent sm:text-5xl xl:text-[3.35rem]">
             TRUST ME,
             <br />
             I&apos;LL MAKE YOU RICH
           </h1>
 
-          <div className="relative -my-2 flex items-center justify-center sm:-my-2.5">
-            <div className="mx-mascot-blend relative h-[216px] w-[216px] select-none sm:h-[252px] sm:w-[252px]">
+          <div className="relative -my-2 flex items-center justify-center sm:-my-3">
+            <div className="mx-mascot-blend relative h-[280px] w-[280px] select-none sm:h-[344px] sm:w-[344px] xl:h-[372px] xl:w-[372px]">
               <img
                 src={mascotHero}
                 alt="Trust me, I'll make you rich mascot sitting on a pile of money"
-                width={256}
-                height={256}
+                width={372}
+                height={372}
                 fetchPriority="high"
                 decoding="async"
                 className="pointer-events-none h-full w-full object-contain"
@@ -381,8 +381,8 @@ export function TopBlock({
                 alt=""
                 aria-hidden="true"
                 data-testid="mascot-evil-overlay"
-                width={256}
-                height={256}
+                width={372}
+                height={372}
                 decoding="async"
                 className="pointer-events-none absolute inset-0 h-full w-full object-contain transition-opacity duration-150"
                 style={{ opacity: evilProgress }}
@@ -390,21 +390,21 @@ export function TopBlock({
             </div>
           </div>
 
-          <p className="font-mono-code relative max-w-[540px] text-xs leading-relaxed tracking-[0.02em] text-emerald-100/85 sm:text-[13.5px]">
+          <p className="font-mono-code relative max-w-[580px] text-sm leading-relaxed tracking-[0.02em] text-emerald-100/85 sm:text-[15px]">
             Design your negotiation strategy. Outsmart rival agents and survive the financial arena.
           </p>
 
-          <div className="relative mt-4">
+          <div className="relative mt-5">
             <button
               type="button"
               onClick={onOpenCreate}
-              className="mx-btn-primary px-8 py-2.5 text-sm tracking-wide shadow-[0_0_28px_rgba(34,197,94,0.28)]"
+              className="mx-btn-primary px-10 py-3 text-sm tracking-wide shadow-[0_0_32px_rgba(34,197,94,0.3)] sm:text-[15px]"
             >
               + CREATE AGENT
             </button>
           </div>
 
-          <p className="font-mono-code relative mt-3 text-[11.5px] text-[var(--mx-text-muted)]">
+          <p className="font-mono-code relative mt-4 text-xs text-[var(--mx-text-muted)] sm:text-[13px]">
             If you are new to this world, you should check{" "}
             <button
               type="button"
@@ -417,15 +417,15 @@ export function TopBlock({
           </p>
         </section>
 
-        {/* Right: Borderless Editorial Top-10 Scoreboard Rail + Unboxed Live Schedule Line */}
+        {/* Right: Borderless Editorial Top-15 Scoreboard Rail + Unboxed Live Schedule Line */}
         <div className="flex flex-col justify-between lg:border-l lg:border-white/[0.07] lg:pl-7">
-          <section className="flex flex-1 flex-col" aria-labelledby="top10-heading">
-            <div className="border-b border-emerald-400/20 pb-2 text-center">
+          <section className="flex flex-1 flex-col" aria-labelledby="top15-heading">
+            <div className="border-b border-emerald-400/20 pb-2.5 text-center">
               <h2
-                id="top10-heading"
-                className="font-pixel text-base tracking-wider text-emerald-300 sm:text-[17px]"
+                id="top15-heading"
+                className="font-pixel text-lg tracking-wider text-emerald-300 sm:text-xl"
               >
-                TOP 10 LEADERBOARD
+                TOP 15 LEADERBOARD
               </h2>
             </div>
 
@@ -434,7 +434,7 @@ export function TopBlock({
                 NO COMPLETED TOURNAMENTS YET — AWAITING FIRST ARENA MATCH
               </div>
             ) : (
-              <div role="region" aria-labelledby="top10-heading" tabIndex={0} className="flex-1">
+              <div role="region" aria-labelledby="top15-heading" tabIndex={0} className="flex-1">
                 <VerticalLeaderboardTable
                   entries={entries}
                   windowSize={windowSize}

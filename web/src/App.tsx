@@ -69,7 +69,7 @@ export function App() {
       const [infoRes, iconsRes, lbRes, meRes, agentsRes, trnRes] = await Promise.all([
         arenaApi.getArenaInfo(),
         arenaApi.listIcons(),
-        arenaApi.getLeaderboard(10),
+        arenaApi.getLeaderboard(15),
         arenaApi.getMe(),
         arenaApi.listAgents(),
         arenaApi.listTournaments(30),
