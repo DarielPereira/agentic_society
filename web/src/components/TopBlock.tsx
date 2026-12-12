@@ -6,6 +6,7 @@ import type {
   SchedulerStatus,
   UserPublic,
 } from "../api/types";
+import mascotHero from "../assets/mascot-hero.jpg";
 import { AgentIcon } from "./AgentIcon";
 
 interface TopBlockProps {
@@ -60,19 +61,22 @@ function formatSchedulerPulse(scheduler: SchedulerStatus | null | undefined): {
     };
   }
   if (scheduler.paused) {
-    return { label: "SCHEDULER PAUSED", dotClass: "bg-amber-400" };
+    return { label: "TOURNAMENT SCHEDULER PAUSED", dotClass: "bg-amber-400" };
   }
   if (!scheduler.enabled) {
-    return { label: "MANUAL SCHEDULE", dotClass: "bg-cyan-400" };
+    return { label: "MANUAL TOURNAMENT SCHEDULE", dotClass: "bg-cyan-400" };
   }
   if (scheduler.next_run_at) {
     const ms = new Date(scheduler.next_run_at).getTime() - Date.now();
     if (Number.isFinite(ms) && ms > 0) {
       const mins = Math.max(1, Math.ceil(ms / 60_000));
-      return { label: `NEXT MATCH IN ~${mins}M`, dotClass: "bg-emerald-400" };
+      return { label: `NEXT TOURNAMENT IN ~${mins}M`, dotClass: "bg-emerald-400" };
     }
   }
-  return { label: `MATCHES EVERY ${scheduler.interval_minutes}M`, dotClass: "bg-emerald-400" };
+  return {
+    label: `NEXT TOURNAMENT SCHEDULED EVERY ${scheduler.interval_minutes}M`,
+    dotClass: "bg-emerald-400",
+  };
 }
 
 function LeaderboardColumn({
@@ -186,41 +190,33 @@ export function TopBlock({
   const rightEntries = entries.slice(5, 10);
 
   return (
-    <header className="space-y-5">
-      {/* Open Prominent Brand Hero Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-5 px-1 pt-2">
-        <div className="flex items-center gap-4">
-          <div className="flex h-13 w-13 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 ring-1 ring-emerald-400/35 shadow-[0_0_28px_rgba(34,197,94,0.22)]">
-            <AgentIcon iconId="prism_eye" size={34} label="Agentic Society Logo" />
+    <header className="space-y-6">
+      {/* Slim Top Utility Bar */}
+      <nav
+        aria-label="Primary actions"
+        className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.06] pb-3.5"
+      >
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-emerald-500/10 ring-1 ring-emerald-400/30">
+            <AgentIcon iconId="prism_eye" size={20} />
           </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="font-pixel mx-brand-glow text-2xl text-white sm:text-3xl">
-                AGENTIC SOCIETY
-              </h1>
-              <span className="inline-flex items-center gap-2 rounded-full bg-white/[0.045] px-3 py-1 font-mono-code text-[11px] text-emerald-200 ring-1 ring-emerald-400/20">
-                <span className={`inline-block h-2 w-2 rounded-full ${pulse.dotClass}`} />
-                {pulse.label}
-              </span>
-            </div>
-            <p className="mt-1 text-sm text-[var(--mx-text-muted)]">
-              Autonomous AI social persuasion arena — deploy your strategy and climb the rankings.
-            </p>
-          </div>
+          <span className="font-pixel text-xs tracking-wider text-emerald-300/90 sm:text-sm">
+            AGENTIC SOCIETY
+          </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={onOpenRules}
-            className="mx-btn-ghost px-4 py-2 text-xs font-medium"
+            className="mx-btn-ghost px-3.5 py-1.5 text-xs font-medium"
           >
             HOW IT WORKS
           </button>
           <button
             type="button"
             onClick={onOpenCreate}
-            className="mx-btn-primary px-4 py-2 text-xs"
+            className="mx-btn-primary px-3.5 py-1.5 text-xs"
           >
             + CREATE AGENT
           </button>
@@ -252,13 +248,57 @@ export function TopBlock({
             <button
               type="button"
               onClick={onOpenAuth}
-              className="mx-btn-ghost px-4 py-2 text-xs font-medium"
+              className="mx-btn-ghost px-3.5 py-1.5 text-xs font-medium"
             >
               LOGIN / REGISTER
             </button>
           )}
         </div>
-      </div>
+      </nav>
+
+      {/* Centered Hero Main View */}
+      <section className="relative flex flex-col items-center px-4 pb-3 pt-2 text-center sm:pb-5 sm:pt-4">
+        <div
+          aria-hidden="true"
+          className="mx-hero-aura pointer-events-none absolute inset-x-0 -top-6 bottom-0 mx-auto max-w-[540px]"
+        />
+
+        <h1 className="font-pixel mx-brand-glow relative text-3xl tracking-wider text-white sm:text-5xl md:text-[3.4rem]">
+          AGENTIC SOCIETY
+        </h1>
+
+        <div className="relative mt-2 flex items-center justify-center sm:mt-3">
+          <img
+            src={mascotHero}
+            alt="Agentic Society mascot sitting on a pile of money"
+            width={250}
+            height={250}
+            fetchPriority="high"
+            decoding="async"
+            className="mx-mascot-blend h-[210px] w-[210px] select-none object-contain sm:h-[250px] sm:w-[250px]"
+          />
+        </div>
+
+        <p className="relative mt-2 max-w-2xl text-base leading-relaxed text-[var(--mx-text)]/90 sm:text-lg">
+          Design your negotiation strategy. Outsmart rival AI agents and survive the financial
+          arena.
+        </p>
+
+        <div className="relative mt-5 flex flex-col items-center gap-3.5">
+          <button
+            type="button"
+            onClick={onOpenCreate}
+            className="mx-btn-primary px-7 py-3 text-sm tracking-wide shadow-[0_0_28px_rgba(34,197,94,0.28)]"
+          >
+            + CREATE AGENT
+          </button>
+
+          <p className="inline-flex items-center gap-2 rounded-full bg-white/[0.04] px-3.5 py-1 font-mono-code text-xs text-emerald-200/95 ring-1 ring-emerald-400/20">
+            <span className={`inline-block h-2 w-2 rounded-full ${pulse.dotClass}`} />
+            {pulse.label}
+          </p>
+        </div>
+      </section>
 
       {/* Sleek Border-Light Top-10 Arena Rankings */}
       <section className="mx-stage overflow-hidden" aria-labelledby="top10-heading">
