@@ -337,7 +337,7 @@ export function App() {
         <div
           role="tablist"
           aria-label="Arena workspace"
-          className="flex items-center justify-center gap-8 border-b border-white/[0.08] sm:gap-14"
+          className="flex items-center justify-center gap-14 border-b border-white/[0.08] sm:gap-24 md:gap-32"
         >
           <button
             id="tab-tournaments"
