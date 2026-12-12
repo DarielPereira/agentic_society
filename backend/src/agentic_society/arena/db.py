@@ -297,7 +297,7 @@ class ArenaDatabase:
         return inserted
 
     def seed_developer_account(self, username: str, password_hash: str) -> bool:
-        """Idempotently create or promote a local developer account."""
+        """Idempotently create or update a local developer bootstrap account."""
         clean_username = username.strip()
         if not clean_username:
             return False
@@ -305,15 +305,14 @@ class ArenaDatabase:
         now = utc_now_iso()
         with self.transaction() as conn:
             existing = conn.execute(
-                "SELECT id, is_developer FROM users WHERE username = ?",
+                "SELECT id FROM users WHERE username = ?",
                 (clean_username,),
             ).fetchone()
             if existing is not None:
-                if existing["is_developer"] != 1:
-                    conn.execute(
-                        "UPDATE users SET is_developer = 1 WHERE id = ?",
-                        (existing["id"],),
-                    )
+                conn.execute(
+                    "UPDATE users SET is_developer = 1, password_hash = ? WHERE id = ?",
+                    (password_hash, existing["id"]),
+                )
                 return False
 
             user_id = f"usr_{uuid.uuid4().hex[:12]}"
