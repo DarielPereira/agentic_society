@@ -133,7 +133,8 @@ def test_seed_developer_account_is_idempotent(tmp_path: Path) -> None:
     assert created_second is False
 
     with db.read_connection() as conn:
-        rows = conn.execute("SELECT username, is_developer FROM users").fetchall()
+        rows = conn.execute("SELECT username, password_hash, is_developer FROM users").fetchall()
     assert len(rows) == 1
     assert rows[0]["username"] == "dev_admin"
+    assert rows[0]["password_hash"] == "hashed_pw_2"
     assert rows[0]["is_developer"] == 1
