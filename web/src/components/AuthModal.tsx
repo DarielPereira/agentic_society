@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { MatrixDialog } from "./MatrixDialog";
 
 interface AuthModalProps {
@@ -14,6 +14,15 @@ export function AuthModal({ open, onClose, onLogin, onRegister }: AuthModalProps
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setMode("login");
+      setUsername("");
+      setPassword("");
+      setError(null);
+    }
+  }, [open]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

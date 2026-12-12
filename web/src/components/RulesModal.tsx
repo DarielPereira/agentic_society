@@ -313,6 +313,7 @@ export function RulesModal({
   useEffect(() => {
     if (open) {
       setModalTab("overview");
+      setContextView("regular");
     }
   }, [open]);
 

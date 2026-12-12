@@ -17,7 +17,7 @@ describe("AuthModal", () => {
     const onLogin = vi.fn().mockRejectedValueOnce(new Error("Invalid username or password."));
     const onRegister = vi.fn();
 
-    render(
+    const { rerender } = render(
       <AuthModal
         open={true}
         onClose={vi.fn()}
@@ -33,6 +33,19 @@ describe("AuthModal", () => {
     await waitFor(() => {
       expect(screen.getByText("Invalid username or password.")).toBeInTheDocument();
     });
+
+    // Closing and reopening clears memorized inputs, mode, and error
+    fireEvent.click(screen.getByRole("button", { name: /CREATE ACCOUNT/i }));
+    rerender(
+      <AuthModal open={false} onClose={vi.fn()} onLogin={onLogin} onRegister={onRegister} />,
+    );
+    rerender(
+      <AuthModal open={true} onClose={vi.fn()} onLogin={onLogin} onRegister={onRegister} />,
+    );
+    expect((screen.getByLabelText(/username/i) as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText(/password/i) as HTMLInputElement).value).toBe("");
+    expect(screen.queryByText("Invalid username or password.")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^LOGIN$/i })).toBeInTheDocument();
   });
 });
 
@@ -101,7 +114,7 @@ describe("CreateAgentModal", () => {
 
   it("prefills Free Creation and full persona templates and strips // comments when compiling", async () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
-    render(
+    const { rerender } = render(
       <CreateAgentModal
         open={true}
         user={null}
@@ -113,6 +126,14 @@ describe("CreateAgentModal", () => {
     );
 
     const promptInput = screen.getByLabelText(/strategy prompt/i) as HTMLTextAreaElement;
+
+    // 0. No template is preselected on initial open
+    expect(promptInput.value).toBe("");
+    for (const btn of screen
+      .getByRole("group", { name: /strategy templates/i })
+      .querySelectorAll("button")) {
+      expect(btn).toHaveAttribute("aria-pressed", "false");
+    }
 
     // 1. Free Creation template prefills guidance comments only -> compiled count is 0 and submit is rejected
     fireEvent.click(screen.getByRole("button", { name: /Free Creation/i }));
@@ -126,10 +147,45 @@ describe("CreateAgentModal", () => {
     expect(onSubmit).not.toHaveBeenCalled();
     expect(screen.getByRole("alert")).toHaveTextContent(/comment lines/i);
 
+    // Closing and reopening clears memorized name, prompt, error, and template selection
+    rerender(
+      <CreateAgentModal
+        open={false}
+        user={null}
+        icons={ICONS}
+        maxPromptChars={2000}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />,
+    );
+    rerender(
+      <CreateAgentModal
+        open={true}
+        user={null}
+        icons={ICONS}
+        maxPromptChars={2000}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />,
+    );
+    expect((screen.getByLabelText(/agent name/i) as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText(/strategy prompt/i) as HTMLTextAreaElement).value).toBe("");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    for (const btn of screen
+      .getByRole("group", { name: /strategy templates/i })
+      .querySelectorAll("button")) {
+      expect(btn).toHaveAttribute("aria-pressed", "false");
+    }
+
     // 2. Selecting a full behavioral template prefills guidance comments + strategy, strips comments on submit
+    fireEvent.change(screen.getByLabelText(/agent name/i), { target: { value: "Shark Bot" } });
     fireEvent.click(screen.getByRole("button", { name: /Ruthless Shark/i }));
-    expect(promptInput.value).toContain("# Strategy: Ruthless Shark");
-    expect(promptInput.value).toContain('Lines starting with "//" are automatically removed');
+    expect((screen.getByLabelText(/strategy prompt/i) as HTMLTextAreaElement).value).toContain(
+      "# Strategy: Ruthless Shark",
+    );
+    expect((screen.getByLabelText(/strategy prompt/i) as HTMLTextAreaElement).value).toContain(
+      'Lines starting with "//" are automatically removed',
+    );
 
     fireEvent.click(screen.getByRole("button", { name: /DEPLOY AGENT/i }));
     await waitFor(() => {
