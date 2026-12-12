@@ -13,10 +13,13 @@ import type {
   TournamentStatus,
   UserPublic,
 } from "../api/types";
+import { buildParticipantColorMap } from "../lib/agentColors";
 import { AgentIcon } from "./AgentIcon";
+import { BalanceHistoryChart } from "./BalanceHistoryChart";
 import { BeliefGraphViewer } from "./BeliefGraphViewer";
 
 type FeedFilter = "all" | "completed" | "running";
+type OverviewView = "scoreboard" | "chart";
 
 interface TournamentsTabProps {
   tournaments: TournamentListItem[];
@@ -78,17 +81,20 @@ function standingsRankAccent(rank: number | null): string {
 function StepTimelineCard({
   step,
   participantsById,
+  colorByAgentId,
   focalPovAgentId,
   expanded,
   onToggle,
 }: {
   step: ReplayStep;
   participantsById: Map<string, TournamentParticipantSummary>;
+  colorByAgentId: Map<string, string>;
   focalPovAgentId: string | null;
   expanded: boolean;
   onToggle: () => void;
 }) {
   const speaker = participantsById.get(step.speaker_agent_id);
+  const speakerColor = colorByAgentId.get(step.speaker_agent_id);
   const isFocalSpeaker = focalPovAgentId !== null && step.speaker_agent_id === focalPovAgentId;
   const hasBonus = step.minted_bonus !== null && Number(step.minted_bonus) > 0;
 
@@ -96,14 +102,21 @@ function StepTimelineCard({
     <article className="border-b border-white/[0.06] last:border-b-0">
       <div
         className={`border-l-2 transition-colors ${
-          isFocalSpeaker
-            ? expanded
-              ? "border-emerald-400/80 bg-emerald-500/[0.025]"
-              : "border-emerald-400/55 hover:bg-white/[0.025]"
-            : expanded
-              ? "border-white/[0.24] bg-white/[0.018]"
-              : "border-white/[0.12] hover:bg-white/[0.025]"
+          expanded
+            ? isFocalSpeaker
+              ? "bg-emerald-500/[0.025]"
+              : "bg-white/[0.018]"
+            : "hover:bg-white/[0.025]"
         }`}
+        style={{
+          borderLeftColor: speakerColor
+            ? expanded
+              ? speakerColor
+              : `${speakerColor}99`
+            : isFocalSpeaker
+              ? "rgba(74, 222, 128, 0.7)"
+              : "rgba(255, 255, 255, 0.14)",
+        }}
       >
         {/* Compact Click-to-Expand Summary Row */}
         <button
@@ -124,6 +137,13 @@ function StepTimelineCard({
               <span className="shrink-0 font-mono-code text-[10px] font-bold tracking-wider text-[var(--mx-text-muted)]">
                 STEP {step.step}
               </span>
+              {speakerColor ? (
+                <span
+                  aria-hidden="true"
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: speakerColor }}
+                />
+              ) : null}
               <AgentIcon iconId={speaker?.icon_id ?? "neon_fox"} size={16} className="shrink-0" />
               <span className="truncate font-mono-code text-xs font-bold text-white">
                 {step.speaker_name}
@@ -258,6 +278,7 @@ export function TournamentsTab({
   onSelectAgent,
 }: TournamentsTabProps) {
   const [feedFilter, setFeedFilter] = useState<FeedFilter>("all");
+  const [overviewView, setOverviewView] = useState<OverviewView>("scoreboard");
   const [povReplay, setPovReplay] = useState<TournamentPovReplay | null>(null);
   const [omniReplay, setOmniReplay] = useState<TournamentOmniscientReplay | null>(null);
   const [loadingReplay, setLoadingReplay] = useState(false);
@@ -286,6 +307,11 @@ export function TournamentsTab({
     }
     return map;
   }, [participants]);
+
+  const colorByAgentId = useMemo(
+    () => buildParticipantColorMap(participants),
+    [participants],
+  );
 
   const effectivePov = useMemo(
     () => resolveEffectivePov(participants, selectedPovId, user),
@@ -570,7 +596,85 @@ export function TournamentsTab({
               </div>
             ) : null}
 
-            {/* Borderless Interactive Standings Table (Select POV Directly From Rows) */}
+            {/* Interactive View Switcher: Scoreboard <-> Balance Trajectory Graph */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div
+                role="group"
+                aria-label="Tournament overview display"
+                className="inline-flex items-center rounded-sm bg-white/[0.03] p-0.5 font-mono-code text-[11px] ring-1 ring-white/[0.08]"
+              >
+                <button
+                  type="button"
+                  aria-pressed={overviewView === "scoreboard"}
+                  onClick={() => setOverviewView("scoreboard")}
+                  className={`inline-flex items-center gap-1.5 rounded-xs px-3 py-1 font-semibold tracking-wide transition-colors ${
+                    overviewView === "scoreboard"
+                      ? "bg-emerald-500/20 text-emerald-200 shadow-[0_0_12px_rgba(74,222,128,0.16)]"
+                      : "text-[var(--mx-text-muted)] hover:text-white"
+                  }`}
+                >
+                  <svg
+                    width="12"
+                    height="12"
+                    viewBox="0 0 12 12"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M1.5 2.5h9M1.5 6h9M1.5 9.5h9"
+                      stroke="currentColor"
+                      strokeWidth="1.4"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                  SCOREBOARD
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={overviewView === "chart"}
+                  onClick={() => setOverviewView("chart")}
+                  className={`inline-flex items-center gap-1.5 rounded-xs px-3 py-1 font-semibold tracking-wide transition-colors ${
+                    overviewView === "chart"
+                      ? "bg-emerald-500/20 text-emerald-200 shadow-[0_0_12px_rgba(74,222,128,0.16)]"
+                      : "text-[var(--mx-text-muted)] hover:text-white"
+                  }`}
+                >
+                  <svg
+                    width="12"
+                    height="12"
+                    viewBox="0 0 12 12"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M1.5 9.5 4.2 6.2 6.8 7.6 10.5 2.5"
+                      stroke="currentColor"
+                      strokeWidth="1.4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                  BALANCE GRAPH
+                </button>
+              </div>
+              <span className="font-mono-code text-[10.5px] text-[var(--mx-text-muted)]/75">
+                {overviewView === "scoreboard"
+                  ? "Click any row to inspect POV"
+                  : "Hover chart to scrub · Click an agent to inspect POV"}
+              </span>
+            </div>
+
+            {overviewView === "chart" ? (
+              <BalanceHistoryChart
+                participants={participants}
+                balanceHistory={selectedTournament.balance_history ?? []}
+                colorByAgentId={colorByAgentId}
+                activePovId={effectivePov}
+                tournamentStatus={selectedTournament.status}
+                onSelectPov={(agentId) => onSelectPov(agentId)}
+              />
+            ) : (
+            /* Borderless Interactive Standings Table (Select POV Directly From Rows) */
             <div role="region" aria-label="Tournament standings" tabIndex={0} className="overflow-x-auto">
               <table className="w-full border-collapse text-center font-mono-code text-xs tabular-nums">
                 <caption className="sr-only">
@@ -605,22 +709,20 @@ export function TournamentsTab({
                 <tbody>
                   {participants.map((p) => {
                     const isActivePov = effectivePov === p.agent_id;
-                    const rowAccent = isActivePov
-                      ? p.pov_accessible
-                        ? "shadow-[inset_2px_0_0_#4ade80] bg-gradient-to-r from-emerald-400/[0.11] to-transparent"
-                        : "shadow-[inset_2px_0_0_#f59e0b] bg-gradient-to-r from-amber-400/[0.1] to-transparent"
-                      : p.final_rank === 1
-                        ? "shadow-[inset_2px_0_0_rgba(251,191,36,0.75)] bg-gradient-to-r from-amber-400/[0.05] to-transparent"
-                        : p.final_rank === 2
-                          ? "shadow-[inset_2px_0_0_rgba(34,211,238,0.45)] bg-gradient-to-r from-cyan-400/[0.03] to-transparent"
-                          : p.final_rank === 3
-                            ? "shadow-[inset_2px_0_0_rgba(74,222,128,0.45)] bg-gradient-to-r from-emerald-400/[0.03] to-transparent"
-                            : "";
+                    const agentColor = colorByAgentId.get(p.agent_id) ?? "#4ade80";
                     return (
                       <tr
                         key={p.agent_id}
                         onClick={() => onSelectPov(p.agent_id)}
-                        className={`h-[36px] cursor-pointer border-b border-white/[0.045] last:border-b-0 transition-colors hover:bg-white/[0.045] ${rowAccent}`}
+                        style={{
+                          boxShadow: isActivePov
+                            ? `inset 3px 0 0 ${agentColor}`
+                            : `inset 2px 0 0 ${agentColor}55`,
+                          background: isActivePov
+                            ? `linear-gradient(90deg, ${agentColor}1c 0%, transparent 72%)`
+                            : undefined,
+                        }}
+                        className="h-[36px] cursor-pointer border-b border-white/[0.045] last:border-b-0 transition-colors hover:bg-white/[0.045]"
                       >
                         <td
                           className={`px-2 text-center align-middle font-bold whitespace-nowrap ${standingsRankAccent(p.final_rank)}`}
@@ -643,10 +745,15 @@ export function TournamentsTab({
                             }
                             className={`inline-flex h-5 items-center justify-center gap-2 transition-colors ${
                               isActivePov
-                                ? "text-emerald-200"
+                                ? "text-white"
                                 : "text-[var(--mx-text)] hover:text-emerald-300"
                             }`}
                           >
+                            <span
+                              aria-hidden="true"
+                              className="h-2 w-2 shrink-0 rounded-full"
+                              style={{ backgroundColor: agentColor }}
+                            />
                             <AgentIcon iconId={p.icon_id} size={16} className="shrink-0" />
                             <span className="font-semibold">{p.name}</span>
                             <span className="text-[10px] text-[var(--mx-text-muted)]">
@@ -730,6 +837,7 @@ export function TournamentsTab({
                 </tbody>
               </table>
             </div>
+            )}
 
             {/* POV Replay Body: Classified Gate / Loading / Error / Scrubber + Timeline + Belief Graph */}
             {replayForbidden ? (
@@ -796,10 +904,15 @@ export function TournamentsTab({
                             : active
                               ? "text-violet-200"
                               : "text-violet-300/90";
+                      const opponentId =
+                        enc.opener_agent_id === effectivePov
+                          ? enc.responder_agent_id
+                          : enc.opener_agent_id;
                       const opponentName =
                         enc.opener_agent_id === effectivePov
                           ? enc.responder_name
                           : enc.opener_name;
+                      const opponentColor = colorByAgentId.get(opponentId);
                       const fullTitle = isOmniscient
                         ? `Round ${enc.round_num}, Encounter ${enc.encounter_num}: ${enc.opener_name} vs ${enc.responder_name}`
                         : `Round ${enc.round_num}, Encounter ${enc.encounter_num}: vs ${opponentName}`;
@@ -830,16 +943,25 @@ export function TournamentsTab({
                               {enc.opener_name.slice(0, 5)}×{enc.responder_name.slice(0, 5)}
                             </span>
                           ) : (
-                            <span className="mt-0.5 max-w-[84px] truncate text-[10.5px] leading-tight">
-                              <span className="text-[var(--mx-text-muted)]/70">vs </span>
-                              <span
-                                className={
-                                  active
-                                    ? "font-semibold text-emerald-200"
-                                    : "text-[var(--mx-text)]/90"
-                                }
-                              >
-                                {opponentName}
+                            <span className="mt-0.5 inline-flex max-w-[92px] items-center gap-1 truncate text-[10.5px] leading-tight">
+                              {opponentColor ? (
+                                <span
+                                  aria-hidden="true"
+                                  className="h-1.5 w-1.5 shrink-0 rounded-full"
+                                  style={{ backgroundColor: opponentColor }}
+                                />
+                              ) : null}
+                              <span className="truncate">
+                                <span className="text-[var(--mx-text-muted)]/70">vs </span>
+                                <span
+                                  className={
+                                    active
+                                      ? "font-semibold text-emerald-200"
+                                      : "text-[var(--mx-text)]/90"
+                                  }
+                                >
+                                  {opponentName}
+                                </span>
                               </span>
                             </span>
                           )}
@@ -926,6 +1048,7 @@ export function TournamentsTab({
                               key={`${currentEncounter.round_num}-${currentEncounter.encounter_num}-${step.step}`}
                               step={step}
                               participantsById={participantsById}
+                              colorByAgentId={colorByAgentId}
                               focalPovAgentId={isOmniscient ? null : effectivePov}
                               expanded={Boolean(expandedSteps[step.step])}
                               onToggle={() =>

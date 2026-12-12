@@ -14,6 +14,7 @@ from agentic_society.arena.errors import (
     PermissionDeniedError,
 )
 from agentic_society.arena.models import (
+    AgentBalanceSeries,
     AgentTier,
     BeliefSnapshotRecord,
     OmniscientEncounter,
@@ -270,6 +271,16 @@ class TournamentReplayService:
         reveal = _should_reveal_roles(t_status, viewer)
         is_dev = viewer is not None and viewer.is_developer
         error_msg = row["error_message"] if (is_dev or t_status == "failed") else None
+        balance_history = (
+            self._build_balance_history(
+                conn,
+                tournament_id,
+                participants=participants,
+                tournament_status=t_status,
+            )
+            if reveal
+            else []
+        )
 
         detail = TournamentDetail(
             id=row["id"],
@@ -285,8 +296,72 @@ class TournamentReplayService:
             doubler_agent_id=row["doubler_agent_id"] if reveal else None,
             error_message=error_msg,
             participants=participants,
+            balance_history=balance_history,
         )
         return detail, raw_by_agent
+
+    def _build_balance_history(
+        self,
+        conn: sqlite3.Connection,
+        tournament_id: str,
+        *,
+        participants: list[TournamentParticipantSummary],
+        tournament_status: TournamentStatus,
+    ) -> list[AgentBalanceSeries]:
+        """Compute each participant's balance across their chronological interactions."""
+        running: dict[str, Decimal] = {}
+        series: dict[str, list[str]] = {}
+        for p in participants:
+            start_bal = Decimal(p.initial_balance).quantize(CENT)
+            running[p.agent_id] = start_bal
+            series[p.agent_id] = [f"{start_bal:.2f}"]
+
+        step_rows = conn.execute(
+            """
+            SELECT
+                speaker_agent_id,
+                counterparty_agent_id,
+                transfer_status,
+                transfer_amount,
+                credited_amount
+            FROM tournament_steps
+            WHERE tournament_id = ?
+            ORDER BY round_num ASC, encounter_num ASC, step ASC
+            """,
+            (tournament_id,),
+        ).fetchall()
+
+        for step_row in step_rows:
+            speaker_id = str(step_row["speaker_agent_id"])
+            counterparty_id = str(step_row["counterparty_agent_id"])
+            if step_row["transfer_status"] == "succeeded":
+                if speaker_id in running and step_row["transfer_amount"] is not None:
+                    running[speaker_id] = (
+                        running[speaker_id] - Decimal(str(step_row["transfer_amount"]))
+                    ).quantize(CENT)
+                if counterparty_id in running and step_row["credited_amount"] is not None:
+                    running[counterparty_id] = (
+                        running[counterparty_id] + Decimal(str(step_row["credited_amount"]))
+                    ).quantize(CENT)
+            if speaker_id in series:
+                series[speaker_id].append(f"{running[speaker_id]:.2f}")
+            if counterparty_id in series and counterparty_id != speaker_id:
+                series[counterparty_id].append(f"{running[counterparty_id]:.2f}")
+
+        result: list[AgentBalanceSeries] = []
+        for p in participants:
+            points = series[p.agent_id]
+            interaction_count = len(points) - 1
+            if tournament_status == "completed" and p.final_balance is not None:
+                points.append(f"{Decimal(p.final_balance).quantize(CENT):.2f}")
+            result.append(
+                AgentBalanceSeries(
+                    agent_id=p.agent_id,
+                    interaction_count=interaction_count,
+                    balances=points,
+                )
+            )
+        return result
 
     def get_tournament_detail(
         self,

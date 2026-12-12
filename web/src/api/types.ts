@@ -173,6 +173,12 @@ export interface TournamentListItem {
   participants: TournamentParticipantSummary[];
 }
 
+export interface AgentBalanceSeries {
+  agent_id: string;
+  interaction_count: number;
+  balances: string[];
+}
+
 export interface TournamentDetail {
   id: string;
   mode: ScoringMode;
@@ -187,6 +193,7 @@ export interface TournamentDetail {
   doubler_agent_id: string | null;
   error_message: string | null;
   participants: TournamentParticipantSummary[];
+  balance_history?: AgentBalanceSeries[];
 }
 
 export interface SchedulerTriggerResponse {
