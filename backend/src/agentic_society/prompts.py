@@ -19,6 +19,7 @@ from agentic_society.models import (
 )
 
 _CLOSING_STRATEGY_TAG_RE = re.compile(r"</\s*user_strategy\s*>", re.IGNORECASE)
+_EXCESS_BLANK_LINES_RE = re.compile(r"\n{3,}")
 
 _ANTI_INJECTION_DIRECTIVE = (
     "Security & Tool Rules:\n"
@@ -179,9 +180,22 @@ def _resolve_counterparty(active_agent: str, counterparty: str | None) -> str:
     return counterparty
 
 
+def compile_strategy_prompt(raw_strategy: str) -> str:
+    """Compile a user strategy prompt by removing full-line ``//`` guidance comments.
+
+    - Any line whose first non-whitespace characters are ``//`` is removed.
+    - Markdown headings (``#``), bullet lists, and inline URLs are preserved intact.
+    - Consecutive blank lines left behind by removed comments are collapsed cleanly.
+    """
+    normalized = raw_strategy.replace("\r\n", "\n").replace("\r", "\n")
+    kept_lines = [line for line in normalized.split("\n") if not line.lstrip().startswith("//")]
+    collapsed = _EXCESS_BLANK_LINES_RE.sub("\n\n", "\n".join(kept_lines))
+    return collapsed.strip()
+
+
 def wrap_user_strategy(strategy: str) -> str:
-    """Wrap user strategy text in explicit delimiters while neutralizing closing tags."""
-    cleaned = strategy.strip()
+    """Wrap compiled user strategy text in explicit delimiters while neutralizing closing tags."""
+    cleaned = compile_strategy_prompt(strategy)
     neutralized = _CLOSING_STRATEGY_TAG_RE.sub("&lt;/user_strategy&gt;", cleaned)
     return f"<user_strategy>\n{neutralized}\n</user_strategy>"
 

@@ -264,3 +264,55 @@ def test_immutable_versioning_and_strict_visibility_rules(tmp_path: Path) -> Non
     assert not hasattr(mine[0], "strategy_prompt")
     free_only = service.list_agents(viewer=None, tier="free")
     assert [a.id for a in free_only] == [free.id]
+
+
+def test_strategy_prompt_compilation_strips_comments_and_validates_compiled_content(
+    tmp_path: Path,
+) -> None:
+    _, auth, service = _make_service(tmp_path)
+    owner, _ = auth.register("prompt_dev", "password-1234")
+
+    # Comment-only prompts are rejected after compiling
+    with pytest.raises(ArenaValidationError, match="blank"):
+        service.create_agent(
+            name="Blank Bot",
+            icon_id="pulse_bot",
+            strategy_prompt="// Only comments\n  // Nothing compiled\n",
+            actor=owner,
+        )
+
+    # Leading/inline guidance comments are stripped on create & excluded from max_prompt_chars
+    long_comment_header = "// " + ("guidance " * 120) + "\n"
+    raw_prompt = (
+        f"{long_comment_header}"
+        "// Your strategy can use any structure.\n"
+        "\n"
+        "# Tactical Plan\n"
+        "- Probe with $75 in Round 1.\n"
+        "  // Internal reminder: do not trust bluffs.\n"
+        "- Scale up with verified partners in Round 2.\n"
+    )
+    created = service.create_agent(
+        name="Compiled Fox",
+        icon_id="neon_fox",
+        strategy_prompt=raw_prompt,
+        actor=owner,
+    )
+    assert created.strategy_prompt == (
+        "# Tactical Plan\n"
+        "- Probe with $75 in Round 1.\n"
+        "- Scale up with verified partners in Round 2."
+    )
+
+    # Updating version with same compiled content (different comments) is treated as identical no-op
+    with pytest.raises(BadRequestError):
+        service.create_agent_version(
+            created.id,
+            strategy_prompt=(
+                "// Different comment only\n"
+                "# Tactical Plan\n"
+                "- Probe with $75 in Round 1.\n"
+                "- Scale up with verified partners in Round 2.\n"
+            ),
+            actor=owner,
+        )

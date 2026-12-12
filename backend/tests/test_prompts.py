@@ -735,3 +735,35 @@ def test_build_belief_reflection_prompt_enforces_fog_of_war_and_delta_instructio
         "Role: Doubler.",
     ):
         assert forbidden not in prompt.full_text
+
+
+def test_compile_strategy_prompt_strips_comment_lines_and_preserves_markdown() -> None:
+    from agentic_society.prompts import compile_strategy_prompt, wrap_user_strategy
+
+    raw = (
+        "// GUIDE: Comments are removed when compiling.\n"
+        "  // Indented guidance comment.\n"
+        "\n"
+        "# Core Mindset\n"
+        "- Probe cautiously with $50-$100.\n"
+        "\n"
+        "// Section tip: handle final step\n"
+        "\n"
+        "\n"
+        "- Never send blind on the final step (see https://example.com if needed).\n"
+    )
+
+    compiled = compile_strategy_prompt(raw)
+    assert "// GUIDE:" not in compiled
+    assert "Indented guidance comment" not in compiled
+    assert "Section tip" not in compiled
+    assert compiled == (
+        "# Core Mindset\n"
+        "- Probe cautiously with $50-$100.\n\n"
+        "- Never send blind on the final step (see https://example.com if needed)."
+    )
+    assert compile_strategy_prompt("// only comments\n  // nothing else\n") == ""
+
+    wrapped = wrap_user_strategy(raw)
+    assert "// GUIDE:" not in wrapped
+    assert "# Core Mindset" in wrapped

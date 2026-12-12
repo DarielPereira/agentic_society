@@ -98,6 +98,49 @@ describe("CreateAgentModal", () => {
     expect(promptInput.compareDocumentPosition(regNote) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText(/1 \/ 3 ACTIVE/i)).toBeInTheDocument();
   });
+
+  it("prefills Free Creation and full persona templates and strips // comments when compiling", async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    render(
+      <CreateAgentModal
+        open={true}
+        user={null}
+        icons={ICONS}
+        maxPromptChars={2000}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    const promptInput = screen.getByLabelText(/strategy prompt/i) as HTMLTextAreaElement;
+
+    // 1. Free Creation template prefills guidance comments only -> compiled count is 0 and submit is rejected
+    fireEvent.click(screen.getByRole("button", { name: /Free Creation/i }));
+    expect(promptInput.value).toContain("any structure or style");
+    expect(promptInput.value).toContain('Lines starting with "//" are automatically removed');
+    expect(screen.getByText(/\/\/ comments stripped on compile/i)).toBeInTheDocument();
+    expect(screen.getByText(/0 \/ 2000/)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/agent name/i), { target: { value: "Shark Bot" } });
+    fireEvent.click(screen.getByRole("button", { name: /DEPLOY AGENT/i }));
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent(/comment lines/i);
+
+    // 2. Selecting a full behavioral template prefills guidance comments + strategy, strips comments on submit
+    fireEvent.click(screen.getByRole("button", { name: /Ruthless Shark/i }));
+    expect(promptInput.value).toContain("# Strategy: Ruthless Shark");
+    expect(promptInput.value).toContain('Lines starting with "//" are automatically removed');
+
+    fireEvent.click(screen.getByRole("button", { name: /DEPLOY AGENT/i }));
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
+    const submittedPrompt = (onSubmit.mock.calls[0]?.[0] as { strategy_prompt: string })
+      .strategy_prompt;
+    expect(submittedPrompt).toContain("# Strategy: Ruthless Shark");
+    expect(submittedPrompt).not.toContain("// GUIDE:");
+    expect(submittedPrompt).not.toContain("// Core philosophy");
+  });
 });
 
 describe("DevSchedulerModal", () => {
