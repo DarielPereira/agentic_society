@@ -704,7 +704,7 @@ class ArenaService:
             doubler_label = f"{cfg.num_doublers} guaranteed"
 
         return ArenaInfoResponse(
-            name="Agentic Society Arena",
+            name="Trust me, I'll make you rich",
             scoring_mode=cfg.scoring_mode,
             agents_per_tournament=cfg.agents_per_tournament,
             num_rounds=cfg.num_rounds,

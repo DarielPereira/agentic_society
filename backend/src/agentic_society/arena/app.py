@@ -97,7 +97,7 @@ def create_app(config: ArenaConfig | None = None) -> FastAPI:
             await scheduler.stop()
 
     app = FastAPI(
-        title="Agentic Society Arena API",
+        title="Trust me, I'll make you rich — Arena API",
         version="0.4.0",
         lifespan=lifespan,
     )

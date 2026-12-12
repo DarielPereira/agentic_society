@@ -94,7 +94,7 @@ export function App() {
       });
     } catch (err) {
       setGlobalError(
-        err instanceof Error ? err.message : "Unable to reach the Agentic Society Arena API.",
+        err instanceof Error ? err.message : "Unable to reach the Arena API.",
       );
     }
   }, []);

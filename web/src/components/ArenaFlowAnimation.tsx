@@ -399,7 +399,7 @@ export function ArenaFlowAnimation({ active = true }: ArenaFlowAnimationProps) {
   return (
     <div
       className="flex flex-col justify-between rounded-lg bg-[#050907] p-3.5 ring-1 ring-emerald-400/18"
-      aria-label="Animated overview of how an Agentic Society tournament works"
+      aria-label="Animated overview of how a Trust me, I'll make you rich tournament works"
     >
       <div className="mb-1.5 flex items-center justify-between font-mono-code text-xs">
         <span className="font-bold text-emerald-300">{current.tag}</span>
