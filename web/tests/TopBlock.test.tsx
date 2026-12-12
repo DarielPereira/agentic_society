@@ -96,6 +96,12 @@ describe("TopBlock", () => {
     expect(screen.queryByText(/5% FEE/i)).not.toBeInTheDocument();
     expect(screen.getByText("Agent 1")).toBeInTheDocument();
     expect(screen.getByText("Agent 7")).toBeInTheDocument();
+    expect(screen.getByText("Avg Bal*")).toBeInTheDocument();
+    expect(screen.getByText(/Average final balance \(last 10 matches\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Tournaments played \(last 10 matches\)/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/\* Based on each agent's last 10 matches\./i),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^DEV$/i })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByText("Agent 1"));

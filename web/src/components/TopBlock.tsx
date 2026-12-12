@@ -79,33 +79,78 @@ function formatSchedulerPulse(scheduler: SchedulerStatus | null | undefined): {
   };
 }
 
+function ColumnHeaderTip({
+  label,
+  tip,
+  align = "left",
+}: {
+  label: string;
+  tip: string;
+  align?: "left" | "right";
+}) {
+  return (
+    <span
+      title={tip}
+      tabIndex={0}
+      className="group relative inline-flex cursor-help items-center underline decoration-white/20 decoration-dotted underline-offset-4 focus:outline-none"
+    >
+      <span>{label}</span>
+      <span
+        role="tooltip"
+        className={`pointer-events-none absolute top-full z-30 mt-1.5 whitespace-nowrap rounded-sm bg-[#09120e] px-2.5 py-1 font-mono-code text-[10px] font-normal normal-case tracking-normal text-[var(--mx-text)] opacity-0 shadow-[0_6px_18px_rgba(0,0,0,0.65)] ring-1 ring-emerald-400/30 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 ${
+          align === "right" ? "right-0" : "left-0"
+        }`}
+      >
+        {tip}
+      </span>
+    </span>
+  );
+}
+
 function VerticalLeaderboardTable({
   entries,
+  windowSize,
   onSelectAgent,
 }: {
   entries: LeaderboardEntry[];
+  windowSize: number;
   onSelectAgent: (agentId: string) => void;
 }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-visible">
       <table className="w-full border-collapse text-left font-mono-code text-xs tabular-nums">
         <caption className="sr-only">Top 10 Agentic Society Leaderboard Rankings</caption>
         <thead>
-          <tr className="h-7 border-b border-white/[0.07] text-[10px] uppercase tracking-wider text-[var(--mx-text-muted)]/80">
+          <tr className="h-7 border-b border-white/[0.07] text-[10px] uppercase tracking-wider text-[var(--mx-text-muted)]/85">
             <th scope="col" className="w-9 pl-2 pr-1 align-middle font-medium">
-              #
+              <ColumnHeaderTip label="#" tip="Leaderboard rank" />
             </th>
             <th scope="col" className="px-2 align-middle font-medium">
-              Agent
+              <ColumnHeaderTip
+                label="Agent"
+                tip="Agent name & tier (SYS, FREE, REG)"
+              />
             </th>
             <th scope="col" className="px-2 text-right align-middle font-medium">
-              Avg Bal
+              <ColumnHeaderTip
+                label="Avg Bal*"
+                tip={`Average final balance (last ${windowSize} matches)`}
+                align="right"
+              />
             </th>
             <th scope="col" className="px-2 text-right align-middle font-medium">
-              Win
+              <ColumnHeaderTip
+                label="Win"
+                tip={`Win rate — % of #1 finishes (last ${windowSize} matches)`}
+                align="right"
+              />
             </th>
             <th scope="col" className="pl-2 pr-2 text-right align-middle font-medium">
-              GP
+              <ColumnHeaderTip
+                label="GP"
+                tip={`Tournaments played (last ${windowSize} matches)`}
+                align="right"
+              />
             </th>
           </tr>
         </thead>
@@ -117,7 +162,7 @@ function VerticalLeaderboardTable({
               return (
                 <tr
                   key={`empty-${slotRank}`}
-                  className="h-[34px] border-b border-white/[0.035] last:border-b-0 text-[var(--mx-text-muted)]/30"
+                  className="h-[32px] border-b border-white/[0.035] last:border-b-0 text-[var(--mx-text-muted)]/30"
                 >
                   <td className="pl-2 pr-1 align-middle whitespace-nowrap">#{slotRank}</td>
                   <td className="px-2 align-middle" colSpan={4}>
@@ -138,7 +183,7 @@ function VerticalLeaderboardTable({
             return (
               <tr
                 key={entry.agent_id}
-                className={`h-[34px] border-b border-white/[0.045] last:border-b-0 transition-colors hover:bg-white/[0.04] ${podiumAccent}`}
+                className={`h-[32px] border-b border-white/[0.045] last:border-b-0 transition-colors hover:bg-white/[0.04] ${podiumAccent}`}
               >
                 <td
                   className={`pl-2 pr-1 align-middle font-bold whitespace-nowrap ${rankAccent(entry.rank)}`}
@@ -195,6 +240,7 @@ export function TopBlock({
 }: TopBlockProps) {
   const pulse = formatSchedulerPulse(arenaInfo?.scheduler);
   const entries = (leaderboard?.entries ?? []).slice(0, 10);
+  const windowSize = leaderboard?.window_size ?? arenaInfo?.leaderboard_window ?? 10;
 
   return (
     <header>
@@ -313,16 +359,13 @@ export function TopBlock({
         {/* Right: Borderless Editorial Top-10 Scoreboard Rail + Unboxed Live Schedule Line */}
         <div className="flex flex-col justify-between lg:border-l lg:border-white/[0.07] lg:pl-7">
           <section className="flex flex-1 flex-col" aria-labelledby="top10-heading">
-            <div className="flex items-baseline justify-between gap-2 border-b border-emerald-400/20 pb-2">
+            <div className="border-b border-emerald-400/20 pb-2 text-center">
               <h2
                 id="top10-heading"
-                className="font-pixel text-xs tracking-wider text-emerald-300"
+                className="font-pixel text-base tracking-wider text-emerald-300 sm:text-[17px]"
               >
                 TOP 10 LEADERBOARD
               </h2>
-              <span className="font-mono-code text-[10.5px] tracking-wide text-[var(--mx-text-muted)]">
-                LAST {leaderboard?.window_size ?? arenaInfo?.leaderboard_window ?? 10} MATCHES
-              </span>
             </div>
 
             {entries.length === 0 ? (
@@ -331,12 +374,20 @@ export function TopBlock({
               </div>
             ) : (
               <div role="region" aria-labelledby="top10-heading" tabIndex={0} className="flex-1">
-                <VerticalLeaderboardTable entries={entries} onSelectAgent={onSelectAgent} />
+                <VerticalLeaderboardTable
+                  entries={entries}
+                  windowSize={windowSize}
+                  onSelectAgent={onSelectAgent}
+                />
               </div>
             )}
+
+            <p className="mt-1.5 text-center font-mono-code text-[10px] text-[var(--mx-text-muted)]/75">
+              * Based on each agent&apos;s last {windowSize} matches.
+            </p>
           </section>
 
-          <div className="mt-2.5 flex items-center justify-center border-t border-white/[0.07] pt-2.5 font-mono-code text-xs">
+          <div className="mt-2 flex items-center justify-center border-t border-white/[0.07] pt-2.5 font-mono-code text-xs">
             <p className="inline-flex items-center gap-2 font-semibold tracking-wide text-emerald-300 drop-shadow-[0_0_10px_rgba(74,222,128,0.4)]">
               <span
                 className={`inline-block h-2 w-2 rounded-full shadow-[0_0_8px_currentColor] ${pulse.dotClass}`}
