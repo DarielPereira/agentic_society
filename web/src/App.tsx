@@ -302,7 +302,7 @@ export function App() {
   }
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-[1380px] flex-col gap-6 px-4 py-5 sm:px-6 sm:py-6">
+    <div className="mx-auto flex min-h-screen max-w-[1380px] flex-col gap-6 px-4 pb-6 pt-[74px] sm:px-6 sm:pb-8 sm:pt-[76px]">
       {globalError ? (
         <div
           role="alert"
