@@ -205,3 +205,120 @@ export interface AgentPromptPreviewResponse {
   reflection_user_template: string;
   tools: Record<string, Record<string, unknown>>;
 }
+
+export type TransferStatus = "none" | "succeeded" | "rejected";
+export type TrustLevel = "unknown" | "hostile" | "low" | "medium" | "high";
+export type SuspectedRole = "unknown" | "regular" | "doubler";
+export type ClaimKind = "role_claim" | "deal" | "rumor" | "betrayal" | "other";
+export type ClaimStance = "unverified" | "plausible" | "verified" | "disputed" | "false";
+
+export interface VerifiedCounterpartyStats {
+  encounters_met: number;
+  sent_count: number;
+  total_sent: string;
+  received_count: number;
+  total_received: string;
+  net_flow: string;
+  last_round_met: number | null;
+}
+
+export interface OpponentBelief {
+  trust: TrustLevel;
+  suspected_role: SuspectedRole;
+  note: string;
+}
+
+export interface AttributedClaim {
+  claim_id: number;
+  source: string;
+  subject: string;
+  kind: ClaimKind;
+  summary: string;
+  round: number;
+  stance: ClaimStance;
+}
+
+export interface AgentBeliefGraph {
+  agent_id: string;
+  verified: Record<string, VerifiedCounterpartyStats>;
+  beliefs: Record<string, OpponentBelief>;
+  claims: AttributedClaim[];
+  strategic_plan: string;
+  next_claim_id: number;
+}
+
+export interface BeliefSnapshotRecord {
+  round_num: number;
+  encounter_num: number;
+  agent_id: string;
+  belief_graph: AgentBeliefGraph;
+  truncated: boolean;
+  fallback_reason: string | null;
+  created_at: string;
+}
+
+export interface ReplayStep {
+  step: number;
+  speaker_agent_id: string;
+  speaker_name: string;
+  counterparty_agent_id: string;
+  counterparty_name: string;
+  private_thought: string | null;
+  public_message: string;
+  transfer_status: TransferStatus;
+  transfer_amount: string | null;
+  fee_amount: string | null;
+  minted_bonus: string | null;
+  credited_amount: string | null;
+  rejection_reason: string | null;
+  fallback_reason: string | null;
+  created_at: string;
+}
+
+export interface ReplayEncounter {
+  round_num: number;
+  encounter_num: number;
+  opener_agent_id: string;
+  opener_name: string;
+  responder_agent_id: string;
+  responder_name: string;
+  started_at: string;
+  completed_at: string | null;
+  steps: ReplayStep[];
+  belief_snapshot: BeliefSnapshotRecord | null;
+}
+
+export interface TournamentPovReplay {
+  tournament_id: string;
+  status: TournamentStatus;
+  agent_id: string;
+  agent_name: string;
+  agent_icon_id: string;
+  agent_tier: AgentTier;
+  version_number: number;
+  role: ParticipantRole;
+  initial_balance: string;
+  final_balance: string | null;
+  final_rank: number | null;
+  eliminated: boolean;
+  participants: TournamentParticipantSummary[];
+  encounters: ReplayEncounter[];
+}
+
+export interface OmniscientEncounter {
+  round_num: number;
+  encounter_num: number;
+  opener_agent_id: string;
+  opener_name: string;
+  responder_agent_id: string;
+  responder_name: string;
+  started_at: string;
+  completed_at: string | null;
+  steps: ReplayStep[];
+  belief_snapshots: Record<string, BeliefSnapshotRecord>;
+}
+
+export interface TournamentOmniscientReplay {
+  tournament: TournamentDetail;
+  encounters: OmniscientEncounter[];
+}
