@@ -815,13 +815,7 @@ class ArenaService:
             loser_redistribution=cfg.loser_redistribution,
         )
 
-        # Replace static "No interactions yet..." with explicit transcript placeholder
-        user_template = interaction_regular.user_content.replace(
-            "No interactions yet in this encounter.",
-            "{{CURRENT_ENCOUNTER_TRANSCRIPT: for each step so far, a deterministic "
-            "[BANK] line ('[BANK] <sender> transferred $<amount> to <recipient>.' or "
-            "'[BANK] No transfer executed.') followed by [Step k | Speaker]: <public_message>}}",
-        )
+        # Replace static step/transcript lines in user_content with explicit dynamic placeholders
         step_one_progress = (
             f"Round 1 of {cfg.num_rounds}, Encounter 1 of {encounters_per_round}, "
             f"Step 1 of {cfg.interactions_per_encounter}"
@@ -834,12 +828,16 @@ class ArenaService:
             "your counterparty will NOT get another turn to reply or send money back "
             "in this encounter.}}"
         )
-        regular_system = interaction_regular.system_instruction.replace(
+        user_template = interaction_regular.user_content.replace(
             step_one_progress, dynamic_progress
+        ).replace(
+            "No interactions yet in this encounter.",
+            "{{CURRENT_ENCOUNTER_TRANSCRIPT: for each step so far, a deterministic "
+            "[BANK] line ('[BANK] <sender> transferred $<amount> to <recipient>.' or "
+            "'[BANK] No transfer executed.') followed by [Step k | Speaker]: <public_message>}}",
         )
-        doubler_system = interaction_doubler.system_instruction.replace(
-            step_one_progress, dynamic_progress
-        )
+        regular_system = interaction_regular.system_instruction
+        doubler_system = interaction_doubler.system_instruction
 
         reflection_prompt = build_belief_reflection_prompt(
             active_agent="agent_1",
@@ -857,15 +855,22 @@ class ArenaService:
             uncertain_doubler=cfg.uncertain_doubler,
             doubler_initial_balance=cfg.doubler_initial_balance,
         )
-        reflection_system = reflection_prompt.system_instruction.replace(
-            "End of Round 1, Encounter 1.",
-            "End of Round {{ROUND}}, Encounter {{ENCOUNTER}}.",
-        )
-        reflection_user = reflection_prompt.user_content.replace(
-            "No interactions occurred in this encounter.",
-            "{{COMPLETED_ENCOUNTER_TRANSCRIPT: deterministic [BANK] lines, YOUR OWN "
-            "[Step k | YOUR PRIVATE THOUGHT] lines (never opponent thoughts), and "
-            "[Step k | Speaker]: <public_message>}}",
+        reflection_system = reflection_prompt.system_instruction
+        reflection_user = (
+            reflection_prompt.user_content.replace(
+                "End of Round 1, Encounter 1.",
+                "End of Round {{ROUND}}, Encounter {{ENCOUNTER}}.",
+            )
+            .replace(
+                "(Round 1, Encounter 1)",
+                "(Round {{ROUND}}, Encounter {{ENCOUNTER}})",
+            )
+            .replace(
+                "No interactions occurred in this encounter.",
+                "{{COMPLETED_ENCOUNTER_TRANSCRIPT: deterministic [BANK] lines, YOUR OWN "
+                "[Step k | YOUR PRIVATE THOUGHT] lines (never opponent thoughts), and "
+                "[Step k | Speaker]: <public_message>}}",
+            )
         )
 
         return AgentPromptPreviewResponse(

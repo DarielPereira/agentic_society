@@ -452,7 +452,7 @@ class MockLLMClient:
                 )
             return BeliefReflectionResult(patch=scripted, fallback_reason=None)
 
-        match = _COUNTERPARTY_HEADER_RE.search(prompt.system_instruction)
+        match = _COUNTERPARTY_HEADER_RE.search(prompt.full_text)
         counterparty_id = (match.group(1) or match.group(2)) if match else None
         updates = (
             [
