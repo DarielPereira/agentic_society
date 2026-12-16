@@ -308,10 +308,13 @@ def test_agent_prompt_preview_contains_verbatim_sections_and_tools(tmp_path: Pat
     preview = service.get_agent_prompt_preview()
     assert "# Global Tournament Rules & Objective" in preview.interaction_system_regular
     assert "Role: Regular." in preview.interaction_system_regular
-    assert "FINAL STEP" in preview.interaction_system_regular
     assert "Role: Doubler." in preview.interaction_system_doubler
-    assert "FINAL STEP" in preview.interaction_system_doubler
+    assert "FINAL STEP" not in preview.interaction_system_regular
+    assert "FINAL STEP" in preview.interaction_user_template
+    assert "{{ROUND}}" in preview.interaction_user_template
+    assert preview.interaction_user_template.startswith("## Your Strategy\n<user_strategy>")
     assert "<user_strategy>" in preview.interaction_user_template
     assert "{{YOUR_STRATEGY_PROMPT}}" in preview.interaction_user_template
     assert "update_beliefs" in preview.reflection_system_template
+    assert "End of Round {{ROUND}}, Encounter {{ENCOUNTER}}." in preview.reflection_user_template
     assert set(preview.tools.keys()) == {"take_turn", "speak", "update_beliefs"}
