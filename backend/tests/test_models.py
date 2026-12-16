@@ -17,12 +17,15 @@ from agentic_society.models import (
     BeliefUpdateAuditEvent,
     IdleDecaySettlement,
     InteractionAuditEvent,
+    LLMConfig,
+    LLMProvider,
     MatchConfig,
     MatchSummaryAuditEvent,
     MemoryAuditEvent,
     MemoryMode,
     OpponentBelief,
     SuspectedRole,
+    TokenUsage,
     ToolEvent,
     TournamentConfig,
     TournamentSetupAuditEvent,
@@ -786,3 +789,96 @@ class TestMultiAgentRolesAndDecayModels:
         adapter: TypeAdapter[AuditEvent] = TypeAdapter(AuditEvent)
         dumped = adapter.dump_json(ev)
         assert adapter.validate_json(dumped) == ev
+
+
+class TestLLMConfigAndTokenUsage:
+    def test_token_usage_totals_cache_hit_rate_and_addition(self) -> None:
+        empty = TokenUsage()
+        assert empty.total_tokens == 0
+        assert empty.cache_hit_rate == 0.0
+        assert empty.calls == 0
+
+        a = TokenUsage(input_tokens=1000, cached_input_tokens=600, output_tokens=200, calls=1)
+        b = TokenUsage(input_tokens=1500, cached_input_tokens=900, output_tokens=300, calls=2)
+        combined = a + b
+        assert combined == TokenUsage(
+            input_tokens=2500,
+            cached_input_tokens=1500,
+            output_tokens=500,
+            calls=3,
+        )
+        assert combined.total_tokens == 3000
+        assert combined.cache_hit_rate == pytest.approx(0.6)
+
+        with pytest.raises(ValidationError, match="cached_input_tokens"):
+            TokenUsage(input_tokens=100, cached_input_tokens=101, output_tokens=10, calls=1)
+
+    def test_llm_config_validation_and_credentials_rules(self) -> None:
+        gemini_cfg = LLMConfig()
+        assert gemini_cfg.provider == LLMProvider.GEMINI
+        assert gemini_cfg.model == "gemini-3.5-flash-lite"
+        assert gemini_cfg.timeout_sec == 60.0
+        with pytest.raises(ValueError, match="API key"):
+            gemini_cfg.validate_credentials()
+
+        with pytest.raises(ValidationError):
+            LLMConfig(provider="anthropic")  # type: ignore[arg-type]
+
+        with pytest.raises(ValidationError, match="base_url"):
+            LLMConfig(provider=LLMProvider.OPENAI_COMPATIBLE, model="mistral-small-latest")
+
+        with pytest.raises(ValidationError, match="http://"):
+            LLMConfig(
+                provider=LLMProvider.OPENAI_COMPATIBLE,
+                model="mistral-small-latest",
+                base_url="ftp://example.com/v1",
+            )
+
+        remote_cfg = LLMConfig(
+            provider=LLMProvider.OPENAI_COMPATIBLE,
+            model="mistral-small-latest",
+            base_url="https://api.mistral.ai/v1/",
+            api_key="  ",
+            prompt_cache_key="  arena-v1  ",
+        )
+        assert remote_cfg.base_url == "https://api.mistral.ai/v1"
+        assert remote_cfg.api_key is None
+        assert remote_cfg.prompt_cache_key == "arena-v1"
+        with pytest.raises(ValueError, match="API key"):
+            remote_cfg.validate_credentials()
+
+        local_cfg = LLMConfig(
+            provider=LLMProvider.OPENAI_COMPATIBLE,
+            model="qwen3:14b",
+            base_url="http://127.0.0.1:11434/v1/",
+            api_key=None,
+        )
+        assert local_cfg.base_url == "http://127.0.0.1:11434/v1"
+        local_cfg.validate_credentials()  # Loopback allows omitted API key
+
+        localhost_cfg = LLMConfig(
+            provider=LLMProvider.OPENAI_COMPATIBLE,
+            model="qwen3:14b",
+            base_url="http://localhost:8000/v1",
+        )
+        localhost_cfg.validate_credentials()
+
+    def test_match_summary_and_tournament_config_include_llm_and_usage_fields(self) -> None:
+        cfg = TournamentConfig()
+        assert cfg.llm_provider == LLMProvider.GEMINI
+        assert TournamentConfig(llm_provider="openai_compatible").llm_provider == (
+            LLMProvider.OPENAI_COMPATIBLE
+        )
+
+        usage = TokenUsage(input_tokens=4000, cached_input_tokens=2000, output_tokens=500, calls=4)
+        summary = MatchSummaryAuditEvent(
+            accounts={
+                "agent_1": AccountBalance(initial=Decimal("1000.00"), received=Decimal("0.00")),
+                "agent_2": AccountBalance(initial=Decimal("1000.00"), received=Decimal("0.00")),
+            },
+            total_transfers=0,
+            token_usage=usage,
+        )
+        adapter: TypeAdapter[AuditEvent] = TypeAdapter(AuditEvent)
+        dumped = adapter.dump_json(summary)
+        assert adapter.validate_json(dumped) == summary
