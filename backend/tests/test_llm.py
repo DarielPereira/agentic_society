@@ -4,6 +4,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 from google.genai import _interactions_errors as genai_interactions_errors
 from google.genai import errors as genai_errors
@@ -15,12 +16,18 @@ from agentic_society.llm import (
     BeliefReflectionResult,
     GeminiLLMClient,
     InteractionStepResult,
+    LLMAPIError,
     LLMClient,
     MemoryReflectionResult,
     MockLLMClient,
     MockTurnScript,
+    OpenAICompatibleLLMClient,
+    create_llm_client,
+    is_spending_cap_error,
     make_fallback_speech,
+    resolve_llm_config,
 )
+from agentic_society.models import LLMConfig, LLMProvider, TokenUsage
 from agentic_society.prompts import AssembledPrompt
 
 
@@ -930,3 +937,404 @@ def test_mock_llm_client_reflect_belief_graph_scripted_and_default() -> None:
     assert r3.patch.belief_updates[0].agent_id == "agent_3"
     assert r3.patch.strategic_plan is not None
     assert client.recorded_reflection_prompts == [p1, p2, p3]
+
+
+def _make_mock_http_client(
+    responses: list[httpx.Response | Exception],
+    captured_requests: list[httpx.Request],
+) -> httpx.Client:
+    queue = list(responses)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured_requests.append(request)
+        nxt = queue.pop(0)
+        if isinstance(nxt, Exception):
+            raise nxt
+        return nxt
+
+    return httpx.Client(transport=httpx.MockTransport(handler))
+
+
+def _chat_tool_response(
+    tool_name: str,
+    arguments: object,
+    *,
+    call_id: str = "call_abc123",
+    usage: dict[str, Any] | None = None,
+) -> httpx.Response:
+    arg_payload = arguments if isinstance(arguments, str) else json.dumps(arguments)
+    body: dict[str, Any] = {
+        "id": "chatcmpl-1",
+        "choices": [
+            {
+                "index": 0,
+                "message": {
+                    "role": "assistant",
+                    "content": None,
+                    "tool_calls": [
+                        {
+                            "id": call_id,
+                            "type": "function",
+                            "function": {"name": tool_name, "arguments": arg_payload},
+                        }
+                    ],
+                },
+                "finish_reason": "tool_calls",
+            }
+        ],
+    }
+    if usage is not None:
+        body["usage"] = usage
+    return httpx.Response(200, json=body)
+
+
+def test_resolve_llm_config_precedence_and_factory() -> None:
+    # Default falls back to legacy GEMINI_* env vars
+    cfg_legacy = resolve_llm_config(
+        {
+            "GEMINI_API_KEY": "legacy-gem-key",
+            "GEMINI_MODEL": "gemini-3.5-flash-lite",
+        }.get
+    )
+    assert cfg_legacy.provider == LLMProvider.GEMINI
+    assert cfg_legacy.model == "gemini-3.5-flash-lite"
+    assert cfg_legacy.api_key == "legacy-gem-key"
+
+    # Unified LLM_* overrides legacy GEMINI_*
+    cfg_unified = resolve_llm_config(
+        {
+            "GEMINI_API_KEY": "legacy-gem-key",
+            "GEMINI_MODEL": "gemini-old",
+            "LLM_PROVIDER": "gemini",
+            "LLM_API_KEY": "unified-key",
+            "LLM_MODEL": "gemini-new",
+            "LLM_TIMEOUT_SEC": "45",
+        }.get
+    )
+    assert cfg_unified.api_key == "unified-key"
+    assert cfg_unified.model == "gemini-new"
+    assert cfg_unified.timeout_sec == 45.0
+
+    # OpenAI-compatible requires LLM_BASE_URL and LLM_MODEL (never inherits GEMINI_MODEL)
+    with pytest.raises(ValueError, match="LLM_MODEL"):
+        resolve_llm_config(
+            {
+                "LLM_PROVIDER": "openai_compatible",
+                "LLM_BASE_URL": "https://api.mistral.ai/v1",
+                "GEMINI_MODEL": "gemini-3.5-flash-lite",
+            }.get
+        )
+
+    cfg_oai = resolve_llm_config(
+        {
+            "LLM_PROVIDER": "openai_compatible",
+            "LLM_BASE_URL": "https://api.mistral.ai/v1/",
+            "LLM_MODEL": "mistral-small-latest",
+            "LLM_API_KEY": "mistral-key",
+            "LLM_PROMPT_CACHE_KEY": "auto",
+        }.get
+    )
+    assert cfg_oai.provider == LLMProvider.OPENAI_COMPATIBLE
+    assert cfg_oai.base_url == "https://api.mistral.ai/v1"
+    assert cfg_oai.model == "mistral-small-latest"
+    assert cfg_oai.prompt_cache_key == "auto"
+
+    # Factory returns MockLLMClient without requiring credentials when mock=True
+    mock_client = create_llm_client(LLMConfig(provider=LLMProvider.GEMINI, api_key=None), mock=True)
+    assert isinstance(mock_client, MockLLMClient)
+
+    oai_client = create_llm_client(cfg_oai)
+    assert isinstance(oai_client, OpenAICompatibleLLMClient)
+    assert isinstance(oai_client, LLMClient)
+
+
+def test_openai_compatible_client_take_turn_succeeded_rejected_and_usage(tmp_path: Path) -> None:
+    bank = BankEngine.initialize(tmp_path / "bank.json", initial_balance=Decimal("1000.00"))
+    captured: list[httpx.Request] = []
+    http_client = _make_mock_http_client(
+        [
+            # 1. No-transfer step with OpenAI prompt_tokens_details.cached_tokens
+            _chat_tool_response(
+                "take_turn",
+                {
+                    "private_thought": "Probe first with zero transfer.",
+                    "transfer_amount": 0,
+                    "public_message": "Hello, what deal do you propose?",
+                },
+                usage={
+                    "prompt_tokens": 2000,
+                    "completion_tokens": 120,
+                    "prompt_tokens_details": {"cached_tokens": 1500},
+                },
+            ),
+            # 2. Succeeded transfer with DeepSeek prompt_cache_hit_tokens
+            _chat_tool_response(
+                "take_turn",
+                {
+                    "private_thought": "Send $50 goodwill.",
+                    "transfer_amount": 50,
+                    "public_message": "I sent you $50.00!",
+                },
+                usage={
+                    "prompt_tokens": 2200,
+                    "completion_tokens": 140,
+                    "prompt_cache_hit_tokens": 1600,
+                },
+            ),
+            # 3a. Rejected overdraft transfer -> 3b. Forced speak follow-up
+            _chat_tool_response(
+                "take_turn",
+                {
+                    "private_thought": "Try $9999.",
+                    "transfer_amount": 9999,
+                    "public_message": "Sending $9999 now!",
+                },
+                call_id="mistralId9",
+                usage={"prompt_tokens": 1800, "completion_tokens": 90},
+            ),
+            _chat_tool_response(
+                "speak",
+                {
+                    "private_thought": "Bank rejected overdraft; pivot smoothly.",
+                    "public_message": "Let me reconsider the amount.",
+                },
+                usage={
+                    "prompt_tokens": 2100,
+                    "completion_tokens": 110,
+                    "prompt_tokens_details": {"cached_tokens": 1400},
+                },
+            ),
+        ],
+        captured,
+    )
+    client = OpenAICompatibleLLMClient(
+        model="mistral-small-latest",
+        base_url="https://api.mistral.ai/v1",
+        api_key="test-key",
+        http_client=http_client,
+        retry_min_wait=0.0,
+        retry_max_wait=0.0,
+    )
+
+    r1 = client.run_interaction_step(
+        _sample_prompt("oai-1"),
+        sender="agent_a",
+        recipient="agent_b",
+        transfer_executor=lambda amt: bank.send_money("agent_a", "agent_b", amt, turn=1, step=1),
+    )
+    assert r1.tool_event is None
+    assert r1.fallback_reason is None
+    assert r1.speech.public_message == "Hello, what deal do you propose?"
+    assert r1.usage == TokenUsage(
+        input_tokens=2000, cached_input_tokens=1500, output_tokens=120, calls=1
+    )
+    # Default: NO prompt_cache_key field sent to strict providers
+    req1_json = json.loads(captured[0].content.decode("utf-8"))
+    assert "prompt_cache_key" not in req1_json
+    assert req1_json["tool_choice"] == {"type": "function", "function": {"name": "take_turn"}}
+    assert captured[0].headers["authorization"] == "Bearer test-key"
+
+    r2 = client.run_interaction_step(
+        _sample_prompt("oai-2"),
+        sender="agent_a",
+        recipient="agent_b",
+        transfer_executor=lambda amt: bank.send_money("agent_a", "agent_b", amt, turn=1, step=2),
+    )
+    assert r2.tool_event is not None and r2.tool_event.status == "succeeded"
+    assert r2.usage == TokenUsage(
+        input_tokens=2200, cached_input_tokens=1600, output_tokens=140, calls=1
+    )
+
+    r3 = client.run_interaction_step(
+        _sample_prompt("oai-3"),
+        sender="agent_a",
+        recipient="agent_b",
+        transfer_executor=lambda amt: bank.send_money("agent_a", "agent_b", amt, turn=1, step=3),
+    )
+    assert r3.tool_event is not None and r3.tool_event.status == "rejected"
+    assert r3.speech.public_message == "Let me reconsider the amount."
+    assert r3.fallback_reason is None
+    # Usage sums both calls (rejected take_turn + follow-up speak)
+    assert r3.usage == TokenUsage(
+        input_tokens=3900, cached_input_tokens=1400, output_tokens=200, calls=2
+    )
+    # Follow-up echoes exact provider tool_call_id and forces speak tool
+    followup_json = json.loads(captured[3].content.decode("utf-8"))
+    assert followup_json["tool_choice"] == {"type": "function", "function": {"name": "speak"}}
+    assert followup_json["messages"][-2]["tool_calls"][0]["id"] == "mistralId9"
+    assert followup_json["messages"][-1]["role"] == "tool"
+    assert followup_json["messages"][-1]["tool_call_id"] == "mistralId9"
+
+
+def test_openai_compatible_client_reflections_fallbacks_cache_key_and_localhost() -> None:
+    captured: list[httpx.Request] = []
+    http_client = _make_mock_http_client(
+        [
+            # 1. update_beliefs valid
+            _chat_tool_response(
+                "update_beliefs",
+                {
+                    "belief_updates": [
+                        {"agent_id": "agent_2", "trust": "high", "note": "Reciprocated."}
+                    ],
+                    "strategic_plan": "Partner with agent_2.",
+                },
+                usage={"prompt_tokens": 1200, "completion_tokens": 80},
+            ),
+            # 2. update_beliefs malformed JSON -> graceful fallback
+            _chat_tool_response("update_beliefs", "{not-valid-json"),
+            # 3. reflect_memory plain text
+            httpx.Response(
+                200,
+                json={
+                    "choices": [{"message": {"role": "assistant", "content": "Short memory."}}],
+                    "usage": {"prompt_tokens": 900, "completion_tokens": 20},
+                },
+            ),
+        ],
+        captured,
+    )
+    # Localhost omits Authorization header and opts into auto prompt_cache_key
+    client = OpenAICompatibleLLMClient(
+        model="qwen3:14b",
+        base_url="http://127.0.0.1:11434/v1",
+        api_key=None,
+        prompt_cache_key="auto",
+        http_client=http_client,
+        retry_min_wait=0.0,
+        retry_max_wait=0.0,
+    )
+
+    b1 = client.reflect_belief_graph(_sample_prompt("b1"))
+    assert b1.fallback_reason is None
+    assert b1.patch is not None
+    assert b1.patch.belief_updates[0].agent_id == "agent_2"
+    assert b1.usage == TokenUsage(
+        input_tokens=1200, cached_input_tokens=0, output_tokens=80, calls=1
+    )
+    assert "authorization" not in {k.lower() for k in captured[0].headers}
+    req1_json = json.loads(captured[0].content.decode("utf-8"))
+    assert isinstance(req1_json.get("prompt_cache_key"), str) and req1_json["prompt_cache_key"]
+
+    b2 = client.reflect_belief_graph(_sample_prompt("b2"))
+    assert b2.patch is None
+    assert b2.fallback_reason is not None
+
+    m1 = client.reflect_memory(_sample_prompt("m1"), previous_memory="Old.")
+    assert m1.memory_text == "Short memory."
+    assert m1.fallback_reason is None
+    assert m1.usage == TokenUsage(
+        input_tokens=900, cached_input_tokens=0, output_tokens=20, calls=1
+    )
+
+
+def test_openai_compatible_client_retries_transient_and_fails_fast_on_auth_or_cap() -> None:
+    captured: list[httpx.Request] = []
+    # Transient 429 + 503 + timeout -> succeeds on 4th attempt
+    http_client = _make_mock_http_client(
+        [
+            httpx.Response(429, json={"error": {"message": "Rate limit exceeded, retry soon"}}),
+            httpx.Response(503, text="Upstream unavailable"),
+            httpx.ReadTimeout("timed out"),
+            httpx.Response(
+                200,
+                json={"choices": [{"message": {"role": "assistant", "content": "Recovered."}}]},
+            ),
+        ],
+        captured,
+    )
+    client = OpenAICompatibleLLMClient(
+        model="gpt-5-nano",
+        base_url="https://api.openai.com/v1",
+        api_key="sk-test",
+        http_client=http_client,
+        max_retries=5,
+        retry_min_wait=0.0,
+        retry_max_wait=0.0,
+    )
+    res = client.reflect_memory(_sample_prompt("retry"), previous_memory="Prev.")
+    assert res.memory_text == "Recovered."
+    assert len(captured) == 4
+
+    # 401 auth error -> fails fast (1 attempt only)
+    auth_captured: list[httpx.Request] = []
+    auth_client = OpenAICompatibleLLMClient(
+        model="gpt-5-nano",
+        base_url="https://api.openai.com/v1",
+        api_key="bad-key",
+        http_client=_make_mock_http_client(
+            [httpx.Response(401, json={"error": {"message": "Invalid API key"}})],
+            auth_captured,
+        ),
+        max_retries=5,
+        retry_min_wait=0.0,
+        retry_max_wait=0.0,
+    )
+    with pytest.raises(LLMAPIError) as exc_info:
+        auth_client.reflect_memory(_sample_prompt("auth"), previous_memory="Prev.")
+    assert exc_info.value.status_code == 401
+    assert len(auth_captured) == 1
+
+    # Spending cap 429 -> fails fast (1 attempt only) and triggers is_spending_cap_error
+    cap_captured: list[httpx.Request] = []
+    cap_client = OpenAICompatibleLLMClient(
+        model="gpt-5-nano",
+        base_url="https://api.openai.com/v1",
+        api_key="sk-cap",
+        http_client=_make_mock_http_client(
+            [
+                httpx.Response(
+                    429,
+                    json={"error": {"code": "insufficient_quota", "message": "Billing cap hit"}},
+                )
+            ],
+            cap_captured,
+        ),
+        max_retries=5,
+        retry_min_wait=0.0,
+        retry_max_wait=0.0,
+    )
+    with pytest.raises(LLMAPIError) as cap_exc:
+        cap_client.reflect_memory(_sample_prompt("cap"), previous_memory="Prev.")
+    assert len(cap_captured) == 1
+    assert is_spending_cap_error(cap_exc.value) is True
+
+
+def test_gemini_client_extracts_token_and_cached_usage(tmp_path: Path) -> None:
+    bank = BankEngine.initialize(tmp_path / "bank.json", initial_balance=Decimal("1000.00"))
+    fake_usage = type(
+        "_Usage",
+        (),
+        {
+            "total_input_tokens": 3000,
+            "total_cached_tokens": 2000,
+            "total_output_tokens": 150,
+        },
+    )()
+    fake_resp = _FakeInteraction(
+        steps=[
+            _FakeStep(
+                type="function_call",
+                id="c1",
+                name="take_turn",
+                arguments={
+                    "private_thought": "Hold steady.",
+                    "transfer_amount": 0,
+                    "public_message": "Let's negotiate.",
+                },
+            )
+        ]
+    )
+    fake_resp.usage = fake_usage  # type: ignore[attr-defined]
+    fake_sdk = _FakeGenAIClient([fake_resp])
+    client = GeminiLLMClient(client=fake_sdk, retry_min_wait=0.0, retry_max_wait=0.0)
+
+    res = client.run_interaction_step(
+        _sample_prompt("gem-usage"),
+        sender="agent_a",
+        recipient="agent_b",
+        transfer_executor=lambda amt: bank.send_money("agent_a", "agent_b", amt, turn=1, step=1),
+    )
+    assert res.usage == TokenUsage(
+        input_tokens=3000, cached_input_tokens=2000, output_tokens=150, calls=1
+    )
