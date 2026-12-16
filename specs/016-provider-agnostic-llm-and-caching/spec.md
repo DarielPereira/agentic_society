@@ -1,6 +1,6 @@
 # Spec 016: Provider-Agnostic LLM Interface & Prompt Caching
 
-- **Status**: Approved
+- **Status**: In Progress
 - **Branch**: `feat/016-provider-agnostic-llm-and-caching`
 - **Owner**: DarielPereira
 
