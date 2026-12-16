@@ -202,6 +202,8 @@ class ArenaInfoResponse(BaseModel):
 
     name: str
     scoring_mode: ScoringMode
+    llm_provider: str = "gemini"
+    llm_model: str = "gemini-3.5-flash-lite"
     agents_per_tournament: int
     num_rounds: int
     interactions_per_encounter: int
