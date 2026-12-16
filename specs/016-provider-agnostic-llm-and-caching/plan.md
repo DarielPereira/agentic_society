@@ -78,7 +78,7 @@ All tests run 100% offline with zero network/API calls:
 
 ## 4. Atomic Task Breakdown
 
-- [ ] **T1**: Add `LLMProvider`, `LLMConfig`, `TokenUsage` models, `MatchSummaryAuditEvent.token_usage`, `TournamentConfig.llm_provider`, and promote `httpx>=0.28` to runtime dependencies (`models.py`, `pyproject.toml`, `test_models.py`).
+- [x] **T1**: Add `LLMProvider`, `LLMConfig`, `TokenUsage` models, `MatchSummaryAuditEvent.token_usage`, `TournamentConfig.llm_provider`, and promote `httpx>=0.28` to runtime dependencies (`models.py`, `pyproject.toml`, `test_models.py`).
 - [ ] **T2**: Reorder prompts to Static-First prefix layout (`prompts.py`), update `MockLLMClient` counterparty matching (`llm.py`) and `/api/arena/prompt-preview` placeholders (`arena/service.py`), and add prefix-stability + Fog-of-War tests (`test_prompts.py`, `test_arena_api.py`).
 - [ ] **T3**: Implement `LLMAPIError`, `resolve_llm_config`, `create_llm_client`, `OpenAICompatibleLLMClient`, and token/cache-hit extraction on both `OpenAICompatibleLLMClient` and `GeminiLLMClient` (`llm.py`, `test_llm.py`).
 - [ ] **T4**: Aggregate `TokenUsage` in `run_tournament` (`engine.py`) and render provider/model + token/cache-hit summary in `RichTournamentObserver` (`ui.py`, `test_engine.py`, `test_ui.py`).

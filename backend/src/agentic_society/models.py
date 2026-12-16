@@ -7,6 +7,7 @@ from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 from pathlib import Path, PureWindowsPath
 from typing import Annotated, Literal
+from urllib.parse import urlparse
 
 from pydantic import (
     BaseModel,
@@ -59,6 +60,22 @@ class MemoryMode(StrEnum):
 
     GRAPH = "graph"
     MARKDOWN = "markdown"
+
+
+class LLMProvider(StrEnum):
+    """Supported live LLM backend providers."""
+
+    GEMINI = "gemini"
+    OPENAI_COMPATIBLE = "openai_compatible"
+
+
+_LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+
+
+def is_loopback_url(url: str) -> bool:
+    """Return True if `url` targets a local loopback host (e.g. local Ollama/vLLM)."""
+    parsed = urlparse(url)
+    return (parsed.hostname or "").lower() in _LOOPBACK_HOSTS
 
 
 TOURNAMENT_SUBJECT = "tournament"
@@ -594,6 +611,105 @@ class MatchConfig(_StrictModel):
         return cleaned
 
 
+class TokenUsage(_StrictModel):
+    """Aggregated token and prompt-cache-hit usage reported by an LLM provider."""
+
+    input_tokens: int = Field(default=0, ge=0)
+    cached_input_tokens: int = Field(default=0, ge=0)
+    output_tokens: int = Field(default=0, ge=0)
+    calls: int = Field(default=0, ge=0)
+
+    @model_validator(mode="after")
+    def _validate_cached_tokens(self) -> "TokenUsage":
+        if self.cached_input_tokens > self.input_tokens:
+            raise ValueError(
+                f"cached_input_tokens ({self.cached_input_tokens}) cannot exceed "
+                f"input_tokens ({self.input_tokens})."
+            )
+        return self
+
+    @property
+    def total_tokens(self) -> int:
+        return self.input_tokens + self.output_tokens
+
+    @property
+    def cache_hit_rate(self) -> float:
+        return (self.cached_input_tokens / self.input_tokens) if self.input_tokens > 0 else 0.0
+
+    def __add__(self, other: "TokenUsage") -> "TokenUsage":
+        return TokenUsage(
+            input_tokens=self.input_tokens + other.input_tokens,
+            cached_input_tokens=self.cached_input_tokens + other.cached_input_tokens,
+            output_tokens=self.output_tokens + other.output_tokens,
+            calls=self.calls + other.calls,
+        )
+
+
+class LLMConfig(_StrictModel):
+    """Validated provider-agnostic LLM connection configuration."""
+
+    provider: LLMProvider = Field(default=LLMProvider.GEMINI)
+    model: str = Field(default="gemini-3.5-flash-lite")
+    api_key: str | None = None
+    base_url: str | None = None
+    prompt_cache_key: str | None = None
+    timeout_sec: float = Field(default=60.0, gt=0.0)
+
+    @field_validator("model")
+    @classmethod
+    def _validate_model(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("LLM model must not be empty.")
+        return cleaned
+
+    @field_validator("api_key", "prompt_cache_key")
+    @classmethod
+    def _normalize_optional_str(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return cleaned or None
+
+    @field_validator("base_url")
+    @classmethod
+    def _validate_base_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip().rstrip("/")
+        if not cleaned:
+            return None
+        parsed = urlparse(cleaned)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            raise ValueError(
+                f"Invalid base_url {value!r}: must start with http:// or https:// "
+                "and include a host."
+            )
+        return cleaned
+
+    @model_validator(mode="after")
+    def _validate_provider_requirements(self) -> "LLMConfig":
+        if self.provider == LLMProvider.OPENAI_COMPATIBLE and self.base_url is None:
+            raise ValueError("base_url is required when provider is 'openai_compatible'.")
+        return self
+
+    def validate_credentials(self) -> None:
+        """Verify credentials required for live (non-mock) execution."""
+        if self.provider == LLMProvider.GEMINI:
+            if not self.api_key:
+                raise ValueError(
+                    "An API key is required for provider 'gemini' "
+                    "(set LLM_API_KEY or GEMINI_API_KEY)."
+                )
+            return
+        assert self.base_url is not None
+        if not self.api_key and not is_loopback_url(self.base_url):
+            raise ValueError(
+                "An API key is required for remote 'openai_compatible' endpoints "
+                "(set LLM_API_KEY; omit only for local http://localhost or 127.0.0.1 servers)."
+            )
+
+
 class TournamentConfig(_StrictModel):
     """Validated runtime configuration for a 2-to-10-agent round-robin tournament."""
 
@@ -611,6 +727,7 @@ class TournamentConfig(_StrictModel):
     num_agents: int | None = Field(default=None, ge=MIN_AGENTS, le=MAX_AGENTS)
     agent_ids: list[AgentId] | None = None
     interaction_delay_sec: float = Field(default=3.0, ge=0.0)
+    llm_provider: LLMProvider = Field(default=LLMProvider.GEMINI)
     gemini_model: str = Field(default="gemini-3.5-flash-lite")
     config_dir: Path = Field(default=Path("config"))
     state_dir: Path = Field(default=Path("state"))
@@ -815,6 +932,7 @@ class MatchSummaryAuditEvent(_StrictModel):
     roles: dict[AgentId, AgentRole] | None = None
     settlement: IdleDecaySettlement | None = None
     seed: int | None = None
+    token_usage: TokenUsage | None = None
 
 
 AuditEvent = Annotated[
