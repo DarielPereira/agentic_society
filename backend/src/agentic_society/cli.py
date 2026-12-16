@@ -14,8 +14,15 @@ from rich.console import Console
 from rich.text import Text
 
 from agentic_society.engine import run_tournament
-from agentic_society.llm import GeminiLLMClient, LLMClient, MockLLMClient
+from agentic_society.llm import (
+    LLMAPIError,
+    LLMClient,
+    create_llm_client,
+    resolve_llm_config,
+)
 from agentic_society.models import (
+    LLMConfig,
+    LLMProvider,
     MemoryMode,
     TournamentConfig,
     parse_decay_rate,
@@ -30,6 +37,7 @@ class RuntimeSettings:
     """Resolved runtime settings after applying CLI > OS env > .env > default precedence."""
 
     config: TournamentConfig
+    llm_config: LLMConfig
     api_key: str | None
     mock: bool
     compact: bool
@@ -179,10 +187,26 @@ def build_parser() -> argparse.ArgumentParser:
         help="Seconds to pause between LLM calls (INTERACTION_DELAY_SEC).",
     )
     parser.add_argument(
+        "--provider",
+        type=str,
+        choices=[p.value for p in LLMProvider],
+        default=None,
+        help="LLM backend provider: 'gemini' (default) or 'openai_compatible' (LLM_PROVIDER).",
+    )
+    parser.add_argument(
         "--model",
         type=str,
         default=None,
-        help="Gemini model identifier (GEMINI_MODEL).",
+        help="LLM model identifier (LLM_MODEL, or GEMINI_MODEL when provider is gemini).",
+    )
+    parser.add_argument(
+        "--base-url",
+        type=str,
+        default=None,
+        help=(
+            "OpenAI-compatible API base URL ending in /v1 "
+            "(LLM_BASE_URL, e.g. https://api.mistral.ai/v1)."
+        ),
     )
     parser.add_argument(
         "--config-dir",
@@ -425,10 +449,11 @@ def resolve_runtime_settings(
             defaults.interaction_delay_sec,
         )
 
-    gemini_model = (
-        args.model
-        if args.model is not None
-        else (merged_env.get("GEMINI_MODEL") or defaults.gemini_model)
+    llm_config = resolve_llm_config(
+        lambda key: (merged_env.get(key) or "").strip() or None,
+        provider_override=args.provider,
+        model_override=args.model,
+        base_url_override=args.base_url,
     )
     config_dir = args.config_dir if args.config_dir is not None else (base_dir / "config")
     state_dir = args.state_dir if args.state_dir is not None else (base_dir / "state")
@@ -448,15 +473,16 @@ def resolve_runtime_settings(
         num_agents=args.num_agents,
         agent_ids=agent_ids,
         interaction_delay_sec=interaction_delay_sec,
-        gemini_model=gemini_model,
+        llm_provider=llm_config.provider,
+        gemini_model=llm_config.model,
         config_dir=config_dir,
         state_dir=state_dir,
     )
-    api_key = (merged_env.get("GEMINI_API_KEY") or "").strip() or None
 
     return RuntimeSettings(
         config=config,
-        api_key=api_key,
+        llm_config=llm_config,
+        api_key=llm_config.api_key,
         mock=bool(args.mock),
         compact=bool(args.compact),
         audit_prompts=not bool(args.no_audit_prompts),
@@ -477,32 +503,32 @@ def run_cli(
 
     try:
         settings = resolve_runtime_settings(argv, env=env, cwd=cwd)
-        llm_client: LLMClient
-        if settings.mock:
-            llm_client = MockLLMClient()
-            mode_label = "MOCK"
-        else:
-            llm_client = GeminiLLMClient(
-                model=settings.config.gemini_model,
-                api_key=settings.api_key,
-            )
-            mode_label = "LIVE"
+        llm_client: LLMClient = create_llm_client(settings.llm_config, mock=settings.mock)
+        mode_label = "MOCK" if settings.mock else "LIVE"
 
         observer = RichTournamentObserver(
             console=out,
             mode_label=mode_label,
             compact=settings.compact,
         )
-        run_tournament(
-            settings.config,
-            llm_client,
-            observer=observer,
-            audit_prompts=settings.audit_prompts,
-        )
+        try:
+            run_tournament(
+                settings.config,
+                llm_client,
+                observer=observer,
+                audit_prompts=settings.audit_prompts,
+            )
+        finally:
+            close_fn = getattr(llm_client, "close", None)
+            if callable(close_fn):
+                close_fn()
         return 0
     except KeyboardInterrupt:
         err.print(Text("Tournament interrupted by user.", style="bold yellow"))
         return 130
+    except LLMAPIError as exc:
+        err.print(Text(f"LLM API error: {exc}", style="bold red"))
+        return 1
     except (genai_errors.APIError, genai_interactions_errors.APIError) as exc:
         err.print(Text(f"Gemini API error: {exc}", style="bold red"))
         return 1

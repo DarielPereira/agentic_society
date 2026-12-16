@@ -82,7 +82,7 @@ All tests run 100% offline with zero network/API calls:
 - [x] **T2**: Reorder prompts to Static-First prefix layout (`prompts.py`), update `MockLLMClient` counterparty matching (`llm.py`) and `/api/arena/prompt-preview` placeholders (`arena/service.py`), and add prefix-stability + Fog-of-War tests (`test_prompts.py`, `test_arena_api.py`).
 - [x] **T3**: Implement `LLMAPIError`, `resolve_llm_config`, `create_llm_client`, `OpenAICompatibleLLMClient`, and token/cache-hit extraction on both `OpenAICompatibleLLMClient` and `GeminiLLMClient` (`llm.py`, `test_llm.py`).
 - [x] **T4**: Aggregate `TokenUsage` in `run_tournament` (`engine.py`) and render provider/model + token/cache-hit summary in `RichTournamentObserver` (`ui.py`, `test_engine.py`, `test_ui.py`).
-- [ ] **T5**: Wire unified provider config, CLI flags (`--provider`, `--model`, `--base-url`), `create_llm_client`, and clean `LLMAPIError` handling into `cli.py` (`cli.py`, `test_cli.py`).
+- [x] **T5**: Wire unified provider config, CLI flags (`--provider`, `--model`, `--base-url`), `create_llm_client`, and clean `LLMAPIError` handling into `cli.py` (`cli.py`, `test_cli.py`).
 - [ ] **T6**: Wire unified provider config and `create_llm_client` into Arena (`arena/config.py`, `arena/runner.py`, `arena/models.py`, `arena/service.py`), sync `web/src/api/types.ts`, update `.env.example`, and add tests (`test_arena_config_icons.py`, `test_arena_runner.py`, `test_arena_api.py`).
 
 ## 5. Recommended MCP Servers (Optional)
