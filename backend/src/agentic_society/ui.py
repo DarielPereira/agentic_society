@@ -20,6 +20,7 @@ from agentic_society.models import (
     MatchConfig,
     MemoryMode,
     SuspectedRole,
+    TokenUsage,
     TournamentConfig,
     TrustLevel,
     TurnInteraction,
@@ -232,7 +233,8 @@ class RichTournamentObserver:
         elim_label = "ON (tied losers -> $0 split)" if config.loser_redistribution else "OFF"
         lines = [
             (
-                f"Mode: {self._mode_label}  |  Model: {config.gemini_model}  |  "
+                f"Mode: {self._mode_label}  |  "
+                f"Model: {config.llm_provider.value}/{config.gemini_model}  |  "
                 f"Memory: {config.memory_mode.value}  |  Seed: {seed}"
             ),
             (
@@ -450,6 +452,7 @@ class RichTournamentObserver:
         bank_state: BankState,
         seed: int,
         belief_graphs: Mapping[AgentId, AgentBeliefGraph] | None = None,
+        token_usage: TokenUsage | None = None,
     ) -> None:
         self._console.print()
         standings = rank_tournament_standings(bank_state)
@@ -531,6 +534,15 @@ class RichTournamentObserver:
         summary_parts.append(f"Final Pool: ${bank_state.total_money:.2f}")
 
         self._console.print(Text(" | ".join(summary_parts), style="bold"))
+
+        if token_usage is not None and (token_usage.calls > 0 or token_usage.total_tokens > 0):
+            hit_pct = token_usage.cache_hit_rate * 100.0
+            usage_line = (
+                f"Tokens: {token_usage.input_tokens:,} in "
+                f"({token_usage.cached_input_tokens:,} cached, {hit_pct:.1f}%) | "
+                f"{token_usage.output_tokens:,} out | {token_usage.calls:,} calls"
+            )
+            self._console.print(Text(usage_line, style="dim"))
 
         if belief_graphs:
             self._render_belief_summary_table(bank_state, standings, belief_graphs)
