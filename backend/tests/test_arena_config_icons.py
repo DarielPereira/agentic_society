@@ -87,3 +87,35 @@ def test_arena_config_defaults_and_env_precedence(tmp_path: Path) -> None:
 def test_arena_config_rejects_invalid_scoring_mode(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="ARENA_MODE"):
         load_arena_config(base_dir=tmp_path, environ={"ARENA_MODE": "invalid"})
+
+
+def test_arena_config_resolves_unified_llm_and_legacy_gemini(tmp_path: Path) -> None:
+    from agentic_society.models import LLMProvider
+
+    legacy = load_arena_config(
+        base_dir=tmp_path,
+        environ={"GEMINI_API_KEY": "gem-123", "GEMINI_MODEL": "gemini-3.5-flash-lite"},
+    )
+    assert legacy.llm_provider == LLMProvider.GEMINI
+    assert legacy.llm_model == "gemini-3.5-flash-lite"
+    assert legacy.llm_api_key == "gem-123"
+    assert legacy.to_llm_config().provider == LLMProvider.GEMINI
+
+    oai = load_arena_config(
+        base_dir=tmp_path,
+        environ={
+            "LLM_PROVIDER": "openai_compatible",
+            "LLM_BASE_URL": "https://api.mistral.ai/v1/",
+            "LLM_MODEL": "mistral-small-latest",
+            "LLM_API_KEY": "mistral-key",
+            "LLM_PROMPT_CACHE_KEY": "auto",
+            "LLM_TIMEOUT_SEC": "30",
+        },
+    )
+    assert oai.llm_provider == LLMProvider.OPENAI_COMPATIBLE
+    assert oai.llm_base_url == "https://api.mistral.ai/v1"
+    assert oai.llm_model == "mistral-small-latest"
+    assert oai.llm_api_key == "mistral-key"
+    assert oai.llm_prompt_cache_key == "auto"
+    assert oai.llm_timeout_sec == 30.0
+    assert oai.to_llm_config().base_url == "https://api.mistral.ai/v1"

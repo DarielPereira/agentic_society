@@ -703,9 +703,12 @@ class ArenaService:
         else:
             doubler_label = f"{cfg.num_doublers} guaranteed"
 
+        resolved_llm = cfg.to_llm_config()
         return ArenaInfoResponse(
             name="Trust me, I'll make you rich",
             scoring_mode=cfg.scoring_mode,
+            llm_provider=resolved_llm.provider.value,
+            llm_model=resolved_llm.model,
             agents_per_tournament=cfg.agents_per_tournament,
             num_rounds=cfg.num_rounds,
             interactions_per_encounter=cfg.interactions_per_encounter,

@@ -8,8 +8,10 @@ from pathlib import Path
 from typing import Literal
 
 from agentic_society.cli import detect_default_base_dir, parse_dotenv
-from agentic_society.llm import DEFAULT_GEMINI_MODEL
+from agentic_society.llm import DEFAULT_GEMINI_MODEL, resolve_llm_config
 from agentic_society.models import (
+    LLMConfig,
+    LLMProvider,
     parse_decay_rate,
     parse_positive_money,
     parse_transfer_fee_rate,
@@ -45,10 +47,16 @@ class ArenaConfig:
     trust_proxy_headers: bool = False
     dev_username: str | None = None
     dev_password: str | None = None
-    # Server-side periodic tournament scheduler & LLM runner settings (Spec 013)
+    # Server-side periodic tournament scheduler & LLM runner settings (Spec 013 & 016)
     scheduler_enabled: bool = True
     tournament_interval_minutes: int = 60
     max_live_matches_per_day: int = 12
+    llm_provider: LLMProvider = LLMProvider.GEMINI
+    llm_model: str = DEFAULT_GEMINI_MODEL
+    llm_api_key: str | None = None
+    llm_base_url: str | None = None
+    llm_prompt_cache_key: str | None = None
+    llm_timeout_sec: float = 60.0
     gemini_api_key: str | None = None
     gemini_model: str = DEFAULT_GEMINI_MODEL
     interaction_delay_sec: float = 3.0
@@ -63,6 +71,27 @@ class ArenaConfig:
     transfer_fee_rate: Decimal = Decimal("0.05")
     idle_decay_rate: Decimal = Decimal("0.50")
     loser_redistribution: bool = True
+
+    def to_llm_config(self) -> LLMConfig:
+        """Build a validated LLMConfig, preserving legacy gemini_* constructor fields."""
+        resolved_model = (
+            self.llm_model
+            if self.llm_model != DEFAULT_GEMINI_MODEL or self.llm_provider != LLMProvider.GEMINI
+            else self.gemini_model
+        )
+        resolved_key = (
+            self.llm_api_key
+            if self.llm_api_key is not None
+            else (self.gemini_api_key if self.llm_provider == LLMProvider.GEMINI else None)
+        )
+        return LLMConfig(
+            provider=self.llm_provider,
+            model=resolved_model,
+            api_key=resolved_key,
+            base_url=self.llm_base_url,
+            prompt_cache_key=self.llm_prompt_cache_key,
+            timeout_sec=self.llm_timeout_sec,
+        )
 
 
 def _parse_bool(raw: str, name: str) -> bool:
@@ -175,6 +204,8 @@ def load_arena_config(
         else Decimal("0.50")
     )
 
+    llm_cfg = resolve_llm_config(get_val)
+
     return ArenaConfig(
         base_dir=resolved_base,
         config_dir=config_dir,
@@ -199,6 +230,12 @@ def load_arena_config(
         scheduler_enabled=opt_bool("ARENA_SCHEDULER_ENABLED", True),
         tournament_interval_minutes=opt_int("ARENA_TOURNAMENT_INTERVAL_MINUTES", 60, minimum=1),
         max_live_matches_per_day=opt_int("ARENA_MAX_LIVE_MATCHES_PER_DAY", 12, minimum=1),
+        llm_provider=llm_cfg.provider,
+        llm_model=llm_cfg.model,
+        llm_api_key=llm_cfg.api_key,
+        llm_base_url=llm_cfg.base_url,
+        llm_prompt_cache_key=llm_cfg.prompt_cache_key,
+        llm_timeout_sec=llm_cfg.timeout_sec,
         gemini_api_key=get_val("GEMINI_API_KEY"),
         gemini_model=get_val("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL,
         interaction_delay_sec=opt_float("INTERACTION_DELAY_SEC", 3.0),

@@ -122,6 +122,8 @@ export interface SchedulerStatus {
 export interface ArenaInfoResponse {
   name: string;
   scoring_mode: ScoringMode;
+  llm_provider?: string;
+  llm_model?: string;
   agents_per_tournament: number;
   num_rounds: number;
   interactions_per_encounter: number;
