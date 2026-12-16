@@ -33,6 +33,7 @@ from agentic_society.models import (
     AgentRole,
     BankState,
     MemoryMode,
+    TokenUsage,
     TournamentConfig,
     TurnInteraction,
 )
@@ -244,6 +245,7 @@ class DBTournamentObserver:
         bank_state: BankState,
         seed: int,
         belief_graphs: Mapping[AgentId, AgentBeliefGraph] | None = None,
+        token_usage: TokenUsage | None = None,
     ) -> None:
         ordered_ids = rank_tournament_standings(bank_state)
         settlement_accounts = (
