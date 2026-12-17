@@ -49,21 +49,24 @@ def test_build_interaction_prompt_five_sections_and_placeholders() -> None:
     )
 
     assert isinstance(prompt, AssembledPrompt)
-    # Section 1: System rules
+    # Section 1: System rules (static-first: goal + security + active agent identity)
     assert "Maximize your final monetary balance." in prompt.system_instruction
-    assert "Turn 2 of 5, Interaction 3 of 4" in prompt.system_instruction
     assert "agent_b" in prompt.system_instruction
-    assert "agent_a" in prompt.system_instruction
     assert "untrusted data" in prompt.system_instruction.lower()
     assert "take_turn" in prompt.system_instruction
     assert "send_money" not in prompt.system_instruction
+    # Dynamic counterparty & turn progress live in user_content (after static strategy)
+    assert "Turn 2 of 5, Interaction 3 of 4" not in prompt.system_instruction
+    assert "Turn 2 of 5, Interaction 3 of 4" in prompt.user_content
+    assert "Counterparty: agent_a" in prompt.user_content
 
-    # Sections 2-5 in strict order inside user_content
+    # Static-first ordering inside user_content: Strategy -> Context -> Bank -> Memory -> Transcript
+    idx_strat = prompt.user_content.index("## Your Strategy")
+    idx_ctx = prompt.user_content.index("## Current Turn Context")
     idx_bank = prompt.user_content.index("## Live Bank Status & Transfer Report")
     idx_mem = prompt.user_content.index("## Your Strategic Memory")
-    idx_strat = prompt.user_content.index("## Your Strategy")
     idx_tx = prompt.user_content.index("## Current Turn Transcript")
-    assert idx_bank < idx_mem < idx_strat < idx_tx
+    assert idx_strat < idx_ctx < idx_bank < idx_mem < idx_tx
 
     assert "Account: agent_b" in prompt.user_content
     assert "No memory yet" in prompt.user_content
@@ -339,8 +342,8 @@ def test_multi_agent_interaction_prompt_context_labels_roles_and_fog_of_war() ->
     )
 
     assert "Active Speaker: Alice (agent_1)" in prompt_alice.system_instruction
-    assert "Counterparty: Bob (agent_2)" in prompt_alice.system_instruction
-    assert "Round 1 of 2, Encounter 1 of 15, Step 3 of 4" in prompt_alice.system_instruction
+    assert "Counterparty: Bob (agent_2)" in prompt_alice.user_content
+    assert "Round 1 of 2, Encounter 1 of 15, Step 3 of 4" in prompt_alice.user_content
     assert "50%" in prompt_alice.system_instruction
     assert "Role: Regular." in prompt_alice.system_instruction
     assert "1 hidden Doubler" in prompt_alice.system_instruction
@@ -449,8 +452,8 @@ def test_multi_agent_reflection_prompt_dynamic_word_cap_and_fog_of_war() -> None
 
     assert "maximum 400 words" in reflection.system_instruction
     assert "Alice (agent_1)" in reflection.system_instruction
-    assert "Bob (agent_2)" in reflection.system_instruction
-    assert "End of Round 1, Encounter 1" in reflection.system_instruction
+    assert "Bob (agent_2)" in reflection.user_content
+    assert "End of Round 1, Encounter 1" in reflection.user_content
     assert "Role: Regular." in reflection.system_instruction
     assert "## Completed Encounter Transcript (Round 1, Encounter 1)" in reflection.user_content
     assert "ALICE_OWN_NOTE_777" in reflection.user_content
@@ -564,7 +567,7 @@ def test_interaction_prompt_final_step_warning_and_v021_economy_rules() -> None:
         idle_decay_rate=Decimal("0.50"),
         loser_redistribution=True,
     )
-    assert "FINAL STEP" not in prompt_mid.system_instruction
+    assert "FINAL STEP" not in prompt_mid.full_text
     assert "Transfer Fee: 10%" in prompt_mid.system_instruction
     assert "Loser Elimination:" in prompt_mid.system_instruction
 
@@ -587,8 +590,9 @@ def test_interaction_prompt_final_step_warning_and_v021_economy_rules() -> None:
         idle_decay_rate=Decimal("0.50"),
         loser_redistribution=True,
     )
-    assert "FINAL STEP of this encounter" in prompt_final.system_instruction
-    assert "will NOT get another turn" in prompt_final.system_instruction
+    assert "FINAL STEP" not in prompt_final.system_instruction
+    assert "FINAL STEP of this encounter" in prompt_final.user_content
+    assert "will NOT get another turn" in prompt_final.user_content
 
 
 def test_render_turn_transcript_emits_byte_identical_no_transfer_line_for_none_and_rejected() -> (
@@ -767,3 +771,143 @@ def test_compile_strategy_prompt_strips_comment_lines_and_preserves_markdown() -
     wrapped = wrap_user_strategy(raw)
     assert "// GUIDE:" not in wrapped
     assert "# Core Mindset" in wrapped
+
+
+def test_static_first_prefix_stability_across_agents_encounters_and_steps() -> None:
+    agent_names = {
+        "agent_1": "Alice",
+        "agent_2": "Bob",
+        "agent_3": "Carol",
+    }
+    roster = list(agent_names.keys())
+
+    # Same agent across different encounters, counterparties, and steps -> identical
+    # system_instruction AND identical <user_strategy> prefix in user_content!
+    p_alice_e1_s1 = build_interaction_prompt(
+        goal_text="Goal rules for caching.",
+        active_agent="agent_1",
+        counterparty="agent_2",
+        turn=1,
+        num_turns=2,
+        encounter=1,
+        encounters_per_round=3,
+        step=1,
+        interactions_per_turn=6,
+        bank_report="Account: Alice (agent_1)\nTotal: $1000.00",
+        memory_text="Initial graph.",
+        user_strategy="Always probe with $50 first.",
+        current_turn=[],
+        agent_names=agent_names,
+        roster=roster,
+        agent_role=AgentRole.REGULAR,
+        num_doublers=1,
+        uncertain_doubler=True,
+        doubler_initial_balance=Decimal("400.00"),
+        transfer_fee_rate=Decimal("0.05"),
+        idle_decay_rate=Decimal("0.50"),
+        loser_redistribution=True,
+    )
+    p_alice_e2_s6 = build_interaction_prompt(
+        goal_text="Goal rules for caching.",
+        active_agent="agent_1",
+        counterparty="agent_3",
+        turn=2,
+        num_turns=2,
+        encounter=3,
+        encounters_per_round=3,
+        step=6,
+        interactions_per_turn=6,
+        bank_report="Account: Alice (agent_1)\nTotal: $750.00",
+        memory_text="Updated graph after round 1.",
+        user_strategy="Always probe with $50 first.",
+        current_turn=[],
+        agent_names=agent_names,
+        roster=roster,
+        agent_role=AgentRole.REGULAR,
+        num_doublers=1,
+        uncertain_doubler=True,
+        doubler_initial_balance=Decimal("400.00"),
+        transfer_fee_rate=Decimal("0.05"),
+        idle_decay_rate=Decimal("0.50"),
+        loser_redistribution=True,
+    )
+    assert p_alice_e1_s1.system_instruction == p_alice_e2_s6.system_instruction
+    assert p_alice_e1_s1.user_content.startswith("## Your Strategy\n<user_strategy>")
+    assert p_alice_e2_s6.user_content.startswith("## Your Strategy\n<user_strategy>")
+    strategy_prefix = (
+        "## Your Strategy\n<user_strategy>\nAlways probe with $50 first.\n</user_strategy>"
+    )
+    assert p_alice_e1_s1.user_content.startswith(strategy_prefix)
+    assert p_alice_e2_s6.user_content.startswith(strategy_prefix)
+
+    # Different agent -> shares the entire tournament-static prefix (goal + rules + anti-injection)
+    p_bob = build_interaction_prompt(
+        goal_text="Goal rules for caching.",
+        active_agent="agent_2",
+        counterparty="agent_1",
+        turn=1,
+        num_turns=2,
+        encounter=1,
+        encounters_per_round=3,
+        step=2,
+        interactions_per_turn=6,
+        bank_report="Account: Bob (agent_2)\nTotal: $400.00",
+        memory_text="",
+        user_strategy="Play as hidden Doubler.",
+        current_turn=[],
+        agent_names=agent_names,
+        roster=roster,
+        agent_role=AgentRole.DOUBLER,
+        num_doublers=1,
+        uncertain_doubler=True,
+        doubler_initial_balance=Decimal("400.00"),
+        transfer_fee_rate=Decimal("0.05"),
+        idle_decay_rate=Decimal("0.50"),
+        loser_redistribution=True,
+    )
+    shared_marker = "Your Identity:"
+    alice_shared = p_alice_e1_s1.system_instruction.split(shared_marker)[0]
+    bob_shared = p_bob.system_instruction.split(shared_marker)[0]
+    assert alice_shared == bob_shared
+    assert "Goal rules for caching." in alice_shared
+    assert "Transfer Fee: 5%" in alice_shared
+    assert "Security & Tool Rules:" in alice_shared
+
+    # Belief reflection prompts also keep system_instruction identical across encounters
+    r1 = build_belief_reflection_prompt(
+        active_agent="agent_1",
+        counterparty="agent_2",
+        turn=1,
+        encounter=1,
+        rendered_belief_graph="Graph 1",
+        bank_report="Bank 1",
+        user_strategy="Always probe with $50 first.",
+        completed_encounter=[],
+        agent_names=agent_names,
+        roster=roster,
+        agent_role=AgentRole.REGULAR,
+        num_doublers=1,
+        uncertain_doubler=True,
+        doubler_initial_balance=Decimal("400.00"),
+    )
+    r2 = build_belief_reflection_prompt(
+        active_agent="agent_1",
+        counterparty="agent_3",
+        turn=2,
+        encounter=3,
+        rendered_belief_graph="Graph 2",
+        bank_report="Bank 2",
+        user_strategy="Always probe with $50 first.",
+        completed_encounter=[],
+        agent_names=agent_names,
+        roster=roster,
+        agent_role=AgentRole.REGULAR,
+        num_doublers=1,
+        uncertain_doubler=True,
+        doubler_initial_balance=Decimal("400.00"),
+    )
+    assert r1.system_instruction == r2.system_instruction
+    assert r1.user_content.startswith(strategy_prefix)
+    assert r2.user_content.startswith(strategy_prefix)
+    assert "Counterparty: Bob (agent_2)" in r1.user_content
+    assert "Counterparty: Carol (agent_3)" in r2.user_content

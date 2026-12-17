@@ -163,3 +163,69 @@ def test_execute_arena_tournament_isolates_spending_cap_failure_from_leaderboard
 
     # Failed tournament MUST NOT pollute leaderboard
     assert service.get_leaderboard().entries == []
+
+
+def test_arena_runner_uses_provider_factory_and_handles_openai_spending_cap(
+    tmp_path: Path,
+) -> None:
+    import json
+
+    from agentic_society.arena.runner import _build_llm_client
+    from agentic_society.llm import LLMAPIError, OpenAICompatibleLLMClient
+    from agentic_society.models import LLMProvider
+
+    db, base_cfg, _, service = _setup_seeded_arena(tmp_path, agents_per_tournament=4)
+    oai_cfg = ArenaConfig(
+        base_dir=base_cfg.base_dir,
+        config_dir=base_cfg.config_dir,
+        db_path=base_cfg.db_path,
+        scoring_mode="live",
+        llm_provider=LLMProvider.OPENAI_COMPATIBLE,
+        llm_model="mistral-small-latest",
+        llm_base_url="https://api.mistral.ai/v1",
+        llm_api_key="mistral-secret",
+        agents_per_tournament=4,
+        num_rounds=1,
+        interactions_per_encounter=2,
+        interaction_delay_sec=0.0,
+    )
+
+    built = _build_llm_client(oai_cfg)
+    assert isinstance(built, OpenAICompatibleLLMClient)
+    built.close()
+
+    info = service.get_arena_info()
+    assert info.llm_provider == LLMProvider.GEMINI.value
+    assert info.llm_model == base_cfg.llm_model
+
+    class _OpenAISpendingCapLLM:
+        def run_interaction_step(self, *args, **kwargs):
+            raise LLMAPIError(
+                "OpenAI-compatible API error (429): insufficient_quota",
+                status_code=429,
+                body='{"error":{"code":"insufficient_quota"}}',
+            )
+
+        def reflect_memory(self, *args, **kwargs):
+            raise AssertionError("Should not reach reflection")
+
+        def reflect_belief_graph(self, *args, **kwargs):
+            raise AssertionError("Should not reach reflection")
+
+    outcome = execute_arena_tournament(
+        db,
+        oai_cfg,
+        llm_client=_OpenAISpendingCapLLM(),  # type: ignore[arg-type]
+        seed=12,
+    )
+    assert outcome.status == "failed"
+    assert outcome.is_spending_cap is True
+
+    with db.read_connection() as conn:
+        t_row = conn.execute(
+            "SELECT config_json FROM tournaments WHERE id = ?",
+            (outcome.tournament_id,),
+        ).fetchone()
+    snapshot = json.loads(t_row["config_json"])
+    assert snapshot["llm_provider"] == "openai_compatible"
+    assert snapshot["llm_model"] == "mistral-small-latest"

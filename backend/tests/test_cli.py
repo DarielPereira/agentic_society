@@ -479,3 +479,74 @@ def test_resolve_runtime_settings_v021_economy_flags_and_env_precedence(tmp_path
         resolve_runtime_settings([], env={"LOSER_REDISTRIBUTION": "maybe"}, cwd=repo)
     with pytest.raises(ValueError, match="TRANSFER_FEE_RATE"):
         resolve_runtime_settings([], env={"TRANSFER_FEE_RATE": "0.75"}, cwd=repo)
+
+
+def test_cli_unified_llm_provider_flags_env_precedence_and_error_handling(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from agentic_society import cli as cli_mod
+    from agentic_society.llm import LLMAPIError
+    from agentic_society.models import LLMProvider
+
+    repo = _create_sample_repo(tmp_path / "repo", num_agents=3)
+    (repo / ".env").write_text(
+        "LLM_PROVIDER=openai_compatible\n"
+        "LLM_BASE_URL=https://api.mistral.ai/v1\n"
+        "LLM_MODEL=mistral-small-latest\n"
+        "LLM_API_KEY=from-dotenv\n"
+        "LLM_PROMPT_CACHE_KEY=auto\n"
+        "LLM_TIMEOUT_SEC=45\n",
+        encoding="utf-8",
+    )
+
+    from_dotenv = resolve_runtime_settings([], env={}, cwd=repo)
+    assert from_dotenv.llm_config.provider == LLMProvider.OPENAI_COMPATIBLE
+    assert from_dotenv.llm_config.base_url == "https://api.mistral.ai/v1"
+    assert from_dotenv.llm_config.model == "mistral-small-latest"
+    assert from_dotenv.llm_config.api_key == "from-dotenv"
+    assert from_dotenv.llm_config.prompt_cache_key == "auto"
+    assert from_dotenv.llm_config.timeout_sec == 45.0
+    assert from_dotenv.config.llm_provider == LLMProvider.OPENAI_COMPATIBLE
+    assert from_dotenv.config.gemini_model == "mistral-small-latest"
+    assert from_dotenv.api_key == "from-dotenv"
+
+    # CLI flags override .env and OS env
+    from_cli = resolve_runtime_settings(
+        [
+            "--provider",
+            "openai_compatible",
+            "--base-url",
+            "http://127.0.0.1:11434/v1",
+            "--model",
+            "qwen3:14b",
+        ],
+        env={"LLM_MODEL": "env-model", "LLM_BASE_URL": "https://other.example/v1"},
+        cwd=repo,
+    )
+    assert from_cli.llm_config.base_url == "http://127.0.0.1:11434/v1"
+    assert from_cli.llm_config.model == "qwen3:14b"
+
+    # LLMAPIError from create_llm_client / run_tournament exits cleanly with code 1
+    def _boom(*args: object, **kwargs: object) -> object:
+        raise LLMAPIError("Invalid API key", status_code=401)
+
+    monkeypatch.setattr(cli_mod, "create_llm_client", _boom)
+    out = Console(record=True, width=120, force_terminal=False)
+    err = Console(record=True, width=120, force_terminal=False)
+    code = run_cli([], env={}, cwd=repo, console=out, err_console=err)
+    assert code == 1
+    err_text = err.export_text()
+    assert "LLM API error" in err_text
+    assert "Invalid API key" in err_text
+
+    # httpx transport/timeout error also exits cleanly with code 1 (no raw traceback)
+    import httpx
+
+    def _net_boom(*args: object, **kwargs: object) -> object:
+        raise httpx.ConnectError("DNS lookup failed")
+
+    monkeypatch.setattr(cli_mod, "create_llm_client", _net_boom)
+    err_net = Console(record=True, width=120, force_terminal=False)
+    code_net = run_cli([], env={}, cwd=repo, console=out, err_console=err_net)
+    assert code_net == 1
+    assert "DNS lookup failed" in err_net.export_text()

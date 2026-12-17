@@ -537,3 +537,45 @@ def test_rich_tournament_observer_renders_memory_mode_and_final_belief_matrix() 
     assert "Bob*" in out or "Bob" in out
     assert "Carol" in out
     assert "Doubler Suspects" in out
+
+
+def test_rich_tournament_observer_renders_provider_and_token_cache_usage() -> None:
+    from agentic_society.models import LLMProvider, TokenUsage
+
+    console = _make_console()
+    observer = RichTournamentObserver(console=console, mode_label="LIVE")
+    config = TournamentConfig(
+        num_rounds=1,
+        interactions_per_encounter=2,
+        llm_provider=LLMProvider.OPENAI_COMPATIBLE,
+        gemini_model="mistral-small-latest",
+    )
+    bank = BankState(
+        accounts={
+            "agent_1": AccountBalance(initial=Decimal("1000.00"), received=Decimal("0.00")),
+            "agent_2": AccountBalance(initial=Decimal("1000.00"), received=Decimal("0.00")),
+        },
+        roles={"agent_1": AgentRole.REGULAR, "agent_2": AgentRole.REGULAR},
+        agent_names={"agent_1": "Alice", "agent_2": "Bob"},
+    )
+
+    observer.on_tournament_start(config, bank, seed=7, encounters_per_round=1)
+    observer.on_tournament_complete(
+        bank,
+        seed=7,
+        token_usage=TokenUsage(
+            input_tokens=10000,
+            cached_input_tokens=6500,
+            output_tokens=1200,
+            calls=4,
+        ),
+    )
+
+    out = console.export_text()
+    assert "openai_compatible" in out
+    assert "mistral-small-latest" in out
+    assert "10,000 in" in out
+    assert "6,500 cached" in out
+    assert "65.0%" in out
+    assert "1,200 out" in out
+    assert "4 calls" in out

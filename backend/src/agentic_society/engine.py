@@ -1,9 +1,10 @@
 """Headless synchronous match orchestration engine for Agentic Society."""
 
+import inspect
 import secrets
 import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
@@ -30,6 +31,7 @@ from agentic_society.models import (
     MatchSummaryAuditEvent,
     MemoryAuditEvent,
     MemoryMode,
+    TokenUsage,
     TournamentConfig,
     TournamentSetupAuditEvent,
     TurnInteraction,
@@ -425,6 +427,7 @@ class TournamentObserver(Protocol):
         bank_state: BankState,
         seed: int,
         belief_graphs: Mapping[AgentId, AgentBeliefGraph] | None = None,
+        token_usage: TokenUsage | None = None,
     ) -> None: ...
 
 
@@ -495,6 +498,7 @@ class NullTournamentObserver:
         bank_state: BankState,
         seed: int,
         belief_graphs: Mapping[AgentId, AgentBeliefGraph] | None = None,
+        token_usage: TokenUsage | None = None,
     ) -> None:
         return None
 
@@ -512,6 +516,7 @@ class TournamentResult:
     total_interactions: int
     final_memories: dict[AgentId, str]
     final_belief_graphs: dict[AgentId, AgentBeliefGraph] | None = None
+    token_usage: TokenUsage = field(default_factory=TokenUsage)
 
 
 def run_tournament(
@@ -599,6 +604,7 @@ def run_tournament(
 
     total_interactions = 0
     total_encounters = len(schedule)
+    total_usage = TokenUsage()
 
     for enc_idx, enc in enumerate(schedule):
         active_observer.on_encounter_start(enc, encounters_per_round, agent_names)
@@ -662,6 +668,8 @@ def run_tournament(
                 recipient=counterparty,
                 transfer_executor=_execute_transfer,
             )
+            if step_result.usage is not None:
+                total_usage = total_usage + step_result.usage
 
             interaction = TurnInteraction(
                 turn=enc.round_num,
@@ -726,6 +734,8 @@ def run_tournament(
                     doubler_initial_balance=config.doubler_initial_balance,
                 )
                 belief_result = llm_client.reflect_belief_graph(belief_prompt)
+                if belief_result.usage is not None:
+                    total_usage = total_usage + belief_result.usage
                 if belief_result.patch is not None:
                     updated_graph, truncated = apply_belief_patch(
                         refreshed_graph,
@@ -795,6 +805,8 @@ def run_tournament(
                     max_words=memory_limits.max_words,
                     max_chars=memory_limits.max_chars,
                 )
+                if reflection_result.usage is not None:
+                    total_usage = total_usage + reflection_result.usage
                 atomic_write_text(mem_path, reflection_result.memory_text)
                 _append_audit_event(
                     state_paths.audit_file,
@@ -833,6 +845,7 @@ def run_tournament(
         redistribute_losers=config.loser_redistribution,
     )
     final_state = bank.state
+    reported_usage = total_usage if total_usage.calls > 0 else None
     _append_audit_event(
         state_paths.audit_file,
         MatchSummaryAuditEvent(
@@ -841,6 +854,7 @@ def run_tournament(
             roles=final_state.roles,
             settlement=final_state.settlement,
             seed=seed,
+            token_usage=reported_usage,
         ),
     )
 
@@ -849,7 +863,22 @@ def run_tournament(
         if use_graph_memory
         else None
     )
-    active_observer.on_tournament_complete(final_state, seed, belief_graphs=final_belief_graphs)
+    complete_params = inspect.signature(active_observer.on_tournament_complete).parameters
+    if "token_usage" in complete_params or any(
+        p.kind == inspect.Parameter.VAR_KEYWORD for p in complete_params.values()
+    ):
+        active_observer.on_tournament_complete(
+            final_state,
+            seed,
+            belief_graphs=final_belief_graphs,
+            token_usage=reported_usage,
+        )
+    else:
+        active_observer.on_tournament_complete(
+            final_state,
+            seed,
+            belief_graphs=final_belief_graphs,
+        )
 
     final_memories: dict[AgentId, str] = {
         aid: state_paths.memory_file_for(aid).read_text(encoding="utf-8") for aid in roster_ids
@@ -864,4 +893,5 @@ def run_tournament(
         total_interactions=total_interactions,
         final_memories=final_memories,
         final_belief_graphs=final_belief_graphs,
+        token_usage=total_usage,
     )
