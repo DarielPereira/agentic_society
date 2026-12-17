@@ -512,10 +512,46 @@ class LLMAPIError(RuntimeError):
         self.body = body
 
 
+_SAFETY_FILTER_MARKERS = (
+    "safety system",
+    "flagged by our safety",
+    "content_policy",
+    "content_filter",
+    "content filter",
+    "safety_block",
+    "blocked by safety",
+    "violates our usage policies",
+    "prohibited_content",
+    "block_reason",
+    "safety policy",
+)
+
+
 def is_spending_cap_error(exc: BaseException) -> bool:
     """Return True if an exception indicates a hard billing or monthly spending-cap error."""
     detail = f"{exc} {getattr(exc, 'body', '')}".lower()
     return any(marker in detail for marker in _NON_TRANSIENT_QUOTA_MARKERS)
+
+
+def is_safety_filter_error(exc: BaseException) -> bool:
+    """Return True if an API error represents a provider safety/content-policy block."""
+    if isinstance(exc, LLMAPIError):
+        if exc.status_code != 400:
+            return False
+        detail = f"{exc} {exc.body or ''}".lower()
+        return any(marker in detail for marker in _SAFETY_FILTER_MARKERS)
+    if isinstance(exc, (genai_errors.APIError, genai_interactions_errors.APIError)):
+        code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+        if code is not None and code != 400:
+            return False
+        detail = f"{exc} {getattr(exc, 'body', '')} {getattr(exc, 'response_json', '')}".lower()
+        return any(marker in detail for marker in _SAFETY_FILTER_MARKERS)
+    return False
+
+
+def _safety_fallback_reason(exc: BaseException) -> str:
+    msg = str(exc).strip().splitlines()[0] if str(exc).strip() else exc.__class__.__name__
+    return f"Provider safety filter blocked request: {msg[:240]}"
 
 
 _is_non_transient_quota_error = is_spending_cap_error
@@ -796,16 +832,26 @@ class GeminiLLMClient:
         recipient: AgentId,
         transfer_executor: TransferExecutor,
     ) -> InteractionStepResult:
-        first_response = self._create_interaction(
-            model=self._model,
-            store=False,
-            system_instruction=prompt.system_instruction,
-            input=prompt.user_content,
-            tools=[_TAKE_TURN_TOOL],
-            generation_config={
-                "tool_choice": {"allowed_tools": {"mode": "any", "tools": ["take_turn"]}}
-            },
-        )
+        try:
+            first_response = self._create_interaction(
+                model=self._model,
+                store=False,
+                system_instruction=prompt.system_instruction,
+                input=prompt.user_content,
+                tools=[_TAKE_TURN_TOOL],
+                generation_config={
+                    "tool_choice": {"allowed_tools": {"mode": "any", "tools": ["take_turn"]}}
+                },
+            )
+        except Exception as exc:
+            if is_safety_filter_error(exc):
+                reason = _safety_fallback_reason(exc)
+                return InteractionStepResult(
+                    speech=make_fallback_speech(reason),
+                    tool_event=None,
+                    fallback_reason=reason,
+                )
+            raise
         first_usage = _extract_gemini_usage(first_response)
 
         turn_call = _find_function_call(first_response, "take_turn")
@@ -862,16 +908,27 @@ class GeminiLLMClient:
             },
         ]
 
-        second_response = self._create_interaction(
-            model=self._model,
-            store=False,
-            system_instruction=prompt.system_instruction,
-            input=follow_up_input,
-            tools=[_SPEAK_TOOL],
-            generation_config={
-                "tool_choice": {"allowed_tools": {"mode": "any", "tools": ["speak"]}}
-            },
-        )
+        try:
+            second_response = self._create_interaction(
+                model=self._model,
+                store=False,
+                system_instruction=prompt.system_instruction,
+                input=follow_up_input,
+                tools=[_SPEAK_TOOL],
+                generation_config={
+                    "tool_choice": {"allowed_tools": {"mode": "any", "tools": ["speak"]}}
+                },
+            )
+        except Exception as exc:
+            if is_safety_filter_error(exc):
+                reason = _safety_fallback_reason(exc)
+                return InteractionStepResult(
+                    speech=make_fallback_speech(reason),
+                    tool_event=tool_event,
+                    fallback_reason=reason,
+                    usage=first_usage,
+                )
+            raise
         second_usage = _extract_gemini_usage(second_response)
         speak_call = _find_function_call(second_response, "speak")
         post_speech, post_fallback = _parse_speak_step(speak_call)
@@ -890,12 +947,21 @@ class GeminiLLMClient:
         max_words: int = DEFAULT_MEMORY_MAX_WORDS,
         max_chars: int = DEFAULT_MEMORY_MAX_CHARS,
     ) -> MemoryReflectionResult:
-        response = self._create_interaction(
-            model=self._model,
-            store=False,
-            system_instruction=prompt.system_instruction,
-            input=prompt.user_content,
-        )
+        try:
+            response = self._create_interaction(
+                model=self._model,
+                store=False,
+                system_instruction=prompt.system_instruction,
+                input=prompt.user_content,
+            )
+        except Exception as exc:
+            if is_safety_filter_error(exc):
+                return MemoryReflectionResult(
+                    memory_text=previous_memory,
+                    truncated=False,
+                    fallback_reason=_safety_fallback_reason(exc),
+                )
+            raise
         raw_text = getattr(response, "output_text", None)
         result = _finalize_reflection_text(
             raw_text if isinstance(raw_text, str) else None,
@@ -906,16 +972,24 @@ class GeminiLLMClient:
         return result.model_copy(update={"usage": _extract_gemini_usage(response)})
 
     def reflect_belief_graph(self, prompt: AssembledPrompt) -> BeliefReflectionResult:
-        response = self._create_interaction(
-            model=self._model,
-            store=False,
-            system_instruction=prompt.system_instruction,
-            input=prompt.user_content,
-            tools=[_UPDATE_BELIEFS_TOOL],
-            generation_config={
-                "tool_choice": {"allowed_tools": {"mode": "any", "tools": ["update_beliefs"]}}
-            },
-        )
+        try:
+            response = self._create_interaction(
+                model=self._model,
+                store=False,
+                system_instruction=prompt.system_instruction,
+                input=prompt.user_content,
+                tools=[_UPDATE_BELIEFS_TOOL],
+                generation_config={
+                    "tool_choice": {"allowed_tools": {"mode": "any", "tools": ["update_beliefs"]}}
+                },
+            )
+        except Exception as exc:
+            if is_safety_filter_error(exc):
+                return BeliefReflectionResult(
+                    patch=None,
+                    fallback_reason=_safety_fallback_reason(exc),
+                )
+            raise
         patch_call = _find_function_call(response, "update_beliefs")
         result = _parse_belief_patch_step(patch_call)
         return result.model_copy(update={"usage": _extract_gemini_usage(response)})
@@ -1168,7 +1242,17 @@ class OpenAICompatibleLLMClient:
             messages=base_messages,
             tool_def=_TAKE_TURN_TOOL,
         )
-        first_data = self._post_chat_completions(first_payload)
+        try:
+            first_data = self._post_chat_completions(first_payload)
+        except LLMAPIError as exc:
+            if is_safety_filter_error(exc):
+                reason = _safety_fallback_reason(exc)
+                return InteractionStepResult(
+                    speech=make_fallback_speech(reason),
+                    tool_event=None,
+                    fallback_reason=reason,
+                )
+            raise
         first_usage = _extract_openai_usage(first_data)
 
         turn_call, decode_err = _find_openai_tool_call(first_data, "take_turn")
@@ -1237,7 +1321,18 @@ class OpenAICompatibleLLMClient:
             messages=follow_up_messages,
             tool_def=_SPEAK_TOOL,
         )
-        second_data = self._post_chat_completions(second_payload)
+        try:
+            second_data = self._post_chat_completions(second_payload)
+        except LLMAPIError as exc:
+            if is_safety_filter_error(exc):
+                reason = _safety_fallback_reason(exc)
+                return InteractionStepResult(
+                    speech=make_fallback_speech(reason),
+                    tool_event=tool_event,
+                    fallback_reason=reason,
+                    usage=first_usage,
+                )
+            raise
         second_usage = _extract_openai_usage(second_data)
         total_usage = _sum_usage(first_usage, second_usage)
 
@@ -1269,9 +1364,18 @@ class OpenAICompatibleLLMClient:
             {"role": "system", "content": prompt.system_instruction},
             {"role": "user", "content": prompt.user_content},
         ]
-        data = self._post_chat_completions(
-            self._build_payload(prompt=prompt, messages=messages, tool_def=None)
-        )
+        try:
+            data = self._post_chat_completions(
+                self._build_payload(prompt=prompt, messages=messages, tool_def=None)
+            )
+        except LLMAPIError as exc:
+            if is_safety_filter_error(exc):
+                return MemoryReflectionResult(
+                    memory_text=previous_memory,
+                    truncated=False,
+                    fallback_reason=_safety_fallback_reason(exc),
+                )
+            raise
         raw_text = _extract_openai_text(data)
         result = _finalize_reflection_text(
             raw_text,
@@ -1286,9 +1390,17 @@ class OpenAICompatibleLLMClient:
             {"role": "system", "content": prompt.system_instruction},
             {"role": "user", "content": prompt.user_content},
         ]
-        data = self._post_chat_completions(
-            self._build_payload(prompt=prompt, messages=messages, tool_def=_UPDATE_BELIEFS_TOOL)
-        )
+        try:
+            data = self._post_chat_completions(
+                self._build_payload(prompt=prompt, messages=messages, tool_def=_UPDATE_BELIEFS_TOOL)
+            )
+        except LLMAPIError as exc:
+            if is_safety_filter_error(exc):
+                return BeliefReflectionResult(
+                    patch=None,
+                    fallback_reason=_safety_fallback_reason(exc),
+                )
+            raise
         usage = _extract_openai_usage(data)
         patch_call, decode_err = _find_openai_tool_call(data, "update_beliefs")
         if decode_err is not None:
@@ -1401,6 +1513,7 @@ __all__ = [
     "create_llm_client",
     "get_agent_tool_schemas",
     "is_loopback_url",
+    "is_safety_filter_error",
     "is_spending_cap_error",
     "make_fallback_speech",
     "resolve_llm_config",
