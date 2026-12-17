@@ -73,7 +73,7 @@ All tests run 100% offline with zero network/API/Docker daemon dependencies:
 - [x] **T3**: Add `is_safety_filter_error` and graceful safety-block step/reflection fallback on both `OpenAICompatibleLLMClient` and `GeminiLLMClient` (`llm.py`, `test_llm.py`).
 - [x] **T4**: Add structured scheduler/runner lifecycle & token logging and enrich `TournamentRunOutcome` (`arena/runner.py`, `arena/scheduler.py`, `arena/app.py`, `test_arena_runner.py`).
 - [x] **T5**: Convert hero mascot JPGs to display-sized WebP (`< 200 KB` combined), update `TopBlock.tsx`, and add compact beta/privacy footer in `App.tsx` + Vitest check (`web/`).
-- [ ] **T6**: Add portable multi-stage `Dockerfile`, `.dockerignore`, optional Litestream `deploy/entrypoint.sh` & `deploy/litestream.yml`, `fly.toml`, `.env.example` updates, and `docs/deployment-flyio.md` runbook.
+- [x] **T6**: Add portable multi-stage `Dockerfile`, `.dockerignore`, optional Litestream `deploy/entrypoint.sh` & `deploy/litestream.yml`, `fly.toml`, `.env.example` updates, and `docs/deployment-flyio.md` runbook.
 
 ## 5. Recommended MCP Servers (Optional)
 

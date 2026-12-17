@@ -1,5 +1,6 @@
 """TDD tests for production hardening: proxy IP, auth rate limits, security/cache headers, docs."""
 
+import tomllib
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -171,3 +172,61 @@ def test_security_headers_static_cache_control_and_docs_toggle(tmp_path: Path) -
         assert client.get("/openapi.json").status_code == 404
         assert client.get("/docs").status_code == 404
         assert client.get("/redoc").status_code == 404
+
+
+def test_flyio_deployment_artifacts_and_invariants() -> None:
+    repo_root = Path(__file__).resolve().parents[2]
+
+    dockerfile = (repo_root / "Dockerfile").read_text(encoding="utf-8")
+    assert "node:22-slim" in dockerfile
+    assert "python:3.12-slim" in dockerfile
+    assert "litestream" in dockerfile
+    assert "/api/health" in dockerfile
+    assert "/app/deploy/entrypoint.sh" in dockerfile
+
+    dockerignore = (repo_root / ".dockerignore").read_text(encoding="utf-8")
+    for pattern in (".git", ".env", "state/", "web/node_modules", "backend/.venv"):
+        assert pattern in dockerignore
+
+    entrypoint_bytes = (repo_root / "deploy" / "entrypoint.sh").read_bytes()
+    assert b"\r\n" not in entrypoint_bytes, "deploy/entrypoint.sh must use LF line endings"
+    entrypoint = entrypoint_bytes.decode("utf-8")
+    assert "LITESTREAM_REPLICA_URL" in entrypoint
+    assert "litestream restore" in entrypoint
+    assert "litestream replicate" in entrypoint
+    assert "agentic-society-api" in entrypoint
+
+    litestream_yml = (repo_root / "deploy" / "litestream.yml").read_text(encoding="utf-8")
+    assert "${ARENA_DB_PATH}" in litestream_yml
+    assert "${LITESTREAM_REPLICA_URL}" in litestream_yml
+
+    fly_cfg = tomllib.loads((repo_root / "fly.toml").read_text(encoding="utf-8"))
+    assert fly_cfg["primary_region"] == "mad"
+    assert fly_cfg["http_service"]["internal_port"] == 8000
+    assert fly_cfg["http_service"]["force_https"] is True
+    assert fly_cfg["http_service"]["auto_stop_machines"] == "off"
+    assert fly_cfg["http_service"]["min_machines_running"] == 1
+    assert fly_cfg["mounts"]["destination"] == "/data"
+    assert fly_cfg["mounts"]["snapshot_retention"] == 5
+    env = fly_cfg["env"]
+    assert env["ARENA_DB_PATH"] == "/data/arena.db"
+    assert env["ARENA_ENABLE_DOCS"] == "false"
+    assert env["ARENA_COOKIE_SECURE"] == "true"
+    assert env["ARENA_TRUST_PROXY_HEADERS"] == "true"
+    assert env["ARENA_MATCHMAKING_STRATEGY"] == "cold_start"
+
+    env_example = (repo_root / ".env.example").read_text(encoding="utf-8")
+    for key in (
+        "ARENA_ENABLE_DOCS=",
+        "ARENA_AUTH_REGISTER_PER_IP_HOUR=",
+        "ARENA_AUTH_LOGIN_PER_IP_MINUTE=",
+        "ARENA_MATCHMAKING_STRATEGY=",
+        "LITESTREAM_REPLICA_URL=",
+    ):
+        assert key in env_example
+
+    runbook = (repo_root / "docs" / "deployment-flyio.md").read_text(encoding="utf-8")
+    assert "--ha=false" in runbook
+    assert "GEMINI_API_KEY" in runbook
+    assert "LITESTREAM_REPLICA_URL" in runbook
+    assert "/api/health" in runbook
