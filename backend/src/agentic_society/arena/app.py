@@ -47,18 +47,29 @@ from agentic_society.arena.models import (
     TournamentStatus,
     UserPublic,
 )
+from agentic_society.arena.ratelimit import SlidingWindowRateLimiter
 from agentic_society.arena.replay import TournamentReplayService
 from agentic_society.arena.scheduler import ArenaScheduler
 from agentic_society.arena.service import ArenaService
 
 
 def _resolve_client_ip(request: Request, *, trust_proxy_headers: bool) -> str:
+    """Resolve the caller IP safely.
+
+    When behind a trusted edge/reverse proxy (`trust_proxy_headers=True`), prefer
+    authoritative single-IP headers (`Fly-Client-IP`, `CF-Connecting-IP`), and fall back
+    to the rightmost (proxy-appended) `X-Forwarded-For` hop rather than the spoofable
+    leftmost hop.
+    """
     if trust_proxy_headers:
+        for header_name in ("fly-client-ip", "cf-connecting-ip"):
+            val = request.headers.get(header_name, "").strip()
+            if val:
+                return val
         forwarded = request.headers.get("x-forwarded-for", "")
-        if forwarded.strip():
-            first_hop = forwarded.split(",")[0].strip()
-            if first_hop:
-                return first_hop
+        hops = [part.strip() for part in forwarded.split(",") if part.strip()]
+        if hops:
+            return hops[-1]
     if request.client is not None and request.client.host:
         return request.client.host
     return "unknown"
@@ -98,8 +109,19 @@ def create_app(config: ArenaConfig | None = None) -> FastAPI:
 
     app = FastAPI(
         title="Trust me, I'll make you rich — Arena API",
-        version="0.4.0",
+        version="0.5.0",
         lifespan=lifespan,
+        docs_url="/docs" if cfg.enable_docs else None,
+        redoc_url="/redoc" if cfg.enable_docs else None,
+        openapi_url="/openapi.json" if cfg.enable_docs else None,
+    )
+    register_limiter = SlidingWindowRateLimiter(
+        limit=cfg.auth_register_per_ip_hour,
+        window_seconds=3600.0,
+    )
+    login_limiter = SlidingWindowRateLimiter(
+        limit=cfg.auth_login_per_ip_minute,
+        window_seconds=60.0,
     )
     app.state.config = cfg
     app.state.db = db
@@ -107,6 +129,16 @@ def create_app(config: ArenaConfig | None = None) -> FastAPI:
     app.state.service = service
     app.state.replay = replay
     app.state.scheduler = scheduler
+
+    @app.middleware("http")
+    async def add_security_and_cache_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        if request.url.path.startswith("/assets/") and response.status_code == 200:
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
 
     if cfg.cors_origins:
         app.add_middleware(
@@ -173,13 +205,31 @@ def create_app(config: ArenaConfig | None = None) -> FastAPI:
         ]
 
     @app.post("/api/auth/register", response_model=AuthResponse, status_code=201)
-    def register(payload: RegisterRequest, response: Response) -> AuthResponse:
+    def register(payload: RegisterRequest, request: Request, response: Response):
+        client_ip = _resolve_client_ip(request, trust_proxy_headers=cfg.trust_proxy_headers)
+        allowed, retry_after = register_limiter.check_and_record(client_ip)
+        if not allowed:
+            return JSONResponse(
+                status_code=429,
+                content={
+                    "detail": "Too many account registration attempts. Please try again later."
+                },
+                headers={"Retry-After": str(retry_after)},
+            )
         user, token = auth.register(payload.username, payload.password)
         set_session_cookie(response, token)
         return AuthResponse(user=_to_user_public(user, auth=auth, config=cfg))
 
     @app.post("/api/auth/login", response_model=AuthResponse)
-    def login(payload: LoginRequest, response: Response) -> AuthResponse:
+    def login(payload: LoginRequest, request: Request, response: Response):
+        client_ip = _resolve_client_ip(request, trust_proxy_headers=cfg.trust_proxy_headers)
+        allowed, retry_after = login_limiter.check_and_record(client_ip)
+        if not allowed:
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Too many login attempts. Please wait a moment and retry."},
+                headers={"Retry-After": str(retry_after)},
+            )
         user, token = auth.login(payload.username, payload.password)
         set_session_cookie(response, token)
         return AuthResponse(user=_to_user_public(user, auth=auth, config=cfg))
@@ -333,12 +383,12 @@ def create_app(config: ArenaConfig | None = None) -> FastAPI:
         )
 
     if cfg.web_dist_dir is not None:
-        _mount_web_spa(app, cfg.web_dist_dir)
+        _mount_web_spa(app, cfg.web_dist_dir, enable_docs=cfg.enable_docs)
 
     return app
 
 
-def _mount_web_spa(app: FastAPI, web_dist_dir: Path) -> None:
+def _mount_web_spa(app: FastAPI, web_dist_dir: Path, *, enable_docs: bool = True) -> None:
     """Optionally serve built React/Vite static assets while keeping /api/* strictly JSON."""
     resolved_root = web_dist_dir.resolve()
     index_file = resolved_root / "index.html"
@@ -349,10 +399,14 @@ def _mount_web_spa(app: FastAPI, web_dist_dir: Path) -> None:
     if assets_dir.is_dir():
         app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="web_assets")
 
+    disabled_doc_paths = frozenset({"docs", "redoc", "openapi.json"})
+
     @app.get("/{full_path:path}", include_in_schema=False)
     def serve_spa(full_path: str) -> FileResponse:
         cleaned = full_path.lstrip("/")
         if cleaned == "api" or cleaned.startswith("api/"):
+            raise HTTPException(status_code=404, detail="Not Found")
+        if not enable_docs and cleaned in disabled_doc_paths:
             raise HTTPException(status_code=404, detail="Not Found")
 
         if cleaned:
@@ -360,7 +414,7 @@ def _mount_web_spa(app: FastAPI, web_dist_dir: Path) -> None:
             if candidate.is_relative_to(resolved_root) and candidate.is_file():
                 return FileResponse(candidate)
 
-        return FileResponse(index_file)
+        return FileResponse(index_file, headers={"Cache-Control": "no-cache"})
 
 
 def main(argv: Sequence[str] | None = None) -> int:

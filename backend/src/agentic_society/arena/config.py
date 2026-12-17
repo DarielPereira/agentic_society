@@ -18,6 +18,7 @@ from agentic_society.models import (
 )
 
 ScoringMode = Literal["live", "mock"]
+MatchmakingStrategy = Literal["cold_start", "uniform"]
 
 _TRUTHY = frozenset({"1", "true", "yes", "on"})
 _FALSY = frozenset({"0", "false", "no", "off"})
@@ -45,6 +46,10 @@ class ArenaConfig:
     cookie_name: str = "arena_session"
     cookie_secure: bool = False
     trust_proxy_headers: bool = False
+    enable_docs: bool = True
+    auth_register_per_ip_hour: int = 5
+    auth_login_per_ip_minute: int = 10
+    matchmaking_strategy: MatchmakingStrategy = "cold_start"
     dev_username: str | None = None
     dev_password: str | None = None
     # Server-side periodic tournament scheduler & LLM runner settings (Spec 013 & 016)
@@ -204,6 +209,16 @@ def load_arena_config(
         else Decimal("0.50")
     )
 
+    raw_matchmaking = (get_val("ARENA_MATCHMAKING_STRATEGY") or "cold_start").strip().lower()
+    if raw_matchmaking not in ("cold_start", "uniform"):
+        raise ValueError(
+            f"Invalid ARENA_MATCHMAKING_STRATEGY: {raw_matchmaking!r}. "
+            "Expected 'cold_start' or 'uniform'."
+        )
+    matchmaking_strategy: MatchmakingStrategy = (
+        "uniform" if raw_matchmaking == "uniform" else "cold_start"
+    )
+
     llm_cfg = resolve_llm_config(get_val)
 
     return ArenaConfig(
@@ -225,6 +240,10 @@ def load_arena_config(
         cookie_name=get_val("ARENA_COOKIE_NAME") or "arena_session",
         cookie_secure=opt_bool("ARENA_COOKIE_SECURE", False),
         trust_proxy_headers=opt_bool("ARENA_TRUST_PROXY_HEADERS", False),
+        enable_docs=opt_bool("ARENA_ENABLE_DOCS", True),
+        auth_register_per_ip_hour=opt_int("ARENA_AUTH_REGISTER_PER_IP_HOUR", 5, minimum=1),
+        auth_login_per_ip_minute=opt_int("ARENA_AUTH_LOGIN_PER_IP_MINUTE", 10, minimum=1),
+        matchmaking_strategy=matchmaking_strategy,
         dev_username=get_val("ARENA_DEV_USERNAME"),
         dev_password=get_val("ARENA_DEV_PASSWORD"),
         scheduler_enabled=opt_bool("ARENA_SCHEDULER_ENABLED", True),
