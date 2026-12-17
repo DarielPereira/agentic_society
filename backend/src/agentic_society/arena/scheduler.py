@@ -193,13 +193,19 @@ class ArenaScheduler:
 
             self._update_state(last_run_at=utc_now_iso())
             if outcome.is_spending_cap:
+                reason = (
+                    "Auto-paused: LLM spending cap / billing 429 encountered "
+                    f"during tournament {outcome.tournament_id}."
+                )
                 self._update_state(
                     paused=True,
-                    pause_reason=(
-                        "Auto-paused: Gemini spending cap / billing 429 encountered "
-                        f"during tournament {outcome.tournament_id}."
-                    ),
+                    pause_reason=reason,
                     clear_next_run_at=True,
+                )
+                _LOGGER.warning(
+                    "event=scheduler_auto_paused tournament_id=%s reason=%s",
+                    outcome.tournament_id,
+                    reason,
                 )
             return outcome
         finally:

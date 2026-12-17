@@ -229,3 +229,63 @@ def test_arena_runner_uses_provider_factory_and_handles_openai_spending_cap(
     snapshot = json.loads(t_row["config_json"])
     assert snapshot["llm_provider"] == "openai_compatible"
     assert snapshot["llm_model"] == "mistral-small-latest"
+
+
+def test_arena_runner_emits_structured_lifecycle_and_token_logs(tmp_path: Path, caplog) -> None:
+    import logging
+
+    from agentic_society.llm import (
+        BeliefReflectionResult,
+        InteractionStepResult,
+        MemoryReflectionResult,
+    )
+    from agentic_society.models import AgentSpeech, TokenUsage
+
+    db, cfg, _, _ = _setup_seeded_arena(
+        tmp_path,
+        agents_per_tournament=4,
+        num_rounds=1,
+        interactions_per_encounter=2,
+    )
+
+    class _TokenLLM:
+        def run_interaction_step(self, *args, **kwargs) -> InteractionStepResult:
+            return InteractionStepResult(
+                speech=AgentSpeech(private_thought="Think.", public_message="Deal."),
+                usage=TokenUsage(
+                    input_tokens=1000, cached_input_tokens=500, output_tokens=100, calls=1
+                ),
+            )
+
+        def reflect_memory(self, *args, **kwargs) -> MemoryReflectionResult:
+            return MemoryReflectionResult(memory_text="Memo.")
+
+        def reflect_belief_graph(self, *args, **kwargs) -> BeliefReflectionResult:
+            return BeliefReflectionResult(
+                patch=None,
+                usage=TokenUsage(
+                    input_tokens=500, cached_input_tokens=250, output_tokens=50, calls=1
+                ),
+            )
+
+    with caplog.at_level(logging.INFO, logger="agentic_society.arena"):
+        outcome = execute_arena_tournament(
+            db,
+            cfg,
+            llm_client=_TokenLLM(),  # type: ignore[arg-type]
+            seed=7,
+        )
+
+    assert outcome.status == "completed"
+    assert outcome.duration_sec is not None and outcome.duration_sec >= 0.0
+    assert outcome.winner_name is not None
+    assert outcome.token_usage is not None
+    assert outcome.token_usage.calls == 24
+    assert outcome.token_usage.cached_input_tokens == 9000
+
+    messages = "\n".join(rec.getMessage() for rec in caplog.records)
+    assert "event=tournament_start" in messages
+    assert "event=tournament_complete" in messages
+    assert "input_tokens=18000" in messages
+    assert "cached_tokens=9000" in messages
+    assert "cache_hit_pct=50.0%" in messages
