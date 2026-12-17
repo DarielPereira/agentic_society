@@ -916,3 +916,86 @@ def test_run_tournament_graph_mode_persistence_fallback_and_fog_of_war(tmp_path:
             if ev.agent != doubler_id:
                 assert "Role: Doubler." not in ev.prompt_sent
                 assert "Doubler bonus" not in ev.prompt_sent
+
+
+def test_run_tournament_aggregates_token_usage_into_result_and_audit(tmp_path: Path) -> None:
+    from agentic_society.llm import (
+        BeliefReflectionResult,
+        InteractionStepResult,
+        MemoryReflectionResult,
+    )
+    from agentic_society.models import AgentSpeech, MatchSummaryAuditEvent, TokenUsage
+
+    cfg_dir = _write_tournament_config_dir(tmp_path / "config", num_agents=2)
+    state_dir = tmp_path / "state"
+
+    class _UsageTrackingLLM:
+        def run_interaction_step(
+            self,
+            prompt: object,
+            *,
+            sender: str,
+            recipient: str,
+            transfer_executor: object,
+        ) -> InteractionStepResult:
+            return InteractionStepResult(
+                speech=AgentSpeech(private_thought="Think.", public_message="Hello."),
+                tool_event=None,
+                fallback_reason=None,
+                usage=TokenUsage(
+                    input_tokens=1000, cached_input_tokens=600, output_tokens=100, calls=1
+                ),
+            )
+
+        def reflect_memory(
+            self,
+            prompt: object,
+            *,
+            previous_memory: str,
+            max_words: int = 300,
+            max_chars: int = 2500,
+        ) -> MemoryReflectionResult:
+            return MemoryReflectionResult(
+                memory_text="Updated.",
+                usage=TokenUsage(
+                    input_tokens=500, cached_input_tokens=200, output_tokens=50, calls=1
+                ),
+            )
+
+        def reflect_belief_graph(self, prompt: object) -> BeliefReflectionResult:
+            return BeliefReflectionResult(
+                patch=None,
+                fallback_reason=None,
+                usage=TokenUsage(
+                    input_tokens=800, cached_input_tokens=400, output_tokens=60, calls=1
+                ),
+            )
+
+    config = TournamentConfig(
+        num_rounds=1,
+        interactions_per_encounter=2,
+        memory_mode=MemoryMode.GRAPH,
+        seed=5,
+        interaction_delay_sec=0.0,
+        config_dir=cfg_dir,
+        state_dir=state_dir,
+    )
+    result = run_tournament(config, _UsageTrackingLLM(), audit_prompts=False)
+
+    # 1 encounter * (2 interaction steps + 2 belief reflections)
+    expected = TokenUsage(
+        input_tokens=2 * 1000 + 2 * 800,
+        cached_input_tokens=2 * 600 + 2 * 400,
+        output_tokens=2 * 100 + 2 * 60,
+        calls=4,
+    )
+    assert result.token_usage == expected
+
+    adapter: TypeAdapter[AuditEvent] = TypeAdapter(AuditEvent)
+    events = [
+        adapter.validate_json(line)
+        for line in (state_dir / "match_audit.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    summary = events[-1]
+    assert isinstance(summary, MatchSummaryAuditEvent)
+    assert summary.token_usage == expected

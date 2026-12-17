@@ -19,9 +19,8 @@ from agentic_society.arena.matchmaking import (
 )
 from agentic_society.engine import TournamentPrompts, run_tournament
 from agentic_society.llm import (
-    GeminiLLMClient,
     LLMClient,
-    MockLLMClient,
+    create_llm_client,
     is_spending_cap_error,
 )
 from agentic_society.models import (
@@ -33,6 +32,7 @@ from agentic_society.models import (
     AgentRole,
     BankState,
     MemoryMode,
+    TokenUsage,
     TournamentConfig,
     TurnInteraction,
 )
@@ -244,6 +244,7 @@ class DBTournamentObserver:
         bank_state: BankState,
         seed: int,
         belief_graphs: Mapping[AgentId, AgentBeliefGraph] | None = None,
+        token_usage: TokenUsage | None = None,
     ) -> None:
         ordered_ids = rank_tournament_standings(bank_state)
         settlement_accounts = (
@@ -312,6 +313,8 @@ def _create_running_tournament_rows(
             "idle_decay_rate": _fmt_money(config.idle_decay_rate),
             "loser_redistribution": config.loser_redistribution,
             "memory_mode": MemoryMode.GRAPH.value,
+            "llm_provider": config.llm_provider.value,
+            "llm_model": config.to_llm_config().model,
         },
         sort_keys=True,
     )
@@ -366,12 +369,7 @@ def _mark_tournament_failed(
 
 
 def _build_llm_client(config: ArenaConfig) -> LLMClient:
-    if config.scoring_mode == "mock":
-        return MockLLMClient()
-    return GeminiLLMClient(
-        model=config.gemini_model,
-        api_key=config.gemini_api_key,
-    )
+    return create_llm_client(config.to_llm_config(), mock=config.scoring_mode == "mock")
 
 
 def execute_arena_tournament(
@@ -417,6 +415,7 @@ def execute_arena_tournament(
     )
     temp_state_dir = config.db_path.parent / "runs" / tid
     delay = 0.0 if config.scoring_mode == "mock" else config.interaction_delay_sec
+    resolved_llm = config.to_llm_config()
     tournament_cfg = TournamentConfig(
         num_rounds=config.num_rounds,
         interactions_per_encounter=config.interactions_per_encounter,
@@ -430,14 +429,20 @@ def execute_arena_tournament(
         memory_mode=MemoryMode.GRAPH,
         seed=seed,
         interaction_delay_sec=delay,
-        gemini_model=config.gemini_model,
+        llm_provider=resolved_llm.provider,
+        gemini_model=resolved_llm.model,
         config_dir=config.config_dir,
         state_dir=temp_state_dir,
     )
     observer = DBTournamentObserver(db, tid)
 
+    owned_client: LLMClient | None = None
     try:
-        client = llm_client if llm_client is not None else _build_llm_client(config)
+        if llm_client is not None:
+            client = llm_client
+        else:
+            owned_client = _build_llm_client(config)
+            client = owned_client
         result = run_tournament(
             tournament_cfg,
             client,
@@ -461,4 +466,8 @@ def execute_arena_tournament(
             is_spending_cap=is_spending_cap_error(exc),
         )
     finally:
+        if owned_client is not None:
+            close_fn = getattr(owned_client, "close", None)
+            if callable(close_fn):
+                close_fn()
         shutil.rmtree(temp_state_dir, ignore_errors=True)

@@ -4,7 +4,7 @@
 
 A multi-agent social persuasion simulation engine where autonomous AI agents compete to maximize their monetary balance across structured, round-robin 1-on-1 negotiations under strict Fog of War, burned transfer fees, end-of-match idle decay, uncertain hidden asymmetric roles, and loser elimination redistribution.
 
-> **Current Milestone: v0.4 (Web Arena Platform, Fog-of-War POV Replays & Interactive Belief Graphs — Complete)** — Full-stack Matrix-bit single-page Web Arena (`FastAPI + SQLite WAL + scrypt cookie auth` + `React 19 + Vite 6 + Tailwind v4`) layered cleanly atop the v0.3 6-agent round-robin persuasion engine (`5%` fee, `50%` idle decay, `$400` uncertain `Doubler`, tied-loser(s) elimination & survivor split, unified `take_turn`, two-layer Subjective Belief Graphs): periodic anti-collusion tournament scheduler with daily live cost fuse & spending-cap `429` auto-pause, Free vs. Registered versioned agent pool, rolling-window Top-10 leaderboard, 3-tab `How It Works` modal (animated 9-stage explainer, Rules handbook, verbatim `What the Agent Sees` prompt/tool viewer), Fog-of-War POV & developer Omniscient tournament replays with a synchronized interactive SVG Belief Graph viewer, and single-process FastAPI static SPA serving. The latest UI polish adds the **"Trust me, I'll make you rich"** branding with a scroll-reactive mascot hero, Top-15 leaderboard, per-tournament Balance Graph, and strategy prompt templates.
+> **Current Milestone: v0.5 (Provider-Agnostic LLM Interface, Static-First Prefix Caching & Usage Telemetry — Spec 016 Complete)** — Extends the full-stack v0.4 Matrix-bit Web Arena (`FastAPI + SQLite WAL + scrypt cookie auth` + `React 19 + Vite 6 + Tailwind v4`) and v0.3 6-agent round-robin persuasion engine (`5%` fee, `50%` idle decay, `$400` uncertain `Doubler`, tied-loser(s) elimination & survivor split, unified `take_turn`, two-layer Subjective Belief Graphs) with a unified provider-agnostic LLM factory (`gemini` + `openai_compatible` + `mock`), an `httpx`-backed `OpenAICompatibleLLMClient` for OpenAI/Mistral/Fireworks/DeepInfra/DeepSeek/OpenRouter/local Ollama & vLLM, strict Static-First prefix prompt ordering for automatic implicit prefix caching, and end-to-end token & cache-hit observability across CLI, `match_audit.jsonl`, and `/api/arena/info`.
 
 ## Key Features (v0.3)
 
@@ -18,7 +18,7 @@ A multi-agent social persuasion simulation engine where autonomous AI agents com
   - Seeded isolated RNG draws uniformly from `{agent_1, ..., agent_N, None}`, giving **no Doubler** the exact same `1/(N+1)` probability (`1/7` for 6 agents) as each agent.
   - Any assigned Doubler starts with `$400.00` `initial` (vs. `$1,000.00` for Regulars) and immediately mints `+100%` on the `from_initial` portion of incoming transfers (zero bonus on `from_received`, eliminating infinite relay exploits).
 - **Strict Multi-Agent & Role Fog of War + Bank Transcript Grounding**: Agents never see other agents' balances, `<user_strategy>`, rolling memories, `private_thought`, rejected transfer attempts, third-party transfers, or other agents' hidden roles—nor do senders see a recipient's Doubler bonus, nor do Regulars know whether a Doubler actually exists in the current match. Every transcript step includes a deterministic `[BANK]` line (`[BANK] No transfer executed.` is byte-identical for no-transfer and rejected attempts), plus an explicit `FINAL STEP` warning on step `K`.
-- **Cost-Efficient Unified `take_turn` Gemini Adapter & Dynamic Memory Caps**: Uses the `google-genai` Interactions API (`store=False`, `thought_signature` preservation, default `gemini-3.5-flash-lite`) with a single forced `take_turn(private_thought, transfer_amount, public_message)` tool (completing zero-transfer and succeeded-transfer steps in **1 API call**, with conditional post-rejection `speak` on bank errors), `tenacity` retries on transient `429`/`5xx`/connection errors (failing fast on hard spending-cap/billing `429`s), graceful protocol fallbacks, and linearly scaled post-encounter memory caps (`200/300/2,500` at `N=2`; `400/600/4,900` at `N=6`).
+- **Provider-Agnostic LLM Adapters, Static-First Prompt Caching & Telemetry (v0.5)**: Routes both CLI and Web Arena through a unified `create_llm_client` factory (`LLM_PROVIDER=gemini|openai_compatible`, backwards-compatible with `GEMINI_API_KEY`/`GEMINI_MODEL`) supporting `GeminiLLMClient` (`google-genai` Interactions API, `store=False`, `thought_signature` preservation, default `gemini-3.5-flash-lite`) and `OpenAICompatibleLLMClient` (`httpx`-backed `/v1/chat/completions` for OpenAI, Mistral, Fireworks, DeepInfra, DeepSeek, OpenRouter, Groq, and local vLLM/Ollama). Both adapters use single-call forced `take_turn(private_thought, transfer_amount, public_message)` (with conditional post-rejection `speak`), `tenacity` retries on transient `429`/`5xx`/network errors, fail-fast spending-cap/billing `429` handling, Static-First prefix ordering (`Tournament-Static → Agent-Static → Encounter/Step-Dynamic`), and aggregated input/cached/output token reporting.
 - **Two-Layer Subjective Belief Graphs (`--memory-mode graph|markdown`, default `graph`)**: Each agent maintains `state/beliefs/<agent_id>.json` with a **deterministic Python-verified ledger layer** (exact per-counterparty encounters, sent/received counts & totals, and net flow—zero hallucination, strict Fog of War) cleanly separated from an **LLM-updated subjective layer** (`trust`, `suspected_role`, concise notes, attributed `(source -> subject)` claims/rumors with epistemic stances, and rolling `strategic_plan`) merged via Python delta patches (`update_beliefs` forced tool) at zero extra API calls (`240` calls/run).
 - **Real-Time Terminal UI, `--compact` Mode & Offline `--mock`**: Streams omniscient spectator panels, `--compact` highlights, a ranked final **Tournament Leaderboard** (showing roles, `ELIMINATED` status, redistribution deltas, fees burned, and exact pool reconciliation), and a **Final Belief & Suspicion Summary** table via `rich`.
 
@@ -26,8 +26,8 @@ A multi-agent social persuasion simulation engine where autonomous AI agents com
 
 ### Prerequisites
 - [uv](https://docs.astral.sh/uv/) (manages Python 3.11+ and `.venv` automatically)
-- A Google Gemini API key (only needed for live tournaments; not needed for `--mock`)
-- *(Optional, for future `web/` UI)* Node.js >= 22 & `npm`
+- A Google Gemini API key **or** any OpenAI-compatible API endpoint/key (e.g., OpenAI, Mistral, DeepSeek, Fireworks, DeepInfra, or local Ollama/vLLM — not needed for `--mock`)
+- *(Optional, for `web/` UI)* Node.js >= 22 & `npm`
 
 ### 1. Install Dependencies
 ```bash
@@ -52,21 +52,24 @@ uv run --directory backend agentic-society --mock --compact --memory-mode markdo
 uv run --directory backend agentic-society --help
 ```
 
-### 3. Run a Live Gemini Tournament
-1. Copy `.env.example` to `.env` (never commit `.env`) and set your `GEMINI_API_KEY`:
+### 3. Run a Live Tournament (Gemini or Any OpenAI-Compatible Provider)
+1. Copy `.env.example` to `.env` (never commit `.env`) and configure either **Gemini** (`LLM_PROVIDER=gemini` + `GEMINI_API_KEY`) or an **OpenAI-compatible endpoint** (`LLM_PROVIDER=openai_compatible` + `LLM_BASE_URL` + `LLM_MODEL` + `LLM_API_KEY`, with API key optional on `localhost`/`127.0.0.1`):
    ```bash
    cp .env.example .env
    ```
 2. Run a quick 3-agent smoke tournament or a full default 6-agent tournament:
    ```bash
-   # Quick 3-agent, 1-round x 2-step live smoke test
+   # Quick 3-agent, 1-round x 2-step live smoke test (default Gemini)
    uv run --directory backend agentic-society --num-agents 3 --rounds 1 --interactions 2
 
    # Full default 6-agent, 2-round x 6-step tournament
    uv run --directory backend agentic-society
 
-   # Replay a specific seed with a custom model and compact terminal output
-   uv run --directory backend agentic-society --seed 42 --compact --model gemini-4-hydrogen
+   # Run against an OpenAI-compatible provider (e.g. OpenAI, Mistral, or local Ollama/vLLM)
+   uv run --directory backend agentic-society --provider openai_compatible --base-url https://api.openai.com/v1 --model gpt-4o-mini --num-agents 3 --rounds 1 --interactions 4 --compact
+
+   # Replay a specific seed with a custom Gemini model and compact terminal output
+   uv run --directory backend agentic-society --seed 42 --compact --model gemini-3.5-flash-lite
    ```
 
 *(You can also invoke the CLI via `uv run --directory backend python -m agentic_society`.)*
@@ -106,13 +109,17 @@ Precedence is strictly **CLI flags > OS environment variables > `.env` file > bu
 | `--agents ID1,ID2,...` | — | *(all in roster)* | Explicit comma-separated subset of agent IDs (mutually exclusive with `--num-agents`). |
 | `--compact` | — | `false` | Condense live output to encounter headers, bank events, and leaderboard. |
 | `--delay SEC` | `INTERACTION_DELAY_SEC` | `3.0` (`0.0` in `--mock`) | Seconds paused between consecutive LLM calls for rate-limit safety. |
-| `--model ID` | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model identifier (e.g., `gemini-3.5-flash-lite`, `gemini-4-hydrogen`). |
+| `--provider NAME` | `LLM_PROVIDER` | `gemini` | LLM backend provider: `gemini` or `openai_compatible`. |
+| `--model ID` | `LLM_MODEL` *(fallback: `GEMINI_MODEL`)* | `gemini-3.5-flash-lite` | Model identifier (required for `openai_compatible`; defaults to `GEMINI_MODEL` on `gemini`). |
+| `--base-url URL` | `LLM_BASE_URL` | — | OpenAI-compatible base URL ending in `/v1` (required when `LLM_PROVIDER=openai_compatible`). |
+| *(env only)* | `LLM_API_KEY` *(fallback: `GEMINI_API_KEY`)* | *(required for remote)* | Provider API key (`LLM_API_KEY` overrides `GEMINI_API_KEY`; optional on `localhost`/`127.0.0.1`). |
+| *(env only)* | `LLM_PROMPT_CACHE_KEY` | *(blank / omitted)* | Opt-in cache routing hint (`auto` or custom string) for providers supporting `prompt_cache_key`. |
+| *(env only)* | `LLM_TIMEOUT_SEC` | `60` | Per-request HTTP timeout in seconds for `openai_compatible` endpoints. |
 | `--config-dir PATH` | — | `./config` | Directory containing `goal.md`, `roster.json`, and `agents/*.md`. |
 | `--state-dir PATH` | — | `./state` | Directory for runtime state files (reset fresh at tournament start). |
 | `--env-file PATH` | — | `./.env` (if present) | Explicit path to an alternative `.env` file. |
 | `--no-audit-prompts` | — | *(prompts logged)* | Omit full `prompt_sent` snapshots from `state/match_audit.jsonl`. |
 | `--mock` | — | `false` | Run offline with deterministic `MockLLMClient` (`$0`, no API key). |
-| *(env only)* | `GEMINI_API_KEY` | *(required in live mode)* | Gemini API key (read from OS env or `.env`). |
 
 ## Customizing Rosters & Inspecting Outputs
 
@@ -148,12 +155,12 @@ Reset fresh at the start of every tournament:
 │   │   ├── state.py                 # Roster loader, StatePaths, Windows-safe atomic writes & belief I/O
 │   │   ├── bank.py                  # Multi-agent BankEngine, fees, Doubler, decay & loser split
 │   │   ├── scheduler.py             # Circle/Berger scheduler & uncertain 1/(N+1) role assignment
-│   │   ├── prompts.py               # Multi-agent Fog-of-War prompts, final-step warning & caps
-│   │   ├── llm.py                   # LLMClient protocol, GeminiLLMClient & MockLLMClient
-│   │   ├── engine.py                # Synchronous Round->Encounter->Step tournament orchestrator
-│   │   ├── ui.py                    # RichTournamentObserver (--compact, ranked leaderboard & belief matrix)
-│   │   ├── cli.py                   # Stdlib argparse CLI & side-effect-free .env loader
-│   │   └── arena/                   # v0.4 FastAPI server, SQLite WAL persistence, scheduler & FoW replay API
+│   │   ├── prompts.py               # Static-First Fog-of-War prompts, final-step warning & caps
+│   │   ├── llm.py                   # LLMClient protocol, factory, GeminiLLMClient, OpenAICompatibleLLMClient & MockLLMClient
+│   │   ├── engine.py                # Synchronous Round->Encounter->Step tournament orchestrator & token aggregation
+│   │   ├── ui.py                    # RichTournamentObserver (--compact, ranked leaderboard, token stats & belief matrix)
+│   │   ├── cli.py                   # Stdlib argparse CLI, unified LLM config & side-effect-free .env loader
+│   │   └── arena/                   # v0.4/v0.5 FastAPI server, SQLite WAL persistence, scheduler & FoW replay API
 │   └── tests/                       # Deterministic offline unit, service, FoW & FastAPI integration suite
 ├── web/                             # v0.4 Matrix-bit SPA (React 19, Vite 6, Tailwind v4, Vitest + RTL)
 │   ├── src/
@@ -163,7 +170,7 @@ Reset fresh at the start of every tournament:
 │   │   ├── assets/                  # Friendly & evil hero mascot images
 │   │   └── components/              # TopBlock + PixelMorphHeadline, AgentIcon, RulesModal + ArenaFlowAnimation, Auth/Create/Dev modals, AgentsTab, TournamentsTab, BalanceHistoryChart & BeliefGraphViewer
 │   └── tests/                       # Offline Vitest + React Testing Library test suite
-├── specs/                           # Spec-Driven Development specs & plans (001–015)
+├── specs/                           # Spec-Driven Development specs & plans (001–016)
 └── docs/                            # Internal vision, roadmap, decisions & engineering principles
 ```
 
@@ -178,6 +185,8 @@ Reset fresh at the start of every tournament:
   - **Spec 014 (Done)**: Matrix-bit React 19 + Vite + Tailwind v4 SPA shell, 16-icon pixel-art SVG catalogue, Hero + 2-column Top-10 Leaderboard, 3-tab `How It Works` modal (Overview + 9-stage protocol-stack SVG animation, Rules handbook, enriched `What the Agent Sees` verbatim prompt/tool viewer via `/api/arena/prompt-preview`), Auth / Create Agent / Dev Scheduler modals, URL-synced tabs, and full Agents directory + version history editor.
   - **Spec 015 (Done)**: Full Tournament Logs tab with status filters, standings + decay/role reveal, 6-agent Fog-of-War POV switcher (`[CLASSIFIED]` / `OMNISCIENT (DEV)`), chronological encounter scrubber & step timeline, interactive radial Matrix SVG Belief Graph viewer (trust edges, verified cashflow, Doubler halos, Counterparty Inspector, Strategic Plan, Attributed Claims), cross-tab URL jumps, and optional FastAPI static `web/dist` serving.
   - **UI Polish Pass (Done)**: "Trust me, I'll make you rich" rebrand, scroll-reactive mascot hero + canvas pixel-morph headline, Top-15 leaderboard, Balance Graph & consistent agent colors, strategy templates with compile-time `//` comment stripping, refined modals, and filter/modal state resets.
+- **v0.5 (In Progress)**:
+  - **Spec 016 (Done)**: Provider-agnostic LLM configuration (`LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_PROMPT_CACHE_KEY`, `LLM_TIMEOUT_SEC` with `GEMINI_*` backwards compatibility), shared `create_llm_client` factory, `httpx`-backed `OpenAICompatibleLLMClient`, Static-First prefix prompt ordering for automatic implicit prefix caching, and end-to-end token & cache-hit observability across CLI, `match_audit.jsonl`, and `/api/arena/info`.
 
 ## Development & Testing
 
