@@ -1,6 +1,6 @@
 # Spec 017: Fly.io Deployment, Production Hardening & Cold-Start Matchmaking
 
-- **Status**: Approved
+- **Status**: In Progress
 - **Branch**: `feat/017-flyio-deployment-and-hardening`
 - **Owner**: DarielPereira
 
