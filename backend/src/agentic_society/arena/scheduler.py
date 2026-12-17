@@ -10,7 +10,10 @@ from datetime import UTC, datetime, timedelta
 from agentic_society.arena.config import ArenaConfig
 from agentic_society.arena.db import ArenaDatabase, utc_now_iso
 from agentic_society.arena.errors import ConflictError, RateLimitError
-from agentic_society.arena.matchmaking import ParticipantSelector, UniformRandomSelector
+from agentic_society.arena.matchmaking import (
+    ParticipantSelector,
+    build_participant_selector,
+)
 from agentic_society.arena.models import SchedulerStatus
 from agentic_society.arena.runner import TournamentRunOutcome, execute_arena_tournament
 from agentic_society.llm import LLMClient
@@ -35,7 +38,9 @@ class ArenaScheduler:
         self._db = db
         self._config = config
         self._selector: ParticipantSelector = (
-            selector if selector is not None else UniformRandomSelector()
+            selector
+            if selector is not None
+            else build_participant_selector(config.matchmaking_strategy)
         )
         self._run_lock = threading.Lock()
         self._running_tournament_id: str | None = None

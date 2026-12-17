@@ -14,7 +14,7 @@ from agentic_society.arena.db import ArenaDatabase, utc_now_iso
 from agentic_society.arena.matchmaking import (
     CandidateAgent,
     ParticipantSelector,
-    UniformRandomSelector,
+    build_participant_selector,
     load_active_candidates,
 )
 from agentic_society.engine import TournamentPrompts, run_tournament
@@ -384,8 +384,12 @@ def execute_arena_tournament(
     on_created: object | None = None,
 ) -> TournamentRunOutcome:
     """Select participants, run one tournament synchronously, and persist full state to SQLite."""
-    active_selector = selector if selector is not None else UniformRandomSelector()
-    candidates = load_active_candidates(db)
+    active_selector = (
+        selector
+        if selector is not None
+        else build_participant_selector(config.matchmaking_strategy)
+    )
+    candidates = load_active_candidates(db, scoring_mode=config.scoring_mode)
     participants = active_selector.select_participants(
         candidates,
         count=config.agents_per_tournament,
