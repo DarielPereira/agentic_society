@@ -650,7 +650,7 @@ class LLMConfig(_StrictModel):
 
     provider: LLMProvider = Field(default=LLMProvider.GEMINI)
     model: str = Field(default="gemini-3.5-flash-lite")
-    api_key: str | None = None
+    api_key: str | None = Field(default=None, repr=False)
     base_url: str | None = None
     prompt_cache_key: str | None = None
     timeout_sec: float = Field(default=60.0, gt=0.0)
