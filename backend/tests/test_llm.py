@@ -1215,6 +1215,16 @@ def test_openai_compatible_client_reflections_fallbacks_cache_key_and_localhost(
     assert "authorization" not in {k.lower() for k in captured[0].headers}
     req1_json = json.loads(captured[0].content.decode("utf-8"))
     assert isinstance(req1_json.get("prompt_cache_key"), str) and req1_json["prompt_cache_key"]
+    # Auto cache key hashes shared tournament prefix so different agents share the same replica
+    p_a = AssembledPrompt(
+        system_instruction="Shared Goal\n\nYour Identity:\n- Active Speaker: Alice",
+        user_content="User A",
+    )
+    p_b = AssembledPrompt(
+        system_instruction="Shared Goal\n\nYour Identity:\n- Active Speaker: Bob",
+        user_content="User B",
+    )
+    assert client._resolve_cache_key(p_a) == client._resolve_cache_key(p_b)
 
     b2 = client.reflect_belief_graph(_sample_prompt("b2"))
     assert b2.patch is None

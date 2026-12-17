@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
 
+import httpx
 from google.genai import _interactions_errors as genai_interactions_errors
 from google.genai import errors as genai_errors
 from pydantic import ValidationError
@@ -526,7 +527,7 @@ def run_cli(
     except KeyboardInterrupt:
         err.print(Text("Tournament interrupted by user.", style="bold yellow"))
         return 130
-    except LLMAPIError as exc:
+    except (LLMAPIError, httpx.HTTPError) as exc:
         err.print(Text(f"LLM API error: {exc}", style="bold red"))
         return 1
     except (genai_errors.APIError, genai_interactions_errors.APIError) as exc:
