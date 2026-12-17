@@ -1065,7 +1065,12 @@ class OpenAICompatibleLLMClient:
         if self._prompt_cache_key is None:
             return None
         if self._prompt_cache_key.lower() == "auto":
-            digest = hashlib.sha256(prompt.system_instruction.encode("utf-8")).hexdigest()[:16]
+            # Scope auto routing to the shared tournament-static prefix so all agents
+            # in the same tournament land on the same cache replica and share prefix hits.
+            shared_prefix = prompt.system_instruction.split("\n\nYour Identity:")[0].split(
+                "\n\nAgent:"
+            )[0]
+            digest = hashlib.sha256(shared_prefix.encode("utf-8")).hexdigest()[:16]
             return f"asoc-{digest}"
         return self._prompt_cache_key
 

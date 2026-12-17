@@ -538,3 +538,15 @@ def test_cli_unified_llm_provider_flags_env_precedence_and_error_handling(
     err_text = err.export_text()
     assert "LLM API error" in err_text
     assert "Invalid API key" in err_text
+
+    # httpx transport/timeout error also exits cleanly with code 1 (no raw traceback)
+    import httpx
+
+    def _net_boom(*args: object, **kwargs: object) -> object:
+        raise httpx.ConnectError("DNS lookup failed")
+
+    monkeypatch.setattr(cli_mod, "create_llm_client", _net_boom)
+    err_net = Console(record=True, width=120, force_terminal=False)
+    code_net = run_cli([], env={}, cwd=repo, console=out, err_console=err_net)
+    assert code_net == 1
+    assert "DNS lookup failed" in err_net.export_text()
