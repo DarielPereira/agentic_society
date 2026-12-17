@@ -1,8 +1,10 @@
 """Bridge connecting headless engine.run_tournament to persistent SQLite Arena tables."""
 
 import json
+import logging
 import random
 import shutil
+import time
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -44,6 +46,9 @@ def _fmt_money(value: Decimal) -> str:
     return f"{value.quantize(CENT, rounding=ROUND_HALF_UP):.2f}"
 
 
+_LOGGER = logging.getLogger(__name__)
+
+
 @dataclass(frozen=True)
 class TournamentRunOutcome:
     """Result of a single executed arena tournament run."""
@@ -53,6 +58,9 @@ class TournamentRunOutcome:
     seed: int | None
     error_message: str | None = None
     is_spending_cap: bool = False
+    duration_sec: float | None = None
+    winner_name: str | None = None
+    token_usage: TokenUsage | None = None
 
 
 class DBTournamentObserver:
@@ -440,6 +448,16 @@ def execute_arena_tournament(
     )
     observer = DBTournamentObserver(db, tid)
 
+    started_monotonic = time.monotonic()
+    _LOGGER.info(
+        "event=tournament_start tournament_id=%s mode=%s provider=%s model=%s agents=%d",
+        tid,
+        config.scoring_mode,
+        resolved_llm.provider.value,
+        resolved_llm.model,
+        len(participants),
+    )
+
     owned_client: LLMClient | None = None
     try:
         if llm_client is not None:
@@ -454,20 +472,56 @@ def execute_arena_tournament(
             audit_prompts=False,
             prompts=prompts,
         )
+        duration_sec = round(time.monotonic() - started_monotonic, 2)
+        ordered = rank_tournament_standings(result.bank_state)
+        winner_id = ordered[0] if ordered else None
+        winner_name = (
+            result.bank_state.agent_names.get(winner_id, winner_id)
+            if winner_id is not None
+            else None
+        )
+        usage = result.token_usage if result.token_usage.calls > 0 else None
+        _LOGGER.info(
+            "event=tournament_complete tournament_id=%s seed=%s duration_sec=%.2f "
+            "winner=%s input_tokens=%d cached_tokens=%d cache_hit_pct=%.1f%% "
+            "output_tokens=%d llm_calls=%d",
+            tid,
+            result.seed,
+            duration_sec,
+            winner_name or "unknown",
+            usage.input_tokens if usage is not None else 0,
+            usage.cached_input_tokens if usage is not None else 0,
+            (usage.cache_hit_rate * 100.0) if usage is not None else 0.0,
+            usage.output_tokens if usage is not None else 0,
+            usage.calls if usage is not None else 0,
+        )
         return TournamentRunOutcome(
             tournament_id=tid,
             status="completed",
             seed=result.seed,
+            duration_sec=duration_sec,
+            winner_name=winner_name,
+            token_usage=usage,
         )
     except Exception as exc:
+        duration_sec = round(time.monotonic() - started_monotonic, 2)
         err_msg = str(exc) or exc.__class__.__name__
+        spending_cap = is_spending_cap_error(exc)
         _mark_tournament_failed(db, tid, err_msg)
+        _LOGGER.error(
+            "event=tournament_failed tournament_id=%s duration_sec=%.2f spending_cap=%s error=%s",
+            tid,
+            duration_sec,
+            spending_cap,
+            err_msg[:300],
+        )
         return TournamentRunOutcome(
             tournament_id=tid,
             status="failed",
             seed=seed,
             error_message=err_msg,
-            is_spending_cap=is_spending_cap_error(exc),
+            is_spending_cap=spending_cap,
+            duration_sec=duration_sec,
         )
     finally:
         if owned_client is not None:

@@ -1,6 +1,7 @@
 """FastAPI application factory, HTTP routes, cookie auth wiring, and Uvicorn CLI."""
 
 import argparse
+import logging
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import replace
@@ -443,5 +444,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         mode: ScoringMode = "mock" if args.mode == "mock" else "live"
         cfg = replace(cfg, scoring_mode=mode)
 
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+    )
     uvicorn.run(create_app(cfg), host=cfg.host, port=cfg.port)
     return 0

@@ -71,7 +71,7 @@ All tests run 100% offline with zero network/API/Docker daemon dependencies:
 - [x] **T1**: Add bounded `SlidingWindowRateLimiter`, spoof-resistant `_resolve_client_ip`, auth rate limiting, security & static cache headers, and `ARENA_ENABLE_DOCS` toggle (`arena/ratelimit.py`, `arena/config.py`, `arena/app.py`, `test_arena_hardening.py`, `test_arena_config_icons.py`).
 - [x] **T2**: Implement `ColdStartWeightedSelector` and mode-scoped `completed_version_matches` loading, wired into `ArenaScheduler` and `execute_arena_tournament` (`arena/matchmaking.py`, `arena/runner.py`, `arena/scheduler.py`, `arena/app.py`, `test_arena_matchmaking.py`).
 - [x] **T3**: Add `is_safety_filter_error` and graceful safety-block step/reflection fallback on both `OpenAICompatibleLLMClient` and `GeminiLLMClient` (`llm.py`, `test_llm.py`).
-- [ ] **T4**: Add structured scheduler/runner lifecycle & token logging and enrich `TournamentRunOutcome` (`arena/runner.py`, `arena/scheduler.py`, `arena/app.py`, `test_arena_runner.py`).
+- [x] **T4**: Add structured scheduler/runner lifecycle & token logging and enrich `TournamentRunOutcome` (`arena/runner.py`, `arena/scheduler.py`, `arena/app.py`, `test_arena_runner.py`).
 - [ ] **T5**: Convert hero mascot JPGs to display-sized WebP (`< 200 KB` combined), update `TopBlock.tsx`, and add compact beta/privacy footer in `App.tsx` + Vitest check (`web/`).
 - [ ] **T6**: Add portable multi-stage `Dockerfile`, `.dockerignore`, optional Litestream `deploy/entrypoint.sh` & `deploy/litestream.yml`, `fly.toml`, `.env.example` updates, and `docs/deployment-flyio.md` runbook.
 
