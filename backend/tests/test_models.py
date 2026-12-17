@@ -844,6 +844,14 @@ class TestLLMConfigAndTokenUsage:
         assert remote_cfg.base_url == "https://api.mistral.ai/v1"
         assert remote_cfg.api_key is None
         assert remote_cfg.prompt_cache_key == "arena-v1"
+        assert "secret-token" not in repr(
+            LLMConfig(
+                provider=LLMProvider.OPENAI_COMPATIBLE,
+                model="mistral-small-latest",
+                base_url="https://api.mistral.ai/v1",
+                api_key="secret-token",
+            )
+        )
         with pytest.raises(ValueError, match="API key"):
             remote_cfg.validate_credentials()
 
