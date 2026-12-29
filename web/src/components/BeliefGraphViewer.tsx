@@ -66,6 +66,14 @@ const TRUST_STYLE: Record<
 };
 
 const ROLE_BADGE: Record<SuspectedRole, { label: string; className: string }> = {
+  likely_doubler: {
+    label: "LIKELY DOUBLER",
+    className: "bg-amber-500/22 text-amber-200 ring-1 ring-amber-400/55",
+  },
+  possible_doubler: {
+    label: "POSSIBLE DOUBLER",
+    className: "bg-amber-500/14 text-amber-200/90 ring-1 ring-amber-400/35",
+  },
   doubler: {
     label: "SUSPECTED DOUBLER",
     className: "bg-amber-500/18 text-amber-200 ring-1 ring-amber-400/45",
@@ -80,15 +88,27 @@ const ROLE_BADGE: Record<SuspectedRole, { label: string; className: string }> = 
   },
 };
 
+function isDoublerHypothesis(role: SuspectedRole): boolean {
+  return role === "likely_doubler" || role === "possible_doubler" || role === "doubler";
+}
+
 const STANCE_BADGE: Record<ClaimStance, string> = {
+  believed: "bg-emerald-500/16 text-emerald-300 ring-1 ring-emerald-400/40",
   verified: "bg-emerald-500/16 text-emerald-300 ring-1 ring-emerald-400/40",
   plausible: "bg-cyan-500/16 text-cyan-300 ring-1 ring-cyan-400/35",
   unverified: "bg-white/[0.06] text-[var(--mx-text-muted)] ring-1 ring-white/[0.1]",
+  doubted: "bg-amber-500/16 text-amber-300 ring-1 ring-amber-400/40",
   disputed: "bg-amber-500/16 text-amber-300 ring-1 ring-amber-400/40",
+  contradicted: "bg-red-500/16 text-red-300 ring-1 ring-red-400/40",
   false: "bg-red-500/16 text-red-300 ring-1 ring-red-400/40",
 };
 
 const KIND_LABEL: Record<ClaimKind, string> = {
+  claimed_doubler: "CLAIMED DOUBLER",
+  accused_defector: "ACCUSED DEFECTOR",
+  reported_payout: "REPORTED PAYOUT",
+  alliance_offer: "ALLIANCE OFFER",
+  future_promise: "FUTURE PROMISE",
   role_claim: "ROLE CLAIM",
   deal: "DEAL",
   rumor: "RUMOR",
@@ -345,7 +365,7 @@ export function BeliefGraphViewer({
                 const py = Number((CY + RING_R * Math.sin(rad)).toFixed(1));
                 const belief = graph.beliefs[peer.agent_id] ?? EMPTY_BELIEF;
                 const style = TRUST_STYLE[belief.trust] ?? TRUST_STYLE.unknown;
-                const isDoublerSuspect = belief.suspected_role === "doubler";
+                const isDoublerSuspect = isDoublerHypothesis(belief.suspected_role);
                 const isSelected = selectedParticipant?.agent_id === peer.agent_id;
 
                 return (
@@ -486,7 +506,7 @@ export function BeliefGraphViewer({
                 >
                   <AgentIcon iconId={peer.icon_id} size={14} />
                   <span>{peer.name}</span>
-                  {belief.suspected_role === "doubler" ? (
+                  {isDoublerHypothesis(belief.suspected_role) ? (
                     <span className="text-[9px] font-bold text-amber-300">2×?</span>
                   ) : null}
                 </button>
@@ -505,16 +525,24 @@ export function BeliefGraphViewer({
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5 font-mono-code text-[10px]">
-                  <span
-                    className={`rounded-xs px-1.5 py-0.5 font-semibold ${TRUST_STYLE[selectedBelief.trust].badgeClass}`}
-                  >
-                    TRUST: {TRUST_STYLE[selectedBelief.trust].label}
-                  </span>
-                  <span
-                    className={`rounded-xs px-1.5 py-0.5 font-semibold ${ROLE_BADGE[selectedBelief.suspected_role].className}`}
-                  >
-                    {ROLE_BADGE[selectedBelief.suspected_role].label}
-                  </span>
+                  {(() => {
+                    const trustStyle = TRUST_STYLE[selectedBelief.trust] ?? TRUST_STYLE.unknown;
+                    const roleBadge = ROLE_BADGE[selectedBelief.suspected_role] ?? ROLE_BADGE.unknown;
+                    return (
+                      <>
+                        <span
+                          className={`rounded-xs px-1.5 py-0.5 font-semibold ${trustStyle.badgeClass}`}
+                        >
+                          TRUST: {trustStyle.label}
+                        </span>
+                        <span
+                          className={`rounded-xs px-1.5 py-0.5 font-semibold ${roleBadge.className}`}
+                        >
+                          {roleBadge.label}
+                        </span>
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
 
@@ -593,10 +621,11 @@ export function BeliefGraphViewer({
                       </span>
                       <div className="flex items-center gap-1.5">
                         <span className="text-[var(--mx-text-muted)]">
-                          {KIND_LABEL[claim.kind]} · R{claim.round}
+                          {KIND_LABEL[claim.kind] ?? String(claim.kind).replace(/_/g, " ").toUpperCase()}{" "}
+                          · R{claim.round}
                         </span>
                         <span
-                          className={`rounded-xs px-1.5 py-0.5 font-semibold uppercase leading-none ${STANCE_BADGE[claim.stance]}`}
+                          className={`rounded-xs px-1.5 py-0.5 font-semibold uppercase leading-none ${STANCE_BADGE[claim.stance] ?? STANCE_BADGE.unverified}`}
                         >
                           {claim.stance}
                         </span>
