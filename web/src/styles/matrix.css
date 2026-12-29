@@ -274,3 +274,74 @@ dialog.mx-dialog::backdrop {
     animation: none;
   }
 }
+
+/* Native <progress> styled as a Matrix-bit segmented phosphor bar (Modern Web Guidance) */
+progress.mx-progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  border: 1px solid rgba(74, 222, 128, 0.28);
+  border-radius: 3px;
+  overflow: clip;
+  container-type: inline-size;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 8px,
+      rgba(5, 8, 7, 0.62) 8px 10px
+    ),
+    rgba(74, 222, 128, 0.09);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.55);
+  --mx-progress-fill:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 8px,
+      rgba(5, 8, 7, 0.45) 8px 10px
+    ),
+    linear-gradient(90deg, #16a34a 0%, #4ade80 68%, #22d3ee 100%);
+  --progress-bar-indeterminate-size: 32%;
+  --progress-bar-indeterminate-duration: 1.8s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  progress.mx-progress {
+    --progress-bar-indeterminate-duration: 10s;
+  }
+}
+
+progress.mx-progress:indeterminate {
+  --progress-bar-animation: mx-progress-indeterminate var(--progress-bar-indeterminate-duration)
+    infinite linear;
+}
+
+progress.mx-progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+progress.mx-progress::-webkit-progress-value {
+  background: var(--mx-progress-fill);
+  box-shadow: 0 0 12px rgba(74, 222, 128, 0.55);
+  transition: inline-size 0.4s ease-out;
+  animation: var(--progress-bar-animation, revert-rule);
+}
+
+progress.mx-progress::-moz-progress-bar {
+  background: var(--mx-progress-fill);
+  box-shadow: 0 0 12px rgba(74, 222, 128, 0.55);
+  transition: inline-size 0.4s ease-out;
+  animation: var(--progress-bar-animation, revert-rule);
+}
+
+@keyframes mx-progress-indeterminate {
+  from,
+  to {
+    inline-size: var(--progress-bar-indeterminate-size);
+    margin-right: auto;
+  }
+  from {
+    translate: -100%;
+  }
+  to {
+    translate: 100cqi;
+  }
+}

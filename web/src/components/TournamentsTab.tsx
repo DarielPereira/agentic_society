@@ -17,6 +17,7 @@ import { buildParticipantColorMap } from "../lib/agentColors";
 import { AgentIcon } from "./AgentIcon";
 import { BalanceHistoryChart } from "./BalanceHistoryChart";
 import { BeliefGraphViewer } from "./BeliefGraphViewer";
+import { LiveTournamentProgress } from "./LiveTournamentProgress";
 
 type FeedFilter = "all" | "completed" | "running";
 type OverviewView = "scoreboard" | "chart";
@@ -535,6 +536,18 @@ export function TournamentsTab({
                       {new Date(item.started_at).toLocaleDateString()}
                     </span>
                   </div>
+                  {item.status === "running" ? (
+                    <LiveTournamentProgress
+                      progress={{
+                        completed_steps: item.completed_steps ?? 0,
+                        total_steps: item.total_steps ?? 0,
+                        completed_encounters: item.completed_encounters ?? 0,
+                        total_encounters: item.total_encounters ?? 0,
+                        started_at: item.started_at,
+                      }}
+                      variant="compact"
+                    />
+                  ) : null}
                 </button>
               );
             })
@@ -571,6 +584,19 @@ export function TournamentsTab({
                 {selectedTournament.seed ?? "—"} · ENCOUNTERS{" "}
                 {selectedTournament.completed_encounters}/{selectedTournament.total_encounters}
               </p>
+
+              {selectedTournament.status === "running" ? (
+                <LiveTournamentProgress
+                  progress={{
+                    completed_steps: selectedTournament.completed_steps ?? 0,
+                    total_steps: selectedTournament.total_steps ?? 0,
+                    completed_encounters: selectedTournament.completed_encounters,
+                    total_encounters: selectedTournament.total_encounters,
+                    started_at: selectedTournament.started_at,
+                  }}
+                  variant="detailed"
+                />
+              ) : null}
 
               {user?.is_developer ? (
                 <div className="mt-2.5 flex justify-center sm:absolute sm:right-4 sm:top-4 sm:mt-0">
