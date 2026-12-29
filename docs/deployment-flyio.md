@@ -6,7 +6,7 @@ This guide deploys **Trust me, I'll make you rich** as a single always-on contai
 
 | Resource | Spec | Est. Gross / mo | Notes |
 | :--- | :--- | ---: | :--- |
-| Compute VM | `1 × shared-cpu-1x` (`512mb` RAM, `mad`) | ~$3.19 | Always-on (`auto_stop_machines = "off"`) so hourly tournaments run reliably |
+| Compute VM | `1 × shared-cpu-1x` (`512mb` RAM, `fra`) | ~$3.19 | Always-on (`auto_stop_machines = "off"`) so hourly tournaments run reliably |
 | Persistent Volume | `3gb` ext4 mounted at `/data` | ~$0.45 | Automatic daily snapshots retained for **5 days** (`snapshot_retention = 5`) |
 | Shared IPv4 + IPv6 | Included | $0.00 | **Do not** allocate a dedicated IPv4 (`$2/mo`) |
 | Outbound Bandwidth | First 100 GB free in EU | ~$0.00 | Hashed `/assets/*` cached `immutable` for 1 year; hero WebP ~59 KB total |
@@ -39,14 +39,14 @@ This guide deploys **Trust me, I'll make you rich** as a single always-on contai
 ## 2. First-Time App Setup
 
 1. Pick a globally unique Fly app name and update `app = "..."` at the top of [fly.toml](../fly.toml) (for example `trust-me-arena-prod`).
-   - Region defaults to `mad` (Madrid, Europe). Change `primary_region` to `fra` or `ams` if preferred.
+   - Region defaults to `fra` (Frankfurt, Fly.io's permanent EU core hub; `mad`/`ams` were retired/consolidated). Change `primary_region` to `lhr` (London) only if preferred.
 2. Create the Fly app without deploying yet:
    ```bash
    fly apps create <your-app-name>
    ```
 3. Create the `3gb` persistent volume in your chosen region (matches `[mounts]` in `fly.toml`):
    ```bash
-   fly volumes create arena_data --region mad --size 3 --snapshot-retention 5
+   fly volumes create arena_data --region fra --size 3 --snapshot-retention 5
    ```
 4. Allocate a free **shared** IPv4 + dedicated IPv6 (avoid `fly ips allocate-v4` without `--shared`, which bills $2/mo):
    ```bash
@@ -138,7 +138,7 @@ fly volumes list
 ```bash
 fly volumes snapshots list <volume-id>
 # To restore into a new volume:
-fly volumes create arena_data --region mad --size 3 --snapshot-id <snapshot-id>
+fly volumes create arena_data --region fra --size 3 --snapshot-id <snapshot-id>
 ```
 
 ### Optional Upgrade: Continuous 10-Second WAL Streaming via Litestream + Cloudflare R2

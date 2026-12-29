@@ -201,7 +201,7 @@ def test_flyio_deployment_artifacts_and_invariants() -> None:
     assert "${LITESTREAM_REPLICA_URL}" in litestream_yml
 
     fly_cfg = tomllib.loads((repo_root / "fly.toml").read_text(encoding="utf-8"))
-    assert fly_cfg["primary_region"] == "mad"
+    assert fly_cfg["primary_region"] == "fra"
     assert fly_cfg["http_service"]["internal_port"] == 8000
     assert fly_cfg["http_service"]["force_https"] is True
     assert fly_cfg["http_service"]["auto_stop_machines"] == "off"

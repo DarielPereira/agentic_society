@@ -6,7 +6,7 @@
 ## 1. Technical Design & Trade-offs
 
 ### Single-Container Packaging & Fly.io Topology
-- **Chosen**: One multi-stage `Dockerfile` (Node 22 building `web/dist` → Python 3.12-slim + `uv sync --frozen --no-dev` serving FastAPI + `web/dist` + SQLite WAL on `/data/arena.db` as a single non-root Uvicorn worker) deployed to a single always-on Fly.io machine (`mad`, `shared-cpu-1x`, `512mb`, `3gb` volume with 5-day snapshots).
+- **Chosen**: One multi-stage `Dockerfile` (Node 22 building `web/dist` → Python 3.12-slim + `uv sync --frozen --no-dev` serving FastAPI + `web/dist` + SQLite WAL on `/data/arena.db` as a single non-root Uvicorn worker) deployed to a single always-on Fly.io machine (`fra`, `shared-cpu-1x`, `512mb`, `3gb` volume with 5-day snapshots).
 - **Alternatives considered**:
   - *Split Vercel/Cloudflare Pages + Separate Backend + Managed Postgres*: Adds cross-origin `SameSite=None` cookie complexity, CORS maintenance, and a DB migration with zero benefit at launch scale.
   - *Cloud Run (`min-instances=1` + CPU always allocated + GCS FUSE)*: Costs ~$20–$30/mo (vs ~$0/mo net on Fly.io under its $5/mo personal credit) and GCS FUSE corrupts SQLite WAL locks.
