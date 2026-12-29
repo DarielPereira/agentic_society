@@ -1,6 +1,6 @@
 # Spec 018: Leaderboard Scroll Navigation, Hero Mascot Favicon & Live Tournament Progress Bar
 
-- **Status**: Approved
+- **Status**: In Progress
 - **Branch**: `feat/018-ux-navigation-favicon-and-live-progress`
 - **Owner**: DarielPereira
 
