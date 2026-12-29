@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, arenaApi } from "./api/client";
 import type {
   AgentDetail,
@@ -50,11 +50,32 @@ export function App() {
   const [loadingTournamentDetail, setLoadingTournamentDetail] = useState(false);
 
   const [globalError, setGlobalError] = useState<string | null>(null);
+  const [liveAnnouncement, setLiveAnnouncement] = useState<string>("");
 
   const [rulesOpen, setRulesOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [devOpen, setDevOpen] = useState(false);
+
+  const workspaceRef = useRef<HTMLElement | null>(null);
+  const prevRunningIdRef = useRef<string | null>(null);
+  const selectedMatchIdRef = useRef<string | null>(urlState.matchId);
+  selectedMatchIdRef.current = urlState.matchId;
+
+  const scrollToWorkspace = useCallback(() => {
+    const target = workspaceRef.current;
+    if (!target || typeof target.scrollIntoView !== "function") {
+      return;
+    }
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    target.scrollIntoView({
+      behavior: prefersReduced ? "auto" : "smooth",
+      block: "start",
+    });
+  }, []);
 
   const updateUrl = useCallback((updater: (prev: ArenaUrlState) => ArenaUrlState) => {
     setUrlState((prev) => {
@@ -75,6 +96,7 @@ export function App() {
         arenaApi.listTournaments(30),
       ]);
       setArenaInfo(infoRes);
+      prevRunningIdRef.current = infoRes.scheduler?.running_tournament_id ?? null;
       setIcons(iconsRes);
       setLeaderboard(lbRes);
       setUser(meRes.user);
@@ -99,18 +121,44 @@ export function App() {
     }
   }, []);
 
+  const runningTournamentId = arenaInfo?.scheduler?.running_tournament_id ?? null;
+
   useEffect(() => {
     void refreshCoreData();
+  }, [refreshCoreData]);
+
+  useEffect(() => {
+    const pollMs = runningTournamentId ? 10_000 : 15_000;
     const timer = window.setInterval(() => {
       void arenaApi
         .getArenaInfo()
-        .then((info) => setArenaInfo(info))
+        .then(async (info) => {
+          const nextRunningId = info.scheduler?.running_tournament_id ?? null;
+          const prevRunningId = prevRunningIdRef.current;
+          prevRunningIdRef.current = nextRunningId;
+          setArenaInfo(info);
+
+          if (prevRunningId !== null && nextRunningId === null) {
+            setLiveAnnouncement("Live tournament completed. Leaderboard and history updated.");
+            await refreshCoreData();
+            return;
+          }
+
+          if (nextRunningId !== null) {
+            const trnRes = await arenaApi.listTournaments(30);
+            setTournaments(trnRes);
+            if (selectedMatchIdRef.current === nextRunningId) {
+              const detail = await arenaApi.getTournament(nextRunningId);
+              setSelectedTournamentDetail(detail);
+            }
+          }
+        })
         .catch(() => {
           // Transient poll errors do not overwrite the active workspace
         });
-    }, 15_000);
+    }, pollMs);
     return () => window.clearInterval(timer);
-  }, [refreshCoreData]);
+  }, [runningTournamentId, refreshCoreData]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -213,6 +261,11 @@ export function App() {
     updateUrl((prev) => ({ ...prev, tab: "agents", agentId }));
   }
 
+  function handleSelectAgentFromLeaderboard(agentId: string) {
+    handleSelectAgent(agentId);
+    scrollToWorkspace();
+  }
+
   function handleOpenTournament(tournamentId: string, povAgentId?: string) {
     updateUrl((prev) => ({
       ...prev,
@@ -220,6 +273,11 @@ export function App() {
       matchId: tournamentId,
       povAgentId: povAgentId ?? (tournamentId === prev.matchId ? prev.povAgentId : null),
     }));
+  }
+
+  function handleOpenRunningTournament(tournamentId: string) {
+    handleOpenTournament(tournamentId);
+    scrollToWorkspace();
   }
 
   function handleSelectPov(povId: string | null) {
@@ -322,12 +380,13 @@ export function App() {
         </div>
       ) : null}
 
-      {/* Block 1: Prominent Hero & Clean Top-10 Leaderboard */}
+      {/* Block 1: Prominent Hero & Clean Top-15 Leaderboard */}
       <TopBlock
         arenaInfo={arenaInfo}
         leaderboard={leaderboard}
         user={user}
-        onSelectAgent={handleSelectAgent}
+        onSelectAgent={handleSelectAgentFromLeaderboard}
+        onOpenRunningTournament={handleOpenRunningTournament}
         onOpenRules={() => setRulesOpen(true)}
         onOpenCreate={() => setCreateOpen(true)}
         onOpenAuth={() => setAuthOpen(true)}
@@ -335,8 +394,16 @@ export function App() {
         onLogout={() => void handleLogout()}
       />
 
+      <div className="sr-only" role="status" aria-live="polite">
+        {liveAnnouncement}
+      </div>
+
       {/* Block 2: Open Editorial Two-Tab Workspace */}
-      <main className="mt-2 flex flex-1 flex-col border-t border-white/[0.08]">
+      <main
+        id="arena-workspace"
+        ref={workspaceRef}
+        className="mt-2 flex flex-1 scroll-mt-20 flex-col border-t border-white/[0.08]"
+      >
         <div
           role="tablist"
           aria-label="Arena workspace"

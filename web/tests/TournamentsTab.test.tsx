@@ -516,4 +516,59 @@ describe("TournamentsTab", () => {
     const timelineCol = splitGrid?.firstElementChild;
     expect(timelineCol).toHaveClass("min-w-0");
   });
+
+  it("renders native Matrix-bit progress bars in both the RUNNING feed card and running tournament header", async () => {
+    vi.spyOn(arenaApi, "getTournamentPov").mockResolvedValue({
+      ...POV_REPLAY,
+      tournament_id: "trn_live",
+      status: "running",
+      encounters: [],
+    });
+
+    const runningList: TournamentListItem[] = [
+      {
+        ...TOURNAMENTS[1]!,
+        total_encounters: 30,
+        completed_encounters: 12,
+        total_steps: 180,
+        completed_steps: 72,
+      },
+    ];
+    const runningDetail: TournamentDetail = {
+      ...DETAIL,
+      id: "trn_live",
+      status: "running",
+      completed_at: null,
+      total_encounters: 30,
+      completed_encounters: 12,
+      total_steps: 180,
+      completed_steps: 72,
+    };
+
+    render(
+      <TournamentsTab
+        tournaments={runningList}
+        selectedTournamentId="trn_live"
+        selectedTournament={runningDetail}
+        loadingDetail={false}
+        selectedPovId="agt_1"
+        user={null}
+        onSelectTournament={vi.fn()}
+        onSelectPov={vi.fn()}
+        onSelectAgent={vi.fn()}
+      />,
+    );
+
+    const bars = screen.getAllByRole("progressbar", { name: /live tournament progress/i });
+    expect(bars.length).toBe(2);
+    for (const bar of bars) {
+      expect(bar.tagName).toBe("PROGRESS");
+      expect(bar).toHaveAttribute("value", "40");
+    }
+    expect(screen.getByText(/LIVE SIMULATION · 40%/i)).toBeInTheDocument();
+    expect(screen.getByText(/STEPS 72\/180/i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText(/NO ENCOUNTERS RECORDED/i)).toBeInTheDocument();
+    });
+  });
 });

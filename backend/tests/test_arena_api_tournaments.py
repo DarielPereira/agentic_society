@@ -245,3 +245,32 @@ def test_app_boots_cleanly_when_web_dist_missing(tmp_path: Path) -> None:
     with TestClient(app) as client:
         assert client.get("/api/health").json() == {"status": "ok"}
         assert client.get("/api/does-not-exist").status_code == 404
+
+
+def test_tournaments_list_and_detail_expose_step_and_encounter_progress(tmp_path: Path) -> None:
+    cfg = _build_config(tmp_path)
+    app = create_app(cfg)
+    with TestClient(app) as client:
+        assert (
+            client.post(
+                "/api/auth/login",
+                json={"username": "arena_dev", "password": "dev-password-123"},
+            ).status_code
+            == 200
+        )
+        trig = client.post("/api/dev/scheduler/trigger", json={"seed": 42}).json()
+        tid = trig["tournament_id"]
+
+        items = client.get("/api/tournaments?limit=10").json()
+        match_item = next(item for item in items if item["id"] == tid)
+        # 4 agents, 1 round -> 6 encounters x 2 steps = 12 steps
+        assert match_item["completed_encounters"] == 6
+        assert match_item["total_encounters"] == 6
+        assert match_item["completed_steps"] == 12
+        assert match_item["total_steps"] == 12
+
+        detail = client.get(f"/api/tournaments/{tid}").json()
+        assert detail["completed_encounters"] == 6
+        assert detail["total_encounters"] == 6
+        assert detail["completed_steps"] == 12
+        assert detail["total_steps"] == 12
