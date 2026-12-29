@@ -1,7 +1,7 @@
 # Plan 017: Fly.io Deployment, Production Hardening & Cold-Start Matchmaking
 
 - **Spec**: [spec.md](./spec.md)
-- **Status**: Approved
+- **Status**: Done
 
 ## 1. Technical Design & Trade-offs
 
