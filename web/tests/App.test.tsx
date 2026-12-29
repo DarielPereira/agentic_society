@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import indexHtml from "../index.html?raw";
 import { App } from "../src/App";
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -311,5 +312,11 @@ describe("App SPA integration", () => {
     expect(footer).toHaveTextContent(/free agents are public/i);
     expect(footer).toHaveTextContent(/registered.*private/i);
     expect(footer).toHaveTextContent(/llm/i);
+  });
+
+  it("declares hero mascot SVG and ICO favicons in index.html", () => {
+    expect(indexHtml).toContain('rel="icon" type="image/svg+xml" href="/favicon.svg"');
+    expect(indexHtml).toContain('rel="icon" href="/favicon.ico"');
+    expect(indexHtml).toContain('name="theme-color" content="#050807"');
   });
 });
