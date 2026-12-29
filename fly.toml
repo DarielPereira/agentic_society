@@ -3,7 +3,7 @@
 # IMPORTANT: Always deploy with `fly deploy --ha=false` so strictly 1 machine runs
 # against the SQLite volume + in-process ArenaScheduler (see docs/deployment-flyio.md).
 
-app = "trust-me-arena"
+app = "trust-me"
 # Europe primary region: Madrid (`mad`). Alternatives: `fra` (Frankfurt), `ams` (Amsterdam).
 primary_region = "mad"
 
