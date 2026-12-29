@@ -4,8 +4,8 @@
 # against the SQLite volume + in-process ArenaScheduler (see docs/deployment-flyio.md).
 
 app = "trust-me"
-# Europe primary region: Madrid (`mad`). Alternatives: `fra` (Frankfurt), `ams` (Amsterdam).
-primary_region = "mad"
+# Europe core region: Frankfurt (`fra`). Alternative EU core region: `lhr` (London).
+primary_region = "fra"
 
 kill_signal = "SIGTERM"
 kill_timeout = "30s"
