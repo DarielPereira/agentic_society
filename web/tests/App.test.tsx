@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import indexHtml from "../index.html?raw";
 import { App } from "../src/App";
@@ -215,6 +215,7 @@ const MOCK_TOURNAMENT_POV = {
 
 describe("App SPA integration", () => {
   afterEach(() => {
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
     window.history.replaceState(null, "", "/");
   });
@@ -318,5 +319,176 @@ describe("App SPA integration", () => {
     expect(indexHtml).toContain('rel="icon" type="image/svg+xml" href="/favicon.svg"');
     expect(indexHtml).toContain('rel="icon" href="/favicon.ico"');
     expect(indexHtml).toContain('name="theme-color" content="#050807"');
+  });
+
+  it("shifts smoothly to the bottom AGENTS POOL block showing the clicked leaderboard agent and honors reduced motion", async () => {
+    const scrollIntoViewMock = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoViewMock;
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === "/api/arena/info") return jsonResponse(MOCK_INFO);
+        if (url === "/api/icons") {
+          return jsonResponse([{ id: "byte_viper", label: "Byte Viper", category: "predator" }]);
+        }
+        if (url.startsWith("/api/leaderboard")) {
+          return jsonResponse({
+            scoring_mode: "mock",
+            window_size: 10,
+            min_matches: 1,
+            entries: [
+              {
+                rank: 1,
+                agent_id: "agent_1",
+                name: "Alice",
+                icon_id: "byte_viper",
+                tier: "system",
+                owner_username: null,
+                status: "active",
+                rolling_avg_balance: "950.00",
+                all_time_avg_balance: "950.00",
+                rolling_win_rate: 1.0,
+                rolling_survival_rate: 1.0,
+                matches_in_window: 1,
+                all_time_matches: 1,
+              },
+            ],
+          });
+        }
+        if (url === "/api/auth/me") return jsonResponse({ user: null });
+        if (url === "/api/agents") return jsonResponse([MOCK_AGENT_SUMMARY]);
+        if (url === "/api/agents/agent_1") return jsonResponse(MOCK_AGENT_DETAIL);
+        if (url.startsWith("/api/tournaments?")) return jsonResponse(MOCK_TOURNAMENT_LIST);
+        if (url === "/api/tournaments/trn_demo_1") return jsonResponse(MOCK_TOURNAMENT_DETAIL);
+        if (url === "/api/tournaments/trn_demo_1/pov/agent_1") {
+          return jsonResponse(MOCK_TOURNAMENT_POV);
+        }
+        return jsonResponse({ detail: `Unhandled ${url}` }, 404);
+      }),
+    );
+
+    window.history.replaceState(null, "", "/?tab=tournaments");
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("tab", { name: /TOURNAMENTS/i })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+    });
+
+    // Click Alice in the Top-15 Leaderboard
+    const leaderboardTable = screen.getByRole("table", { name: /Top 15/i });
+    const aliceBtn = leaderboardTable.querySelector("button");
+    expect(aliceBtn).not.toBeNull();
+    fireEvent.click(aliceBtn!);
+
+    await waitFor(() => {
+      expect(screen.getByRole("tab", { name: /AGENTS POOL/i })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+    });
+    expect(window.location.search).toContain("tab=agents");
+    expect(window.location.search).toContain("agent=agent_1");
+    expect(scrollIntoViewMock).toHaveBeenCalledWith({
+      behavior: "smooth",
+      block: "start",
+    });
+
+    // Verify prefers-reduced-motion switches scroll behavior to "auto"
+    scrollIntoViewMock.mockClear();
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockImplementation((query: string) => ({
+        matches: query === "(prefers-reduced-motion: reduce)",
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    fireEvent.click(aliceBtn!);
+    expect(scrollIntoViewMock).toHaveBeenCalledWith({
+      behavior: "auto",
+      block: "start",
+    });
+  });
+
+  it("auto-refreshes leaderboard and tournaments when a running tournament finishes during polling", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let infoCalls = 0;
+    let leaderboardCalls = 0;
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === "/api/arena/info") {
+          infoCalls += 1;
+          // Call 1 (initial): running; Call 2 (poll): finished (null)
+          return jsonResponse({
+            ...MOCK_INFO,
+            scheduler: {
+              ...MOCK_INFO.scheduler,
+              running_tournament_id: infoCalls === 1 ? "trn_live_1" : null,
+              running_progress:
+                infoCalls === 1
+                  ? {
+                      completed_steps: 90,
+                      total_steps: 180,
+                      completed_encounters: 15,
+                      total_encounters: 30,
+                      started_at: "2026-12-30T00:00:00Z",
+                    }
+                  : null,
+            },
+          });
+        }
+        if (url === "/api/icons") {
+          return jsonResponse([{ id: "byte_viper", label: "Byte Viper", category: "predator" }]);
+        }
+        if (url.startsWith("/api/leaderboard")) {
+          leaderboardCalls += 1;
+          return jsonResponse({
+            scoring_mode: "mock",
+            window_size: 10,
+            min_matches: 1,
+            entries: [],
+          });
+        }
+        if (url === "/api/auth/me") return jsonResponse({ user: null });
+        if (url === "/api/agents") return jsonResponse([MOCK_AGENT_SUMMARY]);
+        if (url === "/api/agents/agent_1") return jsonResponse(MOCK_AGENT_DETAIL);
+        if (url.startsWith("/api/tournaments?")) return jsonResponse(MOCK_TOURNAMENT_LIST);
+        if (url === "/api/tournaments/trn_demo_1") return jsonResponse(MOCK_TOURNAMENT_DETAIL);
+        if (url === "/api/tournaments/trn_demo_1/pov/agent_1") {
+          return jsonResponse(MOCK_TOURNAMENT_POV);
+        }
+        return jsonResponse({ detail: `Unhandled ${url}` }, 404);
+      }),
+    );
+
+    try {
+      render(<App />);
+
+      await waitFor(() => {
+        expect(screen.getByRole("progressbar", { name: /live tournament progress/i })).toBeInTheDocument();
+      });
+      expect(leaderboardCalls).toBe(1);
+
+      // Advance 10s live poll -> info returns running_tournament_id=null -> triggers full refresh
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_500);
+      });
+
+      await waitFor(() => {
+        expect(leaderboardCalls).toBeGreaterThanOrEqual(2);
+      });
+      expect(screen.getByRole("status")).toHaveTextContent(/Live tournament completed/i);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
