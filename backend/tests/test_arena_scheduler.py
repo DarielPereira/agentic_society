@@ -142,3 +142,95 @@ def test_concurrent_execution_is_blocked_with_conflict(tmp_path: Path) -> None:
     finally:
         release.set()
         worker.join(timeout=5.0)
+
+
+def test_scheduler_status_reports_live_running_progress_and_none_when_idle(
+    tmp_path: Path,
+) -> None:
+    db, _, scheduler = _make_scheduler(tmp_path, scoring_mode="mock")
+    assert scheduler.get_status().running_progress is None
+
+    # Insert a running 4-agent, 1-round x 2-step tournament (6 encounters, 12 steps)
+    with db.transaction() as conn:
+        conn.execute(
+            """
+            INSERT INTO tournaments (
+                id, mode, status, seed, doubler_agent_id, config_json, started_at
+            )
+            VALUES (
+                'trn_live_prog', 'mock', 'running', 9, NULL,
+                '{"num_rounds": 1, "interactions_per_encounter": 2}',
+                '2026-12-30T00:00:00Z'
+            )
+            """
+        )
+        for idx in range(4):
+            aid = f"agent_{idx + 1}"
+            ver_id = conn.execute(
+                "SELECT current_version_id FROM agents WHERE id = ?", (aid,)
+            ).fetchone()[0]
+            conn.execute(
+                """
+                INSERT INTO tournament_participants (
+                    tournament_id, seat_index, agent_id, agent_version_id,
+                    version_number, role, initial_balance
+                )
+                VALUES ('trn_live_prog', ?, ?, ?, 1, 'regular', '1000.00')
+                """,
+                (idx, aid, ver_id),
+            )
+        # 2 completed encounters + 1 active encounter
+        encounters = [
+            (1, 1, "agent_1", "agent_2", "2026-12-30T00:00:01Z", "2026-12-30T00:00:10Z"),
+            (1, 2, "agent_3", "agent_4", "2026-12-30T00:00:11Z", "2026-12-30T00:00:20Z"),
+            (1, 3, "agent_1", "agent_3", "2026-12-30T00:00:21Z", None),
+        ]
+        for rnd, enc, op, resp, st, done in encounters:
+            conn.execute(
+                """
+                INSERT INTO tournament_encounters (
+                    tournament_id, round_num, encounter_num,
+                    opener_agent_id, responder_agent_id, started_at, completed_at
+                )
+                VALUES ('trn_live_prog', ?, ?, ?, ?, ?, ?)
+                """,
+                (rnd, enc, op, resp, st, done),
+            )
+        # 5 completed steps logged so far
+        steps = [
+            (1, 1, 1, "agent_1", "agent_2"),
+            (1, 1, 2, "agent_2", "agent_1"),
+            (1, 2, 1, "agent_3", "agent_4"),
+            (1, 2, 2, "agent_4", "agent_3"),
+            (1, 3, 1, "agent_1", "agent_3"),
+        ]
+        for rnd, enc, stp, spk, ctr in steps:
+            conn.execute(
+                """
+                INSERT INTO tournament_steps (
+                    tournament_id, round_num, encounter_num, step,
+                    speaker_agent_id, counterparty_agent_id,
+                    private_thought, public_message, transfer_status, created_at
+                )
+                VALUES (
+                    'trn_live_prog', ?, ?, ?, ?, ?,
+                    'thought', 'msg', 'none', '2026-12-30T00:00:25Z'
+                )
+                """,
+                (rnd, enc, stp, spk, ctr),
+            )
+
+    scheduler._running_tournament_id = "trn_live_prog"
+    try:
+        status = scheduler.get_status()
+        assert status.running_tournament_id == "trn_live_prog"
+        assert status.running_progress is not None
+        assert status.running_progress.completed_steps == 5
+        assert status.running_progress.total_steps == 12
+        assert status.running_progress.completed_encounters == 2
+        assert status.running_progress.total_encounters == 6
+        assert status.running_progress.started_at == "2026-12-30T00:00:00Z"
+    finally:
+        scheduler._running_tournament_id = None
+
+    assert scheduler.get_status().running_progress is None

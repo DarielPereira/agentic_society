@@ -183,6 +183,16 @@ class ArenaPoolCounts(BaseModel):
     completed_tournaments: int
 
 
+class TournamentProgress(BaseModel):
+    """Live persisted step/encounter progress for an actively running tournament."""
+
+    completed_steps: int
+    total_steps: int
+    completed_encounters: int
+    total_encounters: int
+    started_at: str
+
+
 class SchedulerStatus(BaseModel):
     """Public live status of the periodic server-side tournament scheduler."""
 
@@ -190,6 +200,7 @@ class SchedulerStatus(BaseModel):
     paused: bool
     pause_reason: str | None
     running_tournament_id: str | None
+    running_progress: TournamentProgress | None = None
     next_run_at: str | None
     last_run_at: str | None
     interval_minutes: int
@@ -263,6 +274,10 @@ class TournamentListItem(BaseModel):
     seed: int | None
     started_at: str
     completed_at: str | None
+    total_encounters: int = 0
+    completed_encounters: int = 0
+    total_steps: int = 0
+    completed_steps: int = 0
     doubler_agent_id: str | None
     winner_agent_id: str | None
     winner_name: str | None
@@ -291,6 +306,8 @@ class TournamentDetail(BaseModel):
     interactions_per_encounter: int
     total_encounters: int
     completed_encounters: int
+    total_steps: int = 0
+    completed_steps: int = 0
     doubler_agent_id: str | None
     error_message: str | None
     participants: list[TournamentParticipantSummary]
