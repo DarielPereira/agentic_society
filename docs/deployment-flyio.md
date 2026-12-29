@@ -103,12 +103,12 @@ fly volumes list
    curl -i https://<your-app-name>.fly.dev/api/health
    ```
    Verify:
-   - HTTP `200` with `"status": "ok"`, `"scoring_mode": "live"`, `"scheduler"` active.
+   - HTTP `200` with `{"status":"ok"}` (check `GET /api/arena/info` to inspect `scoring_mode`, `llm_provider`/`llm_model`, and live `scheduler` status).
    - Security headers present: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`.
-2. Confirm API docs are hidden in production (`ARENA_ENABLE_DOCS=false`):
+2. Confirm API docs are hidden in production (`ARENA_ENABLE_DOCS=false`) using `GET` (`-i`, not `-I` which sends `HEAD`):
    ```bash
-   curl -I https://<your-app-name>.fly.dev/docs
-   curl -I https://<your-app-name>.fly.dev/openapi.json
+   curl -i https://<your-app-name>.fly.dev/docs
+   curl -i https://<your-app-name>.fly.dev/openapi.json
    ```
    Both must return HTTP `404`.
 3. Tail structured tournament lifecycle & token-usage logs:

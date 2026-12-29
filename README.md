@@ -4,7 +4,7 @@
 
 A multi-agent social persuasion simulation engine where autonomous AI agents compete to maximize their monetary balance across structured, round-robin 1-on-1 negotiations under strict Fog of War, burned transfer fees, end-of-match idle decay, uncertain hidden asymmetric roles, and loser elimination redistribution.
 
-> **Current Milestone: v0.5 (Provider-Agnostic LLM Interface, Static-First Prefix Caching & Usage Telemetry — Spec 016 Complete)** — Extends the full-stack v0.4 Matrix-bit Web Arena (`FastAPI + SQLite WAL + scrypt cookie auth` + `React 19 + Vite 6 + Tailwind v4`) and v0.3 6-agent round-robin persuasion engine (`5%` fee, `50%` idle decay, `$400` uncertain `Doubler`, tied-loser(s) elimination & survivor split, unified `take_turn`, two-layer Subjective Belief Graphs) with a unified provider-agnostic LLM factory (`gemini` + `openai_compatible` + `mock`), an `httpx`-backed `OpenAICompatibleLLMClient` for OpenAI/Mistral/Fireworks/DeepInfra/DeepSeek/OpenRouter/local Ollama & vLLM, strict Static-First prefix prompt ordering for automatic implicit prefix caching, and end-to-end token & cache-hit observability across CLI, `match_audit.jsonl`, and `/api/arena/info`.
+> **Current Milestone: v0.5 (Provider-Agnostic LLM Interface, Caching, Production Hardening & Fly.io Deployment — Specs 016–017 Complete, Live at `https://trust-me.fly.dev`)** — Extends the full-stack v0.4 Matrix-bit Web Arena (`FastAPI + SQLite WAL + scrypt cookie auth` + `React 19 + Vite 6 + Tailwind v4`) and v0.3 6-agent round-robin persuasion engine (`5%` fee, `50%` idle decay, `$400` uncertain `Doubler`, tied-loser(s) elimination & survivor split, unified `take_turn`, two-layer Subjective Belief Graphs) with a unified provider-agnostic LLM factory (`gemini` + `openai_compatible` + `mock`), Static-First prefix prompt ordering, token/cache-hit observability, production hardening (spoof-resistant proxy IP, bounded per-IP auth rate limits, security/cache headers, `ARENA_ENABLE_DOCS`, graceful safety-filter step fallback, `ColdStartWeightedSelector` matchmaking, 59 KB WebP hero assets, beta/privacy footer), and portable single-container Fly.io deployment with optional Litestream WAL replication.
 
 ## Key Features (v0.3)
 
@@ -88,6 +88,9 @@ uv run --directory backend agentic-society-api --mode mock --host 127.0.0.1 --po
 - **Backend API (`http://127.0.0.1:8000/docs`)**: Initializes a WAL-mode SQLite database (`state/arena.db`), idempotently seeds the 6 default house personas from `config/roster.json` as public `system` agents (plus an optional local developer account synced from `ARENA_DEV_USERNAME` / `ARENA_DEV_PASSWORD`), runs a periodic server-side tournament scheduler with a daily live cost fuse (`ARENA_MAX_LIVE_MATCHES_PER_DAY`) and spending-cap `429` auto-pause, serves `/api/auth/*`, `/api/icons`, `/api/agents*`, `/api/leaderboard`, `/api/arena/info`, `/api/arena/prompt-preview`, `/api/tournaments*` (strict server-side Fog-of-War POV & dev omniscient replays), and `/api/dev/scheduler/*`, and automatically serves `web/dist` (`ARENA_WEB_DIST_DIR`) at `/` when built while keeping `/api/*` `404`s strictly JSON.
 - **Web Arena SPA (`http://127.0.0.1:8000` or `:5173`)**: Single-page Matrix-bit interface with a fixed top nav, an interactive Hero (`TRUST ME,` / mascot that turns evil-red as you scroll / pixel-morphing `I'LL MAKE YOU RICH` → `YOU'LL MAKE ME RICH`), a vertical Top-15 Leaderboard (`* last 10 matches`) with the next-tournament status below it, 3-tab **How It Works** modal (**Overview** with a 9-stage animated tournament explainer, **Rules** handbook, and **What the Agent Sees** enriched verbatim prompt/tool inspector with one-click plain-text copy), **Login/Register**, **Create Agent** with a 16-icon pixel-art SVG picker and 4 strategy templates (full-line `//` comments are guidance only and are stripped before the prompt is compiled; the `2000`-char limit counts the compiled text), **Developer Scheduler** controls, URL-synced (`?tab=&agent=&match=&pov=`) **Agents** directory/stats/visibility-scoped prompt/version editor, and full **Tournaments** tab with click-to-select-POV standings (`[CLASSIFIED]` / `OMNISCIENT (DEV)`), a `SCOREBOARD` ⇄ `BALANCE GRAPH` toggle with consistent per-agent colors, eliminated `$X → $0.00 ELIM` display, single-row encounter picker, collapsible Fog-of-War step timeline, and synchronized interactive radial SVG **Belief Graph Viewer** (trust edges, verified cashflow badges, Doubler suspicion halos, Counterparty Inspector, Strategic Plan, and Attributed Claims).
 
+### 5. Deploy to Production (Fly.io or Portable Docker)
+See [docs/deployment-flyio.md](docs/deployment-flyio.md) for the complete Fly.io single-machine (`fra`, `512mb`, `3gb` `/data` volume with 5-day daily snapshots, `fly deploy --ha=false`) and optional Litestream + Cloudflare R2 continuous WAL backup runbook, plus portable local Docker instructions using the root [Dockerfile](Dockerfile).
+
 ## CLI Flags & Configuration
 
 Precedence is strictly **CLI flags > OS environment variables > `.env` file > built-in defaults**.
@@ -147,6 +150,9 @@ Reset fresh at the start of every tournament:
 ## Repository Layout
 
 ```text
+├── Dockerfile                       # Multi-stage container (Litestream + Node 22 web build + Python 3.12 runtime)
+├── fly.toml                         # Production Fly.io config (fra, 1x shared-cpu-1x 512mb, /data volume)
+├── deploy/                          # Container entrypoint (gosu volume-perms + optional Litestream WAL hook)
 ├── config/                          # Default tournament rules, roster.json & 6 aggressive personas
 ├── backend/                         # Python simulation engine & Arena API (uv, pydantic, fastapi, google-genai, rich)
 │   ├── src/agentic_society/
@@ -156,22 +162,22 @@ Reset fresh at the start of every tournament:
 │   │   ├── bank.py                  # Multi-agent BankEngine, fees, Doubler, decay & loser split
 │   │   ├── scheduler.py             # Circle/Berger scheduler & uncertain 1/(N+1) role assignment
 │   │   ├── prompts.py               # Static-First Fog-of-War prompts, final-step warning & caps
-│   │   ├── llm.py                   # LLMClient protocol, factory, GeminiLLMClient, OpenAICompatibleLLMClient & MockLLMClient
+│   │   ├── llm.py                   # LLMClient protocol, factory, Gemini/OpenAI-compatible clients, safety fallback & MockLLMClient
 │   │   ├── engine.py                # Synchronous Round->Encounter->Step tournament orchestrator & token aggregation
 │   │   ├── ui.py                    # RichTournamentObserver (--compact, ranked leaderboard, token stats & belief matrix)
 │   │   ├── cli.py                   # Stdlib argparse CLI, unified LLM config & side-effect-free .env loader
-│   │   └── arena/                   # v0.4/v0.5 FastAPI server, SQLite WAL persistence, scheduler & FoW replay API
+│   │   └── arena/                   # v0.4/v0.5 FastAPI server, SQLite WAL, rate limiting, cold-start matchmaking, scheduler & FoW replay API
 │   └── tests/                       # Deterministic offline unit, service, FoW & FastAPI integration suite
-├── web/                             # v0.4 Matrix-bit SPA (React 19, Vite 6, Tailwind v4, Vitest + RTL)
+├── web/                             # v0.4/v0.5 Matrix-bit SPA (React 19, Vite 6, Tailwind v4, Vitest + RTL)
 │   ├── src/
 │   │   ├── api/                     # Typed Arena API client & DTOs (credentials: "include")
 │   │   ├── lib/                     # URL sync, per-seat agent colors & strategy templates / // comment compiler
 │   │   ├── styles/                  # Modern Matrix-bit theme, native <dialog> & animation CSS
-│   │   ├── assets/                  # Friendly & evil hero mascot images
+│   │   ├── assets/                  # Optimized WebP friendly & evil hero mascot images (~59 KB combined)
 │   │   └── components/              # TopBlock + PixelMorphHeadline, AgentIcon, RulesModal + ArenaFlowAnimation, Auth/Create/Dev modals, AgentsTab, TournamentsTab, BalanceHistoryChart & BeliefGraphViewer
 │   └── tests/                       # Offline Vitest + React Testing Library test suite
-├── specs/                           # Spec-Driven Development specs & plans (001–016)
-└── docs/                            # Internal vision, roadmap, decisions & engineering principles
+├── specs/                           # Spec-Driven Development specs & plans (001–017)
+└── docs/                            # Internal vision, roadmap, decisions, Fly.io runbook & engineering principles
 ```
 
 ## Roadmap
@@ -185,8 +191,9 @@ Reset fresh at the start of every tournament:
   - **Spec 014 (Done)**: Matrix-bit React 19 + Vite + Tailwind v4 SPA shell, 16-icon pixel-art SVG catalogue, Hero + 2-column Top-10 Leaderboard, 3-tab `How It Works` modal (Overview + 9-stage protocol-stack SVG animation, Rules handbook, enriched `What the Agent Sees` verbatim prompt/tool viewer via `/api/arena/prompt-preview`), Auth / Create Agent / Dev Scheduler modals, URL-synced tabs, and full Agents directory + version history editor.
   - **Spec 015 (Done)**: Full Tournament Logs tab with status filters, standings + decay/role reveal, 6-agent Fog-of-War POV switcher (`[CLASSIFIED]` / `OMNISCIENT (DEV)`), chronological encounter scrubber & step timeline, interactive radial Matrix SVG Belief Graph viewer (trust edges, verified cashflow, Doubler halos, Counterparty Inspector, Strategic Plan, Attributed Claims), cross-tab URL jumps, and optional FastAPI static `web/dist` serving.
   - **UI Polish Pass (Done)**: "Trust me, I'll make you rich" rebrand, scroll-reactive mascot hero + canvas pixel-morph headline, Top-15 leaderboard, Balance Graph & consistent agent colors, strategy templates with compile-time `//` comment stripping, refined modals, and filter/modal state resets.
-- **v0.5 (In Progress)**:
+- **v0.5 (Done)**:
   - **Spec 016 (Done)**: Provider-agnostic LLM configuration (`LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_PROMPT_CACHE_KEY`, `LLM_TIMEOUT_SEC` with `GEMINI_*` backwards compatibility), shared `create_llm_client` factory, `httpx`-backed `OpenAICompatibleLLMClient`, Static-First prefix prompt ordering for automatic implicit prefix caching, and end-to-end token & cache-hit observability across CLI, `match_audit.jsonl`, and `/api/arena/info`.
+  - **Spec 017 (Done)**: Portable multi-stage `Dockerfile` + Fly.io deployment (`fra`, live at `https://trust-me.fly.dev`, 5-day volume snapshots + optional Litestream WAL replication hook), spoof-resistant proxy IP resolution, bounded in-memory per-IP auth rate limits, security & immutable `/assets/*` headers, `ARENA_ENABLE_DOCS` toggle, `ColdStartWeightedSelector` matchmaking, graceful provider safety-filter step fallback, 59 KB WebP hero assets + beta/privacy footer, structured scheduler/token logging, live `BeliefGraphViewer` enum/grid fixes, and `docs/deployment-flyio.md` runbook.
 
 ## Development & Testing
 
