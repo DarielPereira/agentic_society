@@ -75,7 +75,7 @@ All tests run 100% offline with zero network/API dependencies:
 - [x] **T1**: Add backend live tournament progress telemetry (`TournamentProgress`, `SchedulerStatus.running_progress`, step/encounter counts on `TournamentListItem` & `TournamentDetail`) with TDD tests (`backend/`).
 - [x] **T2**: Create custom Hero Mascot `web/public/favicon.svg` + `web/public/favicon.ico`, link in `web/index.html`, and add Vitest + build verification (`web/`).
 - [x] **T3**: Build `tournamentProgress.ts` ETA/clamping helper, Matrix-bit `.mx-progress` CSS styles, and `LiveTournamentProgress.tsx` native `<progress>` component with TDD tests (`web/`).
-- [ ] **T4**: Wire `LiveTournamentProgress` into `TopBlock.tsx` & `TournamentsTab.tsx`, add smooth-scroll navigation from Leaderboard/live-bar clicks in `App.tsx`, and add live 10s polling + automatic refresh on tournament completion with full TDD coverage (`web/`).
+- [x] **T4**: Wire `LiveTournamentProgress` into `TopBlock.tsx` & `TournamentsTab.tsx`, add smooth-scroll navigation from Leaderboard/live-bar clicks in `App.tsx`, and add live 10s polling + automatic refresh on tournament completion with full TDD coverage (`web/`).
 
 ## 5. Recommended MCP Servers (Optional)
 

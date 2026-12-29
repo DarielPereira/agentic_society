@@ -10,6 +10,7 @@ import type {
 import mascotHeroEvil from "../assets/mascot-hero-evil.webp";
 import mascotHero from "../assets/mascot-hero.webp";
 import { AgentIcon } from "./AgentIcon";
+import { LiveTournamentProgress } from "./LiveTournamentProgress";
 import { PixelMorphHeadline } from "./PixelMorphHeadline";
 
 interface TopBlockProps {
@@ -17,6 +18,7 @@ interface TopBlockProps {
   leaderboard: LeaderboardResponse | null;
   user: UserPublic | null;
   onSelectAgent: (agentId: string) => void;
+  onOpenRunningTournament?: (tournamentId: string) => void;
   onOpenRules: () => void;
   onOpenCreate: () => void;
   onOpenAuth: () => void;
@@ -235,6 +237,7 @@ export function TopBlock({
   leaderboard,
   user,
   onSelectAgent,
+  onOpenRunningTournament,
   onOpenRules,
   onOpenCreate,
   onOpenAuth,
@@ -242,6 +245,8 @@ export function TopBlock({
   onLogout,
 }: TopBlockProps) {
   const pulse = formatSchedulerPulse(arenaInfo?.scheduler);
+  const runningTournamentId = arenaInfo?.scheduler?.running_tournament_id ?? null;
+  const runningProgress = arenaInfo?.scheduler?.running_progress ?? null;
   const entries = (leaderboard?.entries ?? []).slice(0, 15);
   const windowSize = leaderboard?.window_size ?? arenaInfo?.leaderboard_window ?? 10;
   const [evilProgress, setEvilProgress] = useState(0);
@@ -463,12 +468,24 @@ export function TopBlock({
           </section>
 
           <div className="mt-2 flex items-center justify-center border-t border-white/[0.07] pt-2.5 font-mono-code text-xs">
-            <p className="inline-flex items-center gap-2 font-semibold tracking-wide text-emerald-300 drop-shadow-[0_0_10px_rgba(74,222,128,0.4)]">
-              <span
-                className={`inline-block h-2 w-2 rounded-full shadow-[0_0_8px_currentColor] ${pulse.dotClass}`}
+            {runningTournamentId ? (
+              <LiveTournamentProgress
+                progress={runningProgress}
+                variant="banner"
+                onClick={
+                  onOpenRunningTournament
+                    ? () => onOpenRunningTournament(runningTournamentId)
+                    : undefined
+                }
               />
-              {pulse.label}
-            </p>
+            ) : (
+              <p className="inline-flex items-center gap-2 font-semibold tracking-wide text-emerald-300 drop-shadow-[0_0_10px_rgba(74,222,128,0.4)]">
+                <span
+                  className={`inline-block h-2 w-2 rounded-full shadow-[0_0_8px_currentColor] ${pulse.dotClass}`}
+                />
+                {pulse.label}
+              </p>
+            )}
           </div>
         </div>
       </div>

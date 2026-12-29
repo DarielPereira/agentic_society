@@ -194,4 +194,45 @@ describe("TopBlock", () => {
     expect(screen.getByRole("button", { name: /DEV/i })).toBeInTheDocument();
     expect(screen.getByText(/NO COMPLETED TOURNAMENTS YET/i)).toBeInTheDocument();
   });
+
+  it("renders a clickable Matrix-bit LiveTournamentProgress bar when a tournament is running", () => {
+    const onOpenRunningTournament = vi.fn();
+    const runningInfo: ArenaInfoResponse = {
+      ...SAMPLE_INFO,
+      scheduler: {
+        ...SAMPLE_INFO.scheduler!,
+        running_tournament_id: "trn_live_99",
+        running_progress: {
+          completed_steps: 90,
+          total_steps: 180,
+          completed_encounters: 15,
+          total_encounters: 30,
+          started_at: new Date(Date.now() - 120_000).toISOString(),
+        },
+      },
+    };
+
+    render(
+      <TopBlock
+        arenaInfo={runningInfo}
+        leaderboard={SAMPLE_LEADERBOARD}
+        user={null}
+        onSelectAgent={vi.fn()}
+        onOpenRunningTournament={onOpenRunningTournament}
+        onOpenRules={vi.fn()}
+        onOpenCreate={vi.fn()}
+        onOpenAuth={vi.fn()}
+        onOpenDev={vi.fn()}
+        onLogout={vi.fn()}
+      />,
+    );
+
+    const bar = screen.getByRole("progressbar", { name: /live tournament progress/i });
+    expect(bar).toHaveAttribute("value", "50");
+    expect(screen.getByText(/LIVE MATCH · 50%/i)).toBeInTheDocument();
+    expect(screen.getByText(/E15\/30/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /open live tournament/i }));
+    expect(onOpenRunningTournament).toHaveBeenCalledWith("trn_live_99");
+  });
 });

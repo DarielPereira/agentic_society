@@ -4,8 +4,8 @@ import { computeTournamentProgress } from "../lib/tournamentProgress";
 interface LiveTournamentProgressProps {
   progress: TournamentProgress | null | undefined;
   variant?: "banner" | "compact" | "detailed";
-  onClick?: () => void;
-  nowMs?: number;
+  onClick?: (() => void) | undefined;
+  nowMs?: number | undefined;
 }
 
 export function LiveTournamentProgress({
