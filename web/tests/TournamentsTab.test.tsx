@@ -485,4 +485,35 @@ describe("TournamentsTab", () => {
     expect(screen.getByText("trn_done")).toBeInTheDocument();
     expect(screen.getByText("trn_live")).toBeInTheDocument();
   });
+
+  it("constrains the timeline and belief graph grid columns with minmax(0, ...) and min-w-0 so long messages cannot deform the graph", async () => {
+    vi.spyOn(arenaApi, "getTournamentPov").mockResolvedValue(POV_REPLAY);
+
+    render(
+      <TournamentsTab
+        tournaments={TOURNAMENTS}
+        selectedTournamentId="trn_done"
+        selectedTournament={DETAIL}
+        loadingDetail={false}
+        selectedPovId="agt_1"
+        user={null}
+        onSelectTournament={vi.fn()}
+        onSelectPov={vi.fn()}
+        onSelectAgent={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/BELIEF GRAPH · ALICE/i)).toBeInTheDocument();
+    });
+
+    const beliefSection = screen.getByText(/BELIEF GRAPH · ALICE/i).closest("section");
+    expect(beliefSection).toHaveClass("min-w-0");
+    const beliefWrapper = beliefSection?.parentElement;
+    expect(beliefWrapper).toHaveClass("min-w-0");
+    const splitGrid = beliefWrapper?.parentElement;
+    expect(splitGrid?.className).toContain("xl:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]");
+    const timelineCol = splitGrid?.firstElementChild;
+    expect(timelineCol).toHaveClass("min-w-0");
+  });
 });
