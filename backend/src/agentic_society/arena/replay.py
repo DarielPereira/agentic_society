@@ -183,7 +183,7 @@ class TournamentReplayService:
             t_rows = conn.execute(
                 f"""
                 SELECT
-                    id, mode, status, seed, doubler_agent_id,
+                    id, mode, status, seed, doubler_agent_id, config_json,
                     started_at, completed_at
                 FROM tournaments
                 WHERE {" AND ".join(clauses)}
@@ -202,6 +202,37 @@ class TournamentReplayService:
                     tournament_status=t_status,
                     viewer=viewer,
                 )
+                cfg_data = json.loads(row["config_json"]) if row["config_json"] else {}
+                num_rounds = int(cfg_data.get("num_rounds", self._config.num_rounds))
+                interactions = int(
+                    cfg_data.get(
+                        "interactions_per_encounter",
+                        self._config.interactions_per_encounter,
+                    )
+                )
+                n_agents = len(participants)
+                total_encounters = num_rounds * (n_agents * (n_agents - 1) // 2)
+                total_steps = total_encounters * interactions
+                completed_encounters = int(
+                    conn.execute(
+                        """
+                        SELECT COUNT(*)
+                        FROM tournament_encounters
+                        WHERE tournament_id = ? AND completed_at IS NOT NULL
+                        """,
+                        (row["id"],),
+                    ).fetchone()[0]
+                )
+                completed_steps = int(
+                    conn.execute(
+                        """
+                        SELECT COUNT(*)
+                        FROM tournament_steps
+                        WHERE tournament_id = ?
+                        """,
+                        (row["id"],),
+                    ).fetchone()[0]
+                )
                 winner = next((p for p in participants if p.final_rank == 1), None)
                 reveal = _should_reveal_roles(t_status, viewer)
                 items.append(
@@ -212,6 +243,10 @@ class TournamentReplayService:
                         seed=row["seed"],
                         started_at=row["started_at"],
                         completed_at=row["completed_at"],
+                        total_encounters=total_encounters,
+                        completed_encounters=completed_encounters,
+                        total_steps=total_steps,
+                        completed_steps=completed_steps,
                         doubler_agent_id=row["doubler_agent_id"] if reveal else None,
                         winner_agent_id=winner.agent_id if winner else None,
                         winner_name=winner.name if winner else None,
@@ -256,6 +291,7 @@ class TournamentReplayService:
         )
         n_agents = len(participants)
         total_encounters = num_rounds * (n_agents * (n_agents - 1) // 2)
+        total_steps = total_encounters * interactions
 
         completed_encounters = int(
             conn.execute(
@@ -263,6 +299,16 @@ class TournamentReplayService:
                 SELECT COUNT(*)
                 FROM tournament_encounters
                 WHERE tournament_id = ? AND completed_at IS NOT NULL
+                """,
+                (tournament_id,),
+            ).fetchone()[0]
+        )
+        completed_steps = int(
+            conn.execute(
+                """
+                SELECT COUNT(*)
+                FROM tournament_steps
+                WHERE tournament_id = ?
                 """,
                 (tournament_id,),
             ).fetchone()[0]
@@ -293,6 +339,8 @@ class TournamentReplayService:
             interactions_per_encounter=interactions,
             total_encounters=total_encounters,
             completed_encounters=completed_encounters,
+            total_steps=total_steps,
+            completed_steps=completed_steps,
             doubler_agent_id=row["doubler_agent_id"] if reveal else None,
             error_message=error_msg,
             participants=participants,

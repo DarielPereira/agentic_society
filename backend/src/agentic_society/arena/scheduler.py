@@ -1,6 +1,7 @@
 """Server-side periodic tournament scheduler with single-run lock and daily cost fuse."""
 
 import asyncio
+import json
 import logging
 import threading
 from collections.abc import Callable
@@ -14,7 +15,7 @@ from agentic_society.arena.matchmaking import (
     ParticipantSelector,
     build_participant_selector,
 )
-from agentic_society.arena.models import SchedulerStatus
+from agentic_society.arena.models import SchedulerStatus, TournamentProgress
 from agentic_society.arena.runner import TournamentRunOutcome, execute_arena_tournament
 from agentic_society.llm import LLMClient
 
@@ -119,14 +120,79 @@ class ArenaScheduler:
                 (1 if new_paused else 0, new_reason, new_next, new_last, now),
             )
 
+    def _read_running_progress(self, tournament_id: str) -> TournamentProgress | None:
+        with self._db.read_connection() as conn:
+            row = conn.execute(
+                """
+                SELECT config_json, started_at
+                FROM tournaments
+                WHERE id = ?
+                """,
+                (tournament_id,),
+            ).fetchone()
+            if row is None:
+                return None
+
+            n_agents = int(
+                conn.execute(
+                    """
+                    SELECT COUNT(*)
+                    FROM tournament_participants
+                    WHERE tournament_id = ?
+                    """,
+                    (tournament_id,),
+                ).fetchone()[0]
+            )
+            completed_encounters = int(
+                conn.execute(
+                    """
+                    SELECT COUNT(*)
+                    FROM tournament_encounters
+                    WHERE tournament_id = ? AND completed_at IS NOT NULL
+                    """,
+                    (tournament_id,),
+                ).fetchone()[0]
+            )
+            completed_steps = int(
+                conn.execute(
+                    """
+                    SELECT COUNT(*)
+                    FROM tournament_steps
+                    WHERE tournament_id = ?
+                    """,
+                    (tournament_id,),
+                ).fetchone()[0]
+            )
+
+        cfg_data = json.loads(row["config_json"]) if row["config_json"] else {}
+        num_rounds = int(cfg_data.get("num_rounds", self._config.num_rounds))
+        interactions = int(
+            cfg_data.get("interactions_per_encounter", self._config.interactions_per_encounter)
+        )
+        effective_agents = n_agents if n_agents >= 2 else self._config.agents_per_tournament
+        total_encounters = num_rounds * (effective_agents * (effective_agents - 1) // 2)
+        total_steps = total_encounters * interactions
+        return TournamentProgress(
+            completed_steps=completed_steps,
+            total_steps=total_steps,
+            completed_encounters=completed_encounters,
+            total_encounters=total_encounters,
+            started_at=str(row["started_at"]),
+        )
+
     def get_status(self) -> SchedulerStatus:
         """Return live scheduler status including pause state, next run, and daily live usage."""
         paused, pause_reason, next_run_at, last_run_at = self._read_state_row()
+        running_id = self._running_tournament_id
+        running_progress = (
+            self._read_running_progress(running_id) if running_id is not None else None
+        )
         return SchedulerStatus(
             enabled=self._config.scheduler_enabled,
             paused=paused,
             pause_reason=pause_reason,
-            running_tournament_id=self._running_tournament_id,
+            running_tournament_id=running_id,
+            running_progress=running_progress,
             next_run_at=next_run_at,
             last_run_at=last_run_at,
             interval_minutes=self._config.tournament_interval_minutes,
