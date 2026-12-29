@@ -218,9 +218,32 @@ export interface AgentPromptPreviewResponse {
 
 export type TransferStatus = "none" | "succeeded" | "rejected";
 export type TrustLevel = "unknown" | "hostile" | "low" | "medium" | "high";
-export type SuspectedRole = "unknown" | "regular" | "doubler";
-export type ClaimKind = "role_claim" | "deal" | "rumor" | "betrayal" | "other";
-export type ClaimStance = "unverified" | "plausible" | "verified" | "disputed" | "false";
+export type SuspectedRole =
+  | "unknown"
+  | "regular"
+  | "possible_doubler"
+  | "likely_doubler"
+  | "doubler";
+export type ClaimKind =
+  | "claimed_doubler"
+  | "accused_defector"
+  | "reported_payout"
+  | "alliance_offer"
+  | "future_promise"
+  | "role_claim"
+  | "deal"
+  | "rumor"
+  | "betrayal"
+  | "other";
+export type ClaimStance =
+  | "unverified"
+  | "believed"
+  | "doubted"
+  | "contradicted"
+  | "plausible"
+  | "verified"
+  | "disputed"
+  | "false";
 
 export interface VerifiedCounterpartyStats {
   encounters_met: number;

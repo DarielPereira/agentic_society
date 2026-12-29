@@ -160,4 +160,91 @@ describe("BeliefGraphViewer", () => {
 
     expect(screen.getByText(/NO BELIEF SNAPSHOT RECORDED/i)).toBeInTheDocument();
   });
+
+  it("renders backend StrEnum values (possible_doubler, likely_doubler, claimed_doubler, believed, doubted, contradicted) and degrades safely on unknown values", () => {
+    const liveSnapshot: BeliefSnapshotRecord = {
+      round_num: 1,
+      encounter_num: 1,
+      agent_id: "agt_1",
+      truncated: false,
+      fallback_reason: null,
+      created_at: "2026-12-29T17:55:00Z",
+      belief_graph: {
+        agent_id: "agt_1",
+        verified: {},
+        beliefs: {
+          agt_2: {
+            trust: "medium",
+            suspected_role: "possible_doubler",
+            note: "Claimed to be the Doubler.",
+          },
+          agt_3: {
+            trust: "unexpected_future_trust" as never,
+            suspected_role: "likely_doubler",
+            note: "Paid back double.",
+          },
+        },
+        claims: [
+          {
+            claim_id: 1,
+            source: "agt_2",
+            subject: "agt_2",
+            kind: "claimed_doubler",
+            summary: "Bob claimed to be the Doubler.",
+            round: 1,
+            stance: "doubted",
+          },
+          {
+            claim_id: 2,
+            source: "agt_3",
+            subject: "agt_2",
+            kind: "accused_defector",
+            summary: "Carol accused Bob of defecting.",
+            round: 1,
+            stance: "believed",
+          },
+          {
+            claim_id: 3,
+            source: "agt_2",
+            subject: "agt_3",
+            kind: "future_promise",
+            summary: "Promised repayment next round.",
+            round: 1,
+            stance: "contradicted",
+          },
+        ],
+        strategic_plan: "Test Bob with a small transfer.",
+        next_claim_id: 4,
+      },
+    };
+
+    render(
+      <BeliefGraphViewer
+        snapshot={liveSnapshot}
+        focalAgentId="agt_1"
+        focalAgentName="Alice"
+        participants={PARTICIPANTS}
+        highlightCounterpartyId="agt_2"
+      />,
+    );
+
+    expect(screen.getByText(/POSSIBLE DOUBLER/i)).toBeInTheDocument();
+    expect(screen.getByText(/CLAIMED DOUBLER/i)).toBeInTheDocument();
+    expect(screen.getByText(/ACCUSED DEFECTOR/i)).toBeInTheDocument();
+    expect(screen.getByText(/FUTURE PROMISE/i)).toBeInTheDocument();
+    expect(screen.getByText(/^DOUBTED$/i)).toBeInTheDocument();
+    expect(screen.getByText(/^BELIEVED$/i)).toBeInTheDocument();
+    expect(screen.getByText(/^CONTRADICTED$/i)).toBeInTheDocument();
+
+    // Switching to Carol (unknown trust + likely_doubler) renders without crashing
+    fireEvent.click(screen.getByRole("button", { name: /Inspect Carol/i }));
+    expect(screen.getByText(/LIKELY DOUBLER/i)).toBeInTheDocument();
+    expect(screen.getByText(/TRUST: UNKNOWN/i)).toBeInTheDocument();
+
+    // SVG keeps explicit aspect ratio and viewBox padding so nodes/badges never clip or deform
+    const svg = screen.getByRole("img", { name: /Subjective belief graph/i });
+    expect(svg).toHaveAttribute("viewBox", "0 0 460 320");
+    expect(svg).toHaveAttribute("preserveAspectRatio", "xMidYMid meet");
+    expect(svg.getAttribute("class")).toContain("aspect-[460/320]");
+  });
 });

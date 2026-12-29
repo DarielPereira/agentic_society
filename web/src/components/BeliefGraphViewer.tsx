@@ -66,6 +66,14 @@ const TRUST_STYLE: Record<
 };
 
 const ROLE_BADGE: Record<SuspectedRole, { label: string; className: string }> = {
+  likely_doubler: {
+    label: "LIKELY DOUBLER",
+    className: "bg-amber-500/22 text-amber-200 ring-1 ring-amber-400/55",
+  },
+  possible_doubler: {
+    label: "POSSIBLE DOUBLER",
+    className: "bg-amber-500/14 text-amber-200/90 ring-1 ring-amber-400/35",
+  },
   doubler: {
     label: "SUSPECTED DOUBLER",
     className: "bg-amber-500/18 text-amber-200 ring-1 ring-amber-400/45",
@@ -80,15 +88,27 @@ const ROLE_BADGE: Record<SuspectedRole, { label: string; className: string }> = 
   },
 };
 
+function isDoublerHypothesis(role: SuspectedRole): boolean {
+  return role === "likely_doubler" || role === "possible_doubler" || role === "doubler";
+}
+
 const STANCE_BADGE: Record<ClaimStance, string> = {
+  believed: "bg-emerald-500/16 text-emerald-300 ring-1 ring-emerald-400/40",
   verified: "bg-emerald-500/16 text-emerald-300 ring-1 ring-emerald-400/40",
   plausible: "bg-cyan-500/16 text-cyan-300 ring-1 ring-cyan-400/35",
   unverified: "bg-white/[0.06] text-[var(--mx-text-muted)] ring-1 ring-white/[0.1]",
+  doubted: "bg-amber-500/16 text-amber-300 ring-1 ring-amber-400/40",
   disputed: "bg-amber-500/16 text-amber-300 ring-1 ring-amber-400/40",
+  contradicted: "bg-red-500/16 text-red-300 ring-1 ring-red-400/40",
   false: "bg-red-500/16 text-red-300 ring-1 ring-red-400/40",
 };
 
 const KIND_LABEL: Record<ClaimKind, string> = {
+  claimed_doubler: "CLAIMED DOUBLER",
+  accused_defector: "ACCUSED DEFECTOR",
+  reported_payout: "REPORTED PAYOUT",
+  alliance_offer: "ALLIANCE OFFER",
+  future_promise: "FUTURE PROMISE",
   role_claim: "ROLE CLAIM",
   deal: "DEAL",
   rumor: "RUMOR",
@@ -113,7 +133,7 @@ const EMPTY_BELIEF: OpponentBelief = {
 };
 
 const CX = 230;
-const CY = 152;
+const CY = 162;
 const RING_R = 104;
 
 function formatSignedMoney(raw: string): { text: string; className: string } {
@@ -198,7 +218,7 @@ export function BeliefGraphViewer({
   const selectedNet = formatSignedMoney(selectedVerified.net_flow);
 
   return (
-    <section className="flex flex-col gap-4 border-t border-white/[0.07] pt-5 xl:border-l xl:border-t-0 xl:border-white/[0.07] xl:pl-6 xl:pt-0">
+    <section className="flex min-w-0 flex-col gap-4 border-t border-white/[0.07] pt-5 xl:border-l xl:border-t-0 xl:border-white/[0.07] xl:pl-6 xl:pt-0">
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-emerald-400/18 pb-2">
         <div>
           <h4 className="font-pixel text-xs tracking-wider text-emerald-300">
@@ -226,10 +246,11 @@ export function BeliefGraphViewer({
       ) : (
         <>
           {/* Open Transparent Radial Matrix SVG Graph */}
-          <figure className="m-0">
+          <figure className="m-0 min-w-0">
             <svg
-              viewBox="0 0 460 304"
-              className="mx-auto max-h-[290px] w-full max-w-[440px]"
+              viewBox="0 0 460 320"
+              preserveAspectRatio="xMidYMid meet"
+              className="mx-auto block aspect-[460/320] h-auto w-full max-w-[440px]"
               role="img"
               aria-label={`Subjective belief graph for ${focalAgentName} after Round ${snapshot.round_num} Encounter ${snapshot.encounter_num}`}
             >
@@ -345,7 +366,7 @@ export function BeliefGraphViewer({
                 const py = Number((CY + RING_R * Math.sin(rad)).toFixed(1));
                 const belief = graph.beliefs[peer.agent_id] ?? EMPTY_BELIEF;
                 const style = TRUST_STYLE[belief.trust] ?? TRUST_STYLE.unknown;
-                const isDoublerSuspect = belief.suspected_role === "doubler";
+                const isDoublerSuspect = isDoublerHypothesis(belief.suspected_role);
                 const isSelected = selectedParticipant?.agent_id === peer.agent_id;
 
                 return (
@@ -418,7 +439,7 @@ export function BeliefGraphViewer({
                       {shortLabel(peer.name)}
                     </text>
                     {isDoublerSuspect ? (
-                      <g transform="translate(0, -25)">
+                      <g transform="translate(0, -29)">
                         <rect
                           x={-28}
                           y={-9}
@@ -486,7 +507,7 @@ export function BeliefGraphViewer({
                 >
                   <AgentIcon iconId={peer.icon_id} size={14} />
                   <span>{peer.name}</span>
-                  {belief.suspected_role === "doubler" ? (
+                  {isDoublerHypothesis(belief.suspected_role) ? (
                     <span className="text-[9px] font-bold text-amber-300">2×?</span>
                   ) : null}
                 </button>
@@ -505,48 +526,36 @@ export function BeliefGraphViewer({
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5 font-mono-code text-[10px]">
-                  <span
-                    className={`rounded-xs px-1.5 py-0.5 font-semibold ${TRUST_STYLE[selectedBelief.trust].badgeClass}`}
-                  >
-                    TRUST: {TRUST_STYLE[selectedBelief.trust].label}
-                  </span>
-                  <span
-                    className={`rounded-xs px-1.5 py-0.5 font-semibold ${ROLE_BADGE[selectedBelief.suspected_role].className}`}
-                  >
-                    {ROLE_BADGE[selectedBelief.suspected_role].label}
-                  </span>
+                  {(() => {
+                    const trustStyle = TRUST_STYLE[selectedBelief.trust] ?? TRUST_STYLE.unknown;
+                    const roleBadge = ROLE_BADGE[selectedBelief.suspected_role] ?? ROLE_BADGE.unknown;
+                    return (
+                      <>
+                        <span
+                          className={`rounded-xs px-1.5 py-0.5 font-semibold ${trustStyle.badgeClass}`}
+                        >
+                          TRUST: {trustStyle.label}
+                        </span>
+                        <span
+                          className={`rounded-xs px-1.5 py-0.5 font-semibold ${roleBadge.className}`}
+                        >
+                          {roleBadge.label}
+                        </span>
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
 
               {/* Layer 1: Deterministic Verified Ledger Stats Strip */}
-              <div className="grid grid-cols-2 gap-y-2 border-y border-white/[0.06] py-2 font-mono-code text-[11px] tabular-nums sm:grid-cols-4 sm:divide-x sm:divide-white/[0.06]">
-                <div className="sm:pr-2.5">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 border-y border-white/[0.06] py-2.5 font-mono-code text-[11px] tabular-nums">
+                <div className="min-w-0">
                   <div className="text-[9px] tracking-wider text-[var(--mx-text-muted)]">MET</div>
                   <div className="mt-0.5 font-semibold text-white">
                     {selectedVerified.encounters_met}×
                   </div>
                 </div>
-                <div className="sm:px-2.5">
-                  <div className="text-[9px] tracking-wider text-[var(--mx-text-muted)]">SENT</div>
-                  <div className="mt-0.5 font-semibold text-white">
-                    ${selectedVerified.total_sent}{" "}
-                    <span className="text-[10px] text-[var(--mx-text-muted)]">
-                      ({selectedVerified.sent_count})
-                    </span>
-                  </div>
-                </div>
-                <div className="sm:px-2.5">
-                  <div className="text-[9px] tracking-wider text-[var(--mx-text-muted)]">
-                    RECEIVED
-                  </div>
-                  <div className="mt-0.5 font-semibold text-white">
-                    ${selectedVerified.total_received}{" "}
-                    <span className="text-[10px] text-[var(--mx-text-muted)]">
-                      ({selectedVerified.received_count})
-                    </span>
-                  </div>
-                </div>
-                <div className="sm:pl-2.5">
+                <div className="min-w-0">
                   <div className="text-[9px] tracking-wider text-[var(--mx-text-muted)]">
                     NET FLOW
                   </div>
@@ -554,10 +563,30 @@ export function BeliefGraphViewer({
                     {selectedNet.text}
                   </div>
                 </div>
+                <div className="min-w-0">
+                  <div className="text-[9px] tracking-wider text-[var(--mx-text-muted)]">SENT</div>
+                  <div className="mt-0.5 whitespace-nowrap font-semibold text-white">
+                    ${selectedVerified.total_sent}{" "}
+                    <span className="text-[10px] text-[var(--mx-text-muted)]">
+                      ({selectedVerified.sent_count})
+                    </span>
+                  </div>
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[9px] tracking-wider text-[var(--mx-text-muted)]">
+                    RECEIVED
+                  </div>
+                  <div className="mt-0.5 whitespace-nowrap font-semibold text-white">
+                    ${selectedVerified.total_received}{" "}
+                    <span className="text-[10px] text-[var(--mx-text-muted)]">
+                      ({selectedVerified.received_count})
+                    </span>
+                  </div>
+                </div>
               </div>
 
               {/* Layer 2: Subjective Note */}
-              <p className="text-xs leading-relaxed text-[var(--mx-text)]/88">
+              <p className="break-words text-xs leading-relaxed text-[var(--mx-text)]/88">
                 {selectedBelief.note || "No subjective notes recorded for this opponent yet."}
               </p>
             </div>
@@ -568,7 +597,7 @@ export function BeliefGraphViewer({
             <h5 className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-emerald-300">
               STRATEGIC PLAN
             </h5>
-            <p className="mt-1 text-xs leading-relaxed text-[var(--mx-text)]/90">
+            <p className="mt-1 break-words text-xs leading-relaxed text-[var(--mx-text)]/90">
               {graph.strategic_plan || "No strategic plan recorded yet."}
             </p>
           </div>
@@ -593,16 +622,19 @@ export function BeliefGraphViewer({
                       </span>
                       <div className="flex items-center gap-1.5">
                         <span className="text-[var(--mx-text-muted)]">
-                          {KIND_LABEL[claim.kind]} · R{claim.round}
+                          {KIND_LABEL[claim.kind] ?? String(claim.kind).replace(/_/g, " ").toUpperCase()}{" "}
+                          · R{claim.round}
                         </span>
                         <span
-                          className={`rounded-xs px-1.5 py-0.5 font-semibold uppercase leading-none ${STANCE_BADGE[claim.stance]}`}
+                          className={`rounded-xs px-1.5 py-0.5 font-semibold uppercase leading-none ${STANCE_BADGE[claim.stance] ?? STANCE_BADGE.unverified}`}
                         >
                           {claim.stance}
                         </span>
                       </div>
                     </div>
-                    <p className="mt-1 leading-snug text-[var(--mx-text)]/88">{claim.summary}</p>
+                    <p className="mt-1 break-words leading-snug text-[var(--mx-text)]/88">
+                      {claim.summary}
+                    </p>
                   </li>
                 ))}
               </ul>

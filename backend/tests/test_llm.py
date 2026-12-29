@@ -23,6 +23,7 @@ from agentic_society.llm import (
     MockTurnScript,
     OpenAICompatibleLLMClient,
     create_llm_client,
+    is_safety_filter_error,
     is_spending_cap_error,
     make_fallback_speech,
     resolve_llm_config,
@@ -1348,3 +1349,105 @@ def test_gemini_client_extracts_token_and_cached_usage(tmp_path: Path) -> None:
     assert res.usage == TokenUsage(
         input_tokens=3000, cached_input_tokens=2000, output_tokens=150, calls=1
     )
+
+
+def test_openai_compatible_client_degrades_gracefully_on_safety_filter_but_raises_real_400(
+    tmp_path: Path,
+) -> None:
+    bank = BankEngine.initialize(tmp_path / "bank.json", initial_balance=Decimal("1000.00"))
+    safety_err = LLMAPIError(
+        "OpenAI-compatible API error (400): Your request was flagged by our safety system.",
+        status_code=400,
+        body='{"error":{"message":"Your request was flagged by our safety system."}}',
+    )
+    bad_param_err = LLMAPIError(
+        "OpenAI-compatible API error (400): Unknown parameter 'foo'",
+        status_code=400,
+        body='{"error":{"message":"Unknown parameter foo"}}',
+    )
+    assert is_safety_filter_error(safety_err) is True
+    assert is_safety_filter_error(bad_param_err) is False
+
+    captured: list[httpx.Request] = []
+    safety_resp = httpx.Response(
+        400,
+        json={"error": {"message": "Your request was flagged by our safety system."}},
+    )
+    bad_param_resp = httpx.Response(
+        400,
+        json={"error": {"message": "Unknown parameter 'foo'"}},
+    )
+    client = OpenAICompatibleLLMClient(
+        model="gpt-5.4-nano",
+        base_url="https://api.openai.com/v1",
+        api_key="sk-test",
+        http_client=_make_mock_http_client(
+            [safety_resp, safety_resp, safety_resp, bad_param_resp],
+            captured,
+        ),
+        retry_min_wait=0.0,
+        retry_max_wait=0.0,
+    )
+
+    # 1. Interaction step degrades gracefully to fallback speech (no crash, 0 retries)
+    step = client.run_interaction_step(
+        _sample_prompt("safety-step"),
+        sender="agent_a",
+        recipient="agent_b",
+        transfer_executor=lambda amt: bank.send_money("agent_a", "agent_b", amt, turn=1, step=1),
+    )
+    assert step.tool_event is None
+    assert step.speech.public_message == FALLBACK_PUBLIC_MESSAGE
+    assert step.fallback_reason is not None
+    assert "safety" in step.fallback_reason.lower()
+
+    # 2. Belief reflection degrades gracefully to patch=None
+    belief = client.reflect_belief_graph(_sample_prompt("safety-belief"))
+    assert belief.patch is None
+    assert belief.fallback_reason is not None
+    assert "safety" in belief.fallback_reason.lower()
+
+    # 3. Markdown memory reflection preserves previous memory
+    mem = client.reflect_memory(_sample_prompt("safety-mem"), previous_memory="Keep previous.")
+    assert mem.memory_text == "Keep previous."
+    assert mem.fallback_reason is not None
+    assert "safety" in mem.fallback_reason.lower()
+
+    # 4. Non-safety 400 still raises LLMAPIError (never silently swallowed!)
+    with pytest.raises(LLMAPIError) as exc_info:
+        client.run_interaction_step(
+            _sample_prompt("bad-param"),
+            sender="agent_a",
+            recipient="agent_b",
+            transfer_executor=lambda amt: bank.send_money(
+                "agent_a", "agent_b", amt, turn=1, step=2
+            ),
+        )
+    assert exc_info.value.status_code == 400
+    assert len(captured) == 4
+
+
+def test_gemini_client_degrades_gracefully_on_safety_filter_error(tmp_path: Path) -> None:
+    bank = BankEngine.initialize(tmp_path / "bank.json", initial_balance=Decimal("1000.00"))
+    gem_safety = genai_errors.APIError(
+        400,
+        {"error": {"message": "Request blocked due to PROHIBITED_CONTENT safety policy."}},
+    )
+    assert is_safety_filter_error(gem_safety) is True
+
+    fake_sdk = _FakeGenAIClient([gem_safety, gem_safety])
+    client = GeminiLLMClient(client=fake_sdk, retry_min_wait=0.0, retry_max_wait=0.0)
+
+    step = client.run_interaction_step(
+        _sample_prompt("gem-safety"),
+        sender="agent_a",
+        recipient="agent_b",
+        transfer_executor=lambda amt: bank.send_money("agent_a", "agent_b", amt, turn=1, step=1),
+    )
+    assert step.speech.public_message == FALLBACK_PUBLIC_MESSAGE
+    assert step.fallback_reason is not None
+    assert "safety" in step.fallback_reason.lower()
+
+    belief = client.reflect_belief_graph(_sample_prompt("gem-safety-belief"))
+    assert belief.patch is None
+    assert belief.fallback_reason is not None
