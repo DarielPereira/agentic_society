@@ -1,7 +1,7 @@
 # Plan 018: Leaderboard Scroll Navigation, Hero Mascot Favicon & Live Tournament Progress Bar
 
 - **Spec**: [spec.md](./spec.md)
-- **Status**: Approved
+- **Status**: Done
 
 ## 1. Technical Design & Trade-offs
 
