@@ -240,5 +240,11 @@ describe("BeliefGraphViewer", () => {
     fireEvent.click(screen.getByRole("button", { name: /Inspect Carol/i }));
     expect(screen.getByText(/LIKELY DOUBLER/i)).toBeInTheDocument();
     expect(screen.getByText(/TRUST: UNKNOWN/i)).toBeInTheDocument();
+
+    // SVG keeps explicit aspect ratio and viewBox padding so nodes/badges never clip or deform
+    const svg = screen.getByRole("img", { name: /Subjective belief graph/i });
+    expect(svg).toHaveAttribute("viewBox", "0 0 460 320");
+    expect(svg).toHaveAttribute("preserveAspectRatio", "xMidYMid meet");
+    expect(svg.getAttribute("class")).toContain("aspect-[460/320]");
   });
 });

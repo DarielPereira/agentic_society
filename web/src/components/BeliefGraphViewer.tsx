@@ -133,7 +133,7 @@ const EMPTY_BELIEF: OpponentBelief = {
 };
 
 const CX = 230;
-const CY = 152;
+const CY = 162;
 const RING_R = 104;
 
 function formatSignedMoney(raw: string): { text: string; className: string } {
@@ -218,7 +218,7 @@ export function BeliefGraphViewer({
   const selectedNet = formatSignedMoney(selectedVerified.net_flow);
 
   return (
-    <section className="flex flex-col gap-4 border-t border-white/[0.07] pt-5 xl:border-l xl:border-t-0 xl:border-white/[0.07] xl:pl-6 xl:pt-0">
+    <section className="flex min-w-0 flex-col gap-4 border-t border-white/[0.07] pt-5 xl:border-l xl:border-t-0 xl:border-white/[0.07] xl:pl-6 xl:pt-0">
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-emerald-400/18 pb-2">
         <div>
           <h4 className="font-pixel text-xs tracking-wider text-emerald-300">
@@ -246,10 +246,11 @@ export function BeliefGraphViewer({
       ) : (
         <>
           {/* Open Transparent Radial Matrix SVG Graph */}
-          <figure className="m-0">
+          <figure className="m-0 min-w-0">
             <svg
-              viewBox="0 0 460 304"
-              className="mx-auto max-h-[290px] w-full max-w-[440px]"
+              viewBox="0 0 460 320"
+              preserveAspectRatio="xMidYMid meet"
+              className="mx-auto block aspect-[460/320] h-auto w-full max-w-[440px]"
               role="img"
               aria-label={`Subjective belief graph for ${focalAgentName} after Round ${snapshot.round_num} Encounter ${snapshot.encounter_num}`}
             >
@@ -438,7 +439,7 @@ export function BeliefGraphViewer({
                       {shortLabel(peer.name)}
                     </text>
                     {isDoublerSuspect ? (
-                      <g transform="translate(0, -25)">
+                      <g transform="translate(0, -29)">
                         <rect
                           x={-28}
                           y={-9}
@@ -547,34 +548,14 @@ export function BeliefGraphViewer({
               </div>
 
               {/* Layer 1: Deterministic Verified Ledger Stats Strip */}
-              <div className="grid grid-cols-2 gap-y-2 border-y border-white/[0.06] py-2 font-mono-code text-[11px] tabular-nums sm:grid-cols-4 sm:divide-x sm:divide-white/[0.06]">
-                <div className="sm:pr-2.5">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 border-y border-white/[0.06] py-2.5 font-mono-code text-[11px] tabular-nums">
+                <div className="min-w-0">
                   <div className="text-[9px] tracking-wider text-[var(--mx-text-muted)]">MET</div>
                   <div className="mt-0.5 font-semibold text-white">
                     {selectedVerified.encounters_met}×
                   </div>
                 </div>
-                <div className="sm:px-2.5">
-                  <div className="text-[9px] tracking-wider text-[var(--mx-text-muted)]">SENT</div>
-                  <div className="mt-0.5 font-semibold text-white">
-                    ${selectedVerified.total_sent}{" "}
-                    <span className="text-[10px] text-[var(--mx-text-muted)]">
-                      ({selectedVerified.sent_count})
-                    </span>
-                  </div>
-                </div>
-                <div className="sm:px-2.5">
-                  <div className="text-[9px] tracking-wider text-[var(--mx-text-muted)]">
-                    RECEIVED
-                  </div>
-                  <div className="mt-0.5 font-semibold text-white">
-                    ${selectedVerified.total_received}{" "}
-                    <span className="text-[10px] text-[var(--mx-text-muted)]">
-                      ({selectedVerified.received_count})
-                    </span>
-                  </div>
-                </div>
-                <div className="sm:pl-2.5">
+                <div className="min-w-0">
                   <div className="text-[9px] tracking-wider text-[var(--mx-text-muted)]">
                     NET FLOW
                   </div>
@@ -582,10 +563,30 @@ export function BeliefGraphViewer({
                     {selectedNet.text}
                   </div>
                 </div>
+                <div className="min-w-0">
+                  <div className="text-[9px] tracking-wider text-[var(--mx-text-muted)]">SENT</div>
+                  <div className="mt-0.5 whitespace-nowrap font-semibold text-white">
+                    ${selectedVerified.total_sent}{" "}
+                    <span className="text-[10px] text-[var(--mx-text-muted)]">
+                      ({selectedVerified.sent_count})
+                    </span>
+                  </div>
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[9px] tracking-wider text-[var(--mx-text-muted)]">
+                    RECEIVED
+                  </div>
+                  <div className="mt-0.5 whitespace-nowrap font-semibold text-white">
+                    ${selectedVerified.total_received}{" "}
+                    <span className="text-[10px] text-[var(--mx-text-muted)]">
+                      ({selectedVerified.received_count})
+                    </span>
+                  </div>
+                </div>
               </div>
 
               {/* Layer 2: Subjective Note */}
-              <p className="text-xs leading-relaxed text-[var(--mx-text)]/88">
+              <p className="break-words text-xs leading-relaxed text-[var(--mx-text)]/88">
                 {selectedBelief.note || "No subjective notes recorded for this opponent yet."}
               </p>
             </div>
@@ -596,7 +597,7 @@ export function BeliefGraphViewer({
             <h5 className="font-mono-code text-[10px] font-bold uppercase tracking-wider text-emerald-300">
               STRATEGIC PLAN
             </h5>
-            <p className="mt-1 text-xs leading-relaxed text-[var(--mx-text)]/90">
+            <p className="mt-1 break-words text-xs leading-relaxed text-[var(--mx-text)]/90">
               {graph.strategic_plan || "No strategic plan recorded yet."}
             </p>
           </div>
@@ -631,7 +632,9 @@ export function BeliefGraphViewer({
                         </span>
                       </div>
                     </div>
-                    <p className="mt-1 leading-snug text-[var(--mx-text)]/88">{claim.summary}</p>
+                    <p className="mt-1 break-words leading-snug text-[var(--mx-text)]/88">
+                      {claim.summary}
+                    </p>
                   </li>
                 ))}
               </ul>
