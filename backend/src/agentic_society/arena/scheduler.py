@@ -10,7 +10,10 @@ from datetime import UTC, datetime, timedelta
 from agentic_society.arena.config import ArenaConfig
 from agentic_society.arena.db import ArenaDatabase, utc_now_iso
 from agentic_society.arena.errors import ConflictError, RateLimitError
-from agentic_society.arena.matchmaking import ParticipantSelector, UniformRandomSelector
+from agentic_society.arena.matchmaking import (
+    ParticipantSelector,
+    build_participant_selector,
+)
 from agentic_society.arena.models import SchedulerStatus
 from agentic_society.arena.runner import TournamentRunOutcome, execute_arena_tournament
 from agentic_society.llm import LLMClient
@@ -35,7 +38,9 @@ class ArenaScheduler:
         self._db = db
         self._config = config
         self._selector: ParticipantSelector = (
-            selector if selector is not None else UniformRandomSelector()
+            selector
+            if selector is not None
+            else build_participant_selector(config.matchmaking_strategy)
         )
         self._run_lock = threading.Lock()
         self._running_tournament_id: str | None = None
@@ -188,13 +193,19 @@ class ArenaScheduler:
 
             self._update_state(last_run_at=utc_now_iso())
             if outcome.is_spending_cap:
+                reason = (
+                    "Auto-paused: LLM spending cap / billing 429 encountered "
+                    f"during tournament {outcome.tournament_id}."
+                )
                 self._update_state(
                     paused=True,
-                    pause_reason=(
-                        "Auto-paused: Gemini spending cap / billing 429 encountered "
-                        f"during tournament {outcome.tournament_id}."
-                    ),
+                    pause_reason=reason,
                     clear_next_run_at=True,
+                )
+                _LOGGER.warning(
+                    "event=scheduler_auto_paused tournament_id=%s reason=%s",
+                    outcome.tournament_id,
+                    reason,
                 )
             return outcome
         finally:

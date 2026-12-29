@@ -119,3 +119,28 @@ def test_arena_config_resolves_unified_llm_and_legacy_gemini(tmp_path: Path) -> 
     assert oai.llm_prompt_cache_key == "auto"
     assert oai.llm_timeout_sec == 30.0
     assert oai.to_llm_config().base_url == "https://api.mistral.ai/v1"
+
+
+def test_arena_config_hardening_and_matchmaking_defaults_and_overrides(tmp_path: Path) -> None:
+    defaults = load_arena_config(base_dir=tmp_path, environ={})
+    assert defaults.enable_docs is True
+    assert defaults.auth_register_per_ip_hour == 5
+    assert defaults.auth_login_per_ip_minute == 10
+    assert defaults.matchmaking_strategy == "cold_start"
+
+    custom = load_arena_config(
+        base_dir=tmp_path,
+        environ={
+            "ARENA_ENABLE_DOCS": "false",
+            "ARENA_AUTH_REGISTER_PER_IP_HOUR": "3",
+            "ARENA_AUTH_LOGIN_PER_IP_MINUTE": "8",
+            "ARENA_MATCHMAKING_STRATEGY": "uniform",
+        },
+    )
+    assert custom.enable_docs is False
+    assert custom.auth_register_per_ip_hour == 3
+    assert custom.auth_login_per_ip_minute == 8
+    assert custom.matchmaking_strategy == "uniform"
+
+    with pytest.raises(ValueError, match="ARENA_MATCHMAKING_STRATEGY"):
+        load_arena_config(base_dir=tmp_path, environ={"ARENA_MATCHMAKING_STRATEGY": "bogus"})

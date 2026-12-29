@@ -92,7 +92,7 @@ function StepTimelineCard({
   const hasBonus = step.minted_bonus !== null && Number(step.minted_bonus) > 0;
 
   return (
-    <article className="border-b border-white/[0.06] last:border-b-0">
+    <article className="min-w-0 overflow-hidden border-b border-white/[0.06] last:border-b-0">
       <div
         className={`border-l-2 transition-colors ${
           expanded
@@ -117,7 +117,7 @@ function StepTimelineCard({
           aria-expanded={expanded}
           aria-label={`Step ${step.step}: ${step.speaker_name} to ${step.counterparty_name}`}
           onClick={onToggle}
-          className="flex w-full flex-col gap-1 px-3 py-2.5 text-left"
+          className="flex w-full min-w-0 flex-col gap-1 px-3 py-2.5 text-left"
         >
           <div className="flex w-full flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
@@ -180,7 +180,7 @@ function StepTimelineCard({
           </div>
 
           {!expanded ? (
-            <p className="w-full truncate pl-5 text-xs text-[var(--mx-text-muted)]/90">
+            <p className="w-full min-w-0 truncate pl-5 text-xs text-[var(--mx-text-muted)]/90">
               {step.public_message}
             </p>
           ) : null}
@@ -248,7 +248,7 @@ function StepTimelineCard({
               <div className="font-mono-code text-[9.5px] font-semibold uppercase tracking-wider text-[var(--mx-text-muted)]/75">
                 PUBLIC MESSAGE
               </div>
-              <p className="mt-1 whitespace-pre-wrap text-[13.5px] leading-relaxed text-[var(--mx-text)]/95">
+              <p className="mt-1 whitespace-pre-wrap break-words text-[13.5px] leading-relaxed text-[var(--mx-text)]/95">
                 {step.public_message}
               </p>
             </div>
@@ -543,7 +543,7 @@ export function TournamentsTab({
       </aside>
 
       {/* Right Pane: Open Editorial Standings + POV Switcher + Timeline & Belief Graph */}
-      <section className="flex min-h-[520px] flex-col lg:pl-7">
+      <section className="flex min-h-[520px] min-w-0 flex-col lg:pl-7">
         {loadingDetail ? (
           <div className="flex flex-1 items-center justify-center font-mono-code text-xs text-[var(--mx-text-muted)]">
             LOADING TOURNAMENT RECORD...
@@ -999,9 +999,9 @@ export function TournamentsTab({
 
                 {/* Side-by-Side (xl:) Open Editorial Timeline + Borderless SVG Belief Graph */}
                 {currentEncounter ? (
-                  <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1.08fr_0.92fr]">
+                  <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
                     {/* Left: Compact Expandable Step Timeline */}
-                    <div className="space-y-3">
+                    <div className="min-w-0 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-400/18 pb-2">
                         <div>
                           <h4 className="font-pixel text-xs tracking-wider text-emerald-300">
@@ -1066,7 +1066,7 @@ export function TournamentsTab({
                     </div>
 
                     {/* Right: Synchronized Borderless Matrix SVG Belief Graph */}
-                    <div className="xl:sticky xl:top-20">
+                    <div className="min-w-0 xl:sticky xl:top-20">
                       <BeliefGraphViewer
                         snapshot={activeSnapshot}
                         focalAgentId={graphFocalId}

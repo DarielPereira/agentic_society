@@ -7,8 +7,8 @@ import type {
   SchedulerStatus,
   UserPublic,
 } from "../api/types";
-import mascotHeroEvil from "../assets/mascot-hero-evil.jpg";
-import mascotHero from "../assets/mascot-hero.jpg";
+import mascotHeroEvil from "../assets/mascot-hero-evil.webp";
+import mascotHero from "../assets/mascot-hero.webp";
 import { AgentIcon } from "./AgentIcon";
 import { PixelMorphHeadline } from "./PixelMorphHeadline";
 

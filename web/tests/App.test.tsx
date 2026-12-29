@@ -295,4 +295,21 @@ describe("App SPA integration", () => {
     });
     expect(screen.getByRole("button", { name: /RETRY/i })).toBeInTheDocument();
   });
+
+  it("renders a compact beta and privacy disclosure footer", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Network error")));
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toBeInTheDocument();
+    });
+
+    const footer = screen.getByRole("contentinfo");
+    expect(footer).toHaveTextContent(/public beta/i);
+    expect(footer).toHaveTextContent(/no email/i);
+    expect(footer).toHaveTextContent(/free agents are public/i);
+    expect(footer).toHaveTextContent(/registered.*private/i);
+    expect(footer).toHaveTextContent(/llm/i);
+  });
 });
