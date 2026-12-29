@@ -107,11 +107,20 @@ export interface ArenaPoolCounts {
   completed_tournaments: number;
 }
 
+export interface TournamentProgress {
+  completed_steps: number;
+  total_steps: number;
+  completed_encounters: number;
+  total_encounters: number;
+  started_at: string;
+}
+
 export interface SchedulerStatus {
   enabled: boolean;
   paused: boolean;
   pause_reason: string | null;
   running_tournament_id: string | null;
+  running_progress?: TournamentProgress | null;
   next_run_at: string | null;
   last_run_at: string | null;
   interval_minutes: number;
@@ -168,6 +177,10 @@ export interface TournamentListItem {
   seed: number | null;
   started_at: string;
   completed_at: string | null;
+  total_encounters?: number;
+  completed_encounters?: number;
+  total_steps?: number;
+  completed_steps?: number;
   doubler_agent_id: string | null;
   winner_agent_id: string | null;
   winner_name: string | null;
@@ -192,6 +205,8 @@ export interface TournamentDetail {
   interactions_per_encounter: number;
   total_encounters: number;
   completed_encounters: number;
+  total_steps?: number;
+  completed_steps?: number;
   doubler_agent_id: string | null;
   error_message: string | null;
   participants: TournamentParticipantSummary[];
