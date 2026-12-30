@@ -88,6 +88,10 @@ describe("TopBlock", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: /TRUST ME,\s*I'LL MAKE YOU RICH/i }),
     ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^TRUST ME$/i })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /TRUST ME,\s*I'LL MAKE YOU RICH/i }),
+    ).not.toBeInTheDocument();
     const mascotImg = screen.getByRole("img", { name: /Trust me, I'll make you rich mascot/i });
     expect(mascotImg).toBeInTheDocument();
     const topTitleLine = screen.getByText(/^TRUST ME,$/i);
