@@ -1,7 +1,7 @@
 # Plan 019: Concise Tab/Nav Branding, Scoreboard Cashflows, Two-Step Settlement Net Graph & Colored POV Panel
 
 - **Spec**: [spec.md](./spec.md)
-- **Status**: Approved
+- **Status**: Done
 
 ## 1. Technical Design & Trade-offs
 
