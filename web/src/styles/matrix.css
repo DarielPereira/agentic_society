@@ -346,7 +346,9 @@ progress.mx-progress::-moz-progress-bar {
   }
 }
 
-/* Subtle wide-screen Matrix-bit ledger side gutters (flanking max-w-[1380px] stage) */
+/* Subtle wide-screen organic Matrix-bit side gutters (flanking max-w-[1380px] stage).
+   Uses 3 overlaid coprime-sized inline SVG tiles (137x149, 193x179, 251x211) so the
+   composite texture avoids squared grid repetition while remaining 100% static CSS. */
 .mx-gutter {
   display: none;
 }
@@ -360,14 +362,24 @@ progress.mx-progress::-moz-progress-bar {
     width: calc((100vw - 1380px) / 2);
     pointer-events: none;
     z-index: 0;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cg fill='none'%3E%3Cpath d='M0 36h72M36 0v72' stroke='%234ade80' stroke-opacity='0.05' stroke-width='1'/%3E%3Cpath d='M36 36l18-18' stroke='%2322d3ee' stroke-opacity='0.06' stroke-width='1' stroke-dasharray='2 4'/%3E%3Crect x='34.5' y='34.5' width='3' height='3' fill='%234ade80' fill-opacity='0.14'/%3E%3Ccircle cx='54' cy='18' r='1.3' fill='%2322d3ee' fill-opacity='0.16'/%3E%3Ctext x='14' y='21' fill='%234ade80' fill-opacity='0.085' font-family='monospace' font-size='11' font-weight='700'%3E%24%3C/text%3E%3C/g%3E%3C/svg%3E");
-    background-size: 72px 72px;
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='137' height='149' viewBox='0 0 137 149'%3E%3Cg fill='none'%3E%3Ccircle cx='19' cy='27' r='1.3' fill='%234ade80' fill-opacity='0.16'/%3E%3Ccircle cx='88' cy='17' r='1.1' fill='%2322d3ee' fill-opacity='0.15'/%3E%3Ccircle cx='114' cy='79' r='1.6' fill='%234ade80' fill-opacity='0.12'/%3E%3Ccircle cx='43' cy='108' r='3.1' stroke='%234ade80' stroke-opacity='0.1' stroke-width='0.9'/%3E%3Ccircle cx='96' cy='131' r='1.2' fill='%2322d3ee' fill-opacity='0.14'/%3E%3Crect x='23' y='135' width='2.2' height='2.2' transform='rotate(18 24 136)' fill='%234ade80' fill-opacity='0.13'/%3E%3C/g%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='193' height='179' viewBox='0 0 193 179'%3E%3Cg fill='none'%3E%3Cpath d='M28 41 L79 18' stroke='%234ade80' stroke-opacity='0.065' stroke-width='1' stroke-dasharray='2 5'/%3E%3Cpath d='M118 67 L166 109' stroke='%2322d3ee' stroke-opacity='0.06' stroke-width='1' stroke-dasharray='3 6'/%3E%3Cpath d='M39 138 Q84 119 124 149' stroke='%234ade80' stroke-opacity='0.055' stroke-width='1'/%3E%3Ccircle cx='28' cy='41' r='1.4' fill='%234ade80' fill-opacity='0.14'/%3E%3Ccircle cx='166' cy='109' r='1.4' fill='%2322d3ee' fill-opacity='0.14'/%3E%3Ccircle cx='124' cy='149' r='1.2' fill='%234ade80' fill-opacity='0.12'/%3E%3C/g%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='251' height='211' viewBox='0 0 251 211'%3E%3Cg font-family='monospace' font-weight='700'%3E%3Ctext x='47' y='58' transform='rotate(-11 47 58)' fill='%234ade80' fill-opacity='0.075' font-size='11'%3E%24%3C/text%3E%3Ctext x='184' y='92' transform='rotate(8 184 92)' fill='%23f59e0b' fill-opacity='0.065' font-size='9'%3E2x%3C/text%3E%3Ctext x='126' y='176' transform='rotate(6 126 176)' fill='%2322d3ee' fill-opacity='0.065' font-size='10'%3E%24%3C/text%3E%3C/g%3E%3C/svg%3E");
+    background-size:
+      137px 149px,
+      193px 179px,
+      251px 211px;
     background-repeat: repeat;
   }
 
   .mx-gutter-left {
     left: 0;
     border-right: 1px solid rgba(74, 222, 128, 0.11);
+    background-position:
+      0 0,
+      31px 53px,
+      73px 29px;
     mask-image: linear-gradient(
       to left,
       rgba(0, 0, 0, 0.95) 0%,
@@ -385,6 +397,10 @@ progress.mx-progress::-moz-progress-bar {
   .mx-gutter-right {
     right: 0;
     border-left: 1px solid rgba(74, 222, 128, 0.11);
+    background-position:
+      61px 37px,
+      17px 89px,
+      113px 41px;
     mask-image: linear-gradient(
       to right,
       rgba(0, 0, 0, 0.95) 0%,

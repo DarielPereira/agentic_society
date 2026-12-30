@@ -332,6 +332,8 @@ describe("App SPA integration", () => {
     const rightGutter = screen.getByTestId("mx-gutter-right");
     expect(leftGutter).toHaveAttribute("aria-hidden", "true");
     expect(rightGutter).toHaveAttribute("aria-hidden", "true");
+    expect(leftGutter).toHaveClass("mx-gutter", "mx-gutter-left");
+    expect(rightGutter).toHaveClass("mx-gutter", "mx-gutter-right");
   });
 
   it("shifts smoothly to the bottom AGENTS POOL block showing the clicked leaderboard agent and honors reduced motion", async () => {
