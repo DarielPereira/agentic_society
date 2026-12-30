@@ -114,4 +114,56 @@ describe("BalanceHistoryChart", () => {
       screen.getByText(/BALANCE TRAJECTORY UNLOCKS WHEN TOURNAMENT COMPLETES/i),
     ).toBeInTheDocument();
   });
+
+  it("renders separate DECAY and SPLIT settlement steps and toggles between FULL BALANCE and NET P&L", () => {
+    const twoStepSeries: AgentBalanceSeries[] = [
+      // Start, E1, E2, After Decay, After Split
+      {
+        agent_id: "agt_1",
+        encounter_count: 2,
+        balances: ["1000.00", "900.00", "1033.00", "993.00", "1180.00"],
+      },
+      {
+        agent_id: "agt_2",
+        encounter_count: 2,
+        balances: ["400.00", "595.00", "455.00", "455.00", "1100.00"],
+      },
+      {
+        agent_id: "agt_3",
+        encounter_count: 2,
+        balances: ["1000.00", "950.00", "812.50", "562.50", "0.00"],
+      },
+    ];
+
+    render(
+      <BalanceHistoryChart
+        participants={PARTICIPANTS}
+        balanceHistory={twoStepSeries}
+        colorByAgentId={buildParticipantColorMap(PARTICIPANTS)}
+        activePovId="agt_1"
+        tournamentStatus="completed"
+        onSelectPov={vi.fn()}
+      />,
+    );
+
+    // Separate DECAY and SPLIT markers on the X-axis
+    expect(screen.getByText("DECAY")).toBeInTheDocument();
+    expect(screen.getByText("SPLIT")).toBeInTheDocument();
+
+    // Default FULL BALANCE mode
+    const fullBtn = screen.getByRole("button", { name: /^FULL BALANCE$/i });
+    const netBtn = screen.getByRole("button", { name: /^NET P&L$/i });
+    expect(fullBtn).toHaveAttribute("aria-pressed", "true");
+    expect(netBtn).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("$1180.00")).toBeInTheDocument();
+    expect(screen.getByText("$1100.00")).toBeInTheDocument();
+
+    // Switch to NET P&L (subtracts initial_balance: $1000 Regular / $400 Doubler)
+    fireEvent.click(netBtn);
+    expect(netBtn).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("+$180.00")).toBeInTheDocument();
+    expect(screen.getByText("+$700.00")).toBeInTheDocument();
+    expect(screen.getByText("-$1000.00")).toBeInTheDocument();
+    expect(screen.getByTestId("balance-zero-line")).toBeInTheDocument();
+  });
 });
