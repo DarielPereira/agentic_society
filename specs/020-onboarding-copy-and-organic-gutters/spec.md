@@ -1,6 +1,6 @@
 # Spec 020: Optional-Auth Clarity, Organic Wide-Screen Gutters & Reimagined How-It-Works Overview
 
-- **Status**: Approved
+- **Status**: In Progress
 - **Branch**: `feat/020-onboarding-copy-and-organic-gutters`
 - **Owner**: DarielPereira
 
