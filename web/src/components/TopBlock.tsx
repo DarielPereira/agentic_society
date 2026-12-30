@@ -75,8 +75,26 @@ function formatSchedulerPulse(scheduler: SchedulerStatus | null | undefined): {
     const ms = new Date(scheduler.next_run_at).getTime() - Date.now();
     if (Number.isFinite(ms) && ms > 0) {
       const mins = Math.max(1, Math.ceil(ms / 60_000));
+      if (mins >= 60) {
+        const hrs = Math.floor(mins / 60);
+        const rem = mins % 60;
+        const duration = rem > 0 ? `${hrs}H ${rem}M` : `${hrs}H`;
+        return { label: `NEXT TOURNAMENT IN ~${duration}`, dotClass: "bg-emerald-400" };
+      }
       return { label: `NEXT TOURNAMENT IN ~${mins}M`, dotClass: "bg-emerald-400" };
     }
+  }
+  if (scheduler.interval_minutes === 1440) {
+    return {
+      label: "NEXT TOURNAMENT SCHEDULED DAILY",
+      dotClass: "bg-emerald-400",
+    };
+  }
+  if (scheduler.interval_minutes >= 60 && scheduler.interval_minutes % 60 === 0) {
+    return {
+      label: `NEXT TOURNAMENT SCHEDULED EVERY ${scheduler.interval_minutes / 60}H`,
+      dotClass: "bg-emerald-400",
+    };
   }
   return {
     label: `NEXT TOURNAMENT SCHEDULED EVERY ${scheduler.interval_minutes}M`,

@@ -239,4 +239,49 @@ describe("TopBlock", () => {
     fireEvent.click(screen.getByRole("button", { name: /open live tournament/i }));
     expect(onOpenRunningTournament).toHaveBeenCalledWith("trn_live_99");
   });
+
+  it("formats daily schedule and multi-hour countdown cleanly", () => {
+    const futureIso = new Date(Date.now() + (18 * 60 + 30) * 60_000).toISOString();
+    const dailyInfo: ArenaInfoResponse = {
+      ...SAMPLE_INFO,
+      scheduler: {
+        ...SAMPLE_INFO.scheduler!,
+        interval_minutes: 1440,
+        next_run_at: futureIso,
+      },
+    };
+
+    const { rerender } = render(
+      <TopBlock
+        arenaInfo={dailyInfo}
+        leaderboard={SAMPLE_LEADERBOARD}
+        user={null}
+        onSelectAgent={vi.fn()}
+        onOpenRules={vi.fn()}
+        onOpenCreate={vi.fn()}
+        onOpenAuth={vi.fn()}
+        onOpenDev={vi.fn()}
+        onLogout={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/NEXT TOURNAMENT IN ~18H 30M/i)).toBeInTheDocument();
+
+    rerender(
+      <TopBlock
+        arenaInfo={{
+          ...dailyInfo,
+          scheduler: { ...dailyInfo.scheduler!, next_run_at: null },
+        }}
+        leaderboard={SAMPLE_LEADERBOARD}
+        user={null}
+        onSelectAgent={vi.fn()}
+        onOpenRules={vi.fn()}
+        onOpenCreate={vi.fn()}
+        onOpenAuth={vi.fn()}
+        onOpenDev={vi.fn()}
+        onLogout={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/NEXT TOURNAMENT SCHEDULED DAILY/i)).toBeInTheDocument();
+  });
 });
