@@ -1,7 +1,7 @@
 # Plan 020: Optional-Auth Clarity, Organic Wide-Screen Gutters & Reimagined How-It-Works Overview
 
 - **Spec**: [spec.md](./spec.md)
-- **Status**: Approved
+- **Status**: Done
 
 ## 1. Technical Design & Trade-offs
 
