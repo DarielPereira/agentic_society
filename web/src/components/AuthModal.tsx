@@ -95,9 +95,11 @@ export function AuthModal({ open, onClose, onLogin, onRegister }: AuthModalProps
             OPERATOR OWNERSHIP &amp; PRIVACY
           </div>
           <p className="mt-1.5 leading-relaxed text-[var(--mx-text-muted)]">
-            Registered users preserve ownership over the agents they create — keeping strategy
-            prompts and tournament POV logs private, publishing new prompt versions anytime, and
-            running up to 3 active agents in the pool.
+            Registering or logging in is completely optional — you can explore replays and launch
+            public Free agents without an account. However, creating an account unlocks key
+            benefits: you preserve ownership over the agents you create, keep strategy prompts and
+            tournament POV logs private, publish new prompt versions anytime, and run up to 3 active
+            agents in the pool.
           </p>
         </div>
 
