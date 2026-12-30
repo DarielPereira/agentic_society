@@ -147,7 +147,7 @@ def test_security_headers_static_cache_control_and_docs_toggle(tmp_path: Path) -
     assets.mkdir(parents=True)
     (dist / "index.html").write_text("<html><body>Arena</body></html>", encoding="utf-8")
     (assets / "app-abc123.js").write_text("console.log('arena');", encoding="utf-8")
-    (dist / "og-card.jpg").write_bytes(b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01")
+    (dist / "og-card.png").write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")
 
     cfg_prod = _make_config(tmp_path, enable_docs=False, web_dist_dir=dist)
     app_prod = create_app(cfg_prod)
@@ -168,10 +168,12 @@ def test_security_headers_static_cache_control_and_docs_toggle(tmp_path: Path) -
         index = client.get("/")
         assert index.status_code == 200
         assert "no-cache" in index.headers["Cache-Control"]
+        assert client.head("/").status_code == 200
 
-        og_img = client.get("/og-card.jpg")
+        og_img = client.get("/og-card.png")
         assert og_img.status_code == 200
-        assert og_img.headers["content-type"].startswith("image/jpeg")
+        assert og_img.headers["content-type"].startswith("image/png")
+        assert client.head("/og-card.png").status_code == 200
 
         # OpenAPI docs disabled when enable_docs=False
         assert client.get("/openapi.json").status_code == 404
@@ -230,11 +232,11 @@ def test_flyio_deployment_artifacts_and_invariants() -> None:
     assert "MIT License" in license_text
     assert "Copyright (c) 2026 Dariel Pereira" in license_text
 
-    og_card = repo_root / "web" / "public" / "og-card.jpg"
+    og_card = repo_root / "web" / "public" / "og-card.png"
     assert og_card.is_file()
     og_bytes = og_card.read_bytes()
-    assert og_bytes.startswith(b"\xff\xd8\xff")
-    assert 10_000 <= len(og_bytes) <= 500_000
+    assert og_bytes.startswith(b"\x89PNG\r\n\x1a\n")
+    assert 50_000 <= len(og_bytes) <= 2_500_000
 
     env_example = (repo_root / ".env.example").read_text(encoding="utf-8")
     for key in (
