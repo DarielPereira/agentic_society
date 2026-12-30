@@ -297,7 +297,7 @@ export function TopBlock({
               <AgentIcon iconId="prism_eye" size={20} />
             </div>
             <span className="font-pixel text-[11px] tracking-wider text-emerald-300/90 sm:text-xs">
-              TRUST ME, I&apos;LL MAKE YOU RICH
+              TRUST ME
             </span>
           </button>
 
