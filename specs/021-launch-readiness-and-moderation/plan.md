@@ -100,8 +100,8 @@ All tests run 100% offline with `$0` API calls (`MockLLMClient` / mocked `fetch`
 - [x] **T1**: Add MIT `LICENSE`, fix empty `ARENA_CORS_ORIGINS=""` handling in `config.py`, and update `fly.toml` (`48` free agents, `CORS=""`, daily `1440`m interval, `3`/day cap) with TDD tests in `backend/tests/test_arena_hardening.py`.
 - [x] **T2**: Implement developer-only two-tier FK-safe agent moderation (`AgentDeleteResponse`, `ArenaService.delete_agent_as_developer`, `DELETE /api/dev/agents/{agent_id}`) with full backend TDD suite in `backend/tests/test_arena_api.py`.
 - [x] **T3**: Generate exact `1200×630` `web/public/og-card.jpg` from Option 3, add SEO/Open Graph/Twitter metadata to `web/index.html`, and add Vitest + static-serving verification tests.
-- [ ] **T4**: Update frontend daily/hour cadence formatting (`RulesModal.tsx`, `TopBlock.tsx`) and add developer-only inline-confirmed `DELETE AGENT` UI (`client.ts`, `types.ts`, `AgentsTab.tsx`, `App.tsx`) with Vitest + RTL tests.
-- [ ] **T5**: Polish public [README.md](../../README.md) for LinkedIn/GitHub launch visitors and run full CI-parity checks (`ruff`, `pytest`, `npm run check`, `npm run build`).
+- [x] **T4**: Update frontend daily/hour cadence formatting (`RulesModal.tsx`, `TopBlock.tsx`) and add developer-only inline-confirmed `DELETE AGENT` UI (`client.ts`, `types.ts`, `AgentsTab.tsx`, `App.tsx`) with Vitest + RTL tests.
+- [x] **T5**: Polish public [README.md](../../README.md) for LinkedIn/GitHub launch visitors and run full CI-parity checks (`ruff`, `pytest`, `npm run check`, `npm run build`).
 
 ## 5. Recommended MCP Servers (Optional)
 
