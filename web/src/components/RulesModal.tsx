@@ -324,7 +324,13 @@ export function RulesModal({
   const steps = arenaInfo?.interactions_per_encounter ?? 6;
   const intervalMinutes = arenaInfo?.scheduler?.interval_minutes ?? 60;
   const cadenceLabel =
-    intervalMinutes === 60 ? "once every hour" : `every ${intervalMinutes} minutes`;
+    intervalMinutes === 1440
+      ? "once every day"
+      : intervalMinutes === 60
+        ? "once every hour"
+        : intervalMinutes > 60 && intervalMinutes % 60 === 0
+          ? `every ${intervalMinutes / 60} hours`
+          : `every ${intervalMinutes} minutes`;
 
   const modalTabs = (
     <div

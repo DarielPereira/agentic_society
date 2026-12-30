@@ -1,4 +1,5 @@
 import type {
+  AgentDeleteResponse,
   AgentDetail,
   AgentPromptPreviewResponse,
   AgentStatus,
@@ -207,5 +208,12 @@ export const arenaApi = {
       method: "POST",
       body: JSON.stringify(seed !== undefined ? { seed } : {}),
     });
+  },
+
+  deleteDevAgent(agentId: string): Promise<AgentDeleteResponse> {
+    return requestJson<AgentDeleteResponse>(
+      `/api/dev/agents/${encodeURIComponent(agentId)}`,
+      { method: "DELETE" },
+    );
   },
 };

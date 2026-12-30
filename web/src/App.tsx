@@ -345,6 +345,27 @@ export function App() {
     }
   }
 
+  async function handleDeleteAgent(agentId: string) {
+    try {
+      const result = await arenaApi.deleteDevAgent(agentId);
+      if (result.mode === "hard_deleted") {
+        const remaining = agents.find((a) => a.id !== agentId)?.id ?? null;
+        setSelectedAgentDetail(null);
+        updateUrl((prev) => ({ ...prev, agentId: remaining }));
+      } else {
+        const refreshed = await arenaApi.getAgent(agentId);
+        setSelectedAgentDetail(refreshed);
+      }
+      await refreshCoreData();
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setUser(null);
+        setAuthOpen(true);
+      }
+      throw err;
+    }
+  }
+
   async function handleDevPause(reason?: string) {
     await arenaApi.pauseScheduler(reason);
     await refreshCoreData();
@@ -468,6 +489,7 @@ export function App() {
             onSelectAgent={handleSelectAgent}
             onSaveVersion={handleSaveVersion}
             onToggleStatus={handleToggleStatus}
+            onDeleteAgent={handleDeleteAgent}
             onOpenTournament={(tid, pov) => handleOpenTournament(tid, pov)}
           />
         </div>
