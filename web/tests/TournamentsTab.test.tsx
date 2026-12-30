@@ -571,4 +571,76 @@ describe("TournamentsTab", () => {
       expect(screen.getByText(/NO ENCOUNTERS RECORDED/i)).toBeInTheDocument();
     });
   });
+
+  it("shows Sent and Received columns instead of Decay, centered encounter-bar POV title, and agent-color highlighted POV panel", async () => {
+    vi.spyOn(arenaApi, "getTournamentPov").mockResolvedValue(POV_REPLAY);
+    vi.spyOn(arenaApi, "getTournamentOmniscient").mockResolvedValue(OMNI_REPLAY);
+
+    const detailWithCashflows: TournamentDetail = {
+      ...DETAIL,
+      participants: DETAIL.participants.map((p, idx) => ({
+        ...p,
+        total_sent: idx === 0 ? "100.00" : idx === 1 ? "140.00" : "0.00",
+        total_received: idx === 0 ? "133.00" : idx === 1 ? "195.00" : "0.00",
+      })),
+    };
+
+    const devUser: UserPublic = {
+      id: "u_dev",
+      username: "admin",
+      is_developer: true,
+      active_agent_count: 0,
+      max_active_agents: 3,
+    };
+
+    const { rerender } = render(
+      <TournamentsTab
+        tournaments={TOURNAMENTS}
+        selectedTournamentId="trn_done"
+        selectedTournament={detailWithCashflows}
+        loadingDetail={false}
+        selectedPovId="agt_1"
+        user={devUser}
+        onSelectTournament={vi.fn()}
+        onSelectPov={vi.fn()}
+        onSelectAgent={vi.fn()}
+      />,
+    );
+
+    // Scoreboard has Sent and Received columns and NO Decay column
+    expect(screen.getByRole("columnheader", { name: /^Sent$/i })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /^Received$/i })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: /^Decay$/i })).not.toBeInTheDocument();
+    expect(screen.getByText("$100.00")).toBeInTheDocument();
+    expect(screen.getByText("$133.00")).toBeInTheDocument();
+    expect(screen.getByText("$195.00")).toBeInTheDocument();
+
+    // Centered encounter bar title names Alice and POV panel is highlighted with Alice's color
+    await waitFor(() => {
+      expect(screen.getByText(/ALICE'S ENCOUNTERS/i)).toBeInTheDocument();
+    });
+    const povPanel = screen.getByTestId("pov-analysis-panel");
+    const aliceColor = povPanel.getAttribute("data-pov-color");
+    expect(aliceColor).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(aliceColor).not.toBe("#a78bfa");
+
+    // Switching to Omniscient switches centered title & panel color to violet
+    rerender(
+      <TournamentsTab
+        tournaments={TOURNAMENTS}
+        selectedTournamentId="trn_done"
+        selectedTournament={detailWithCashflows}
+        loadingDetail={false}
+        selectedPovId="omniscient"
+        user={devUser}
+        onSelectTournament={vi.fn()}
+        onSelectPov={vi.fn()}
+        onSelectAgent={vi.fn()}
+      />,
+    );
+    await waitFor(() => {
+      expect(screen.getByText(/OMNISCIENT · ALL ENCOUNTERS/i)).toBeInTheDocument();
+    });
+    expect(screen.getByTestId("pov-analysis-panel")).toHaveAttribute("data-pov-color", "#a78bfa");
+  });
 });
