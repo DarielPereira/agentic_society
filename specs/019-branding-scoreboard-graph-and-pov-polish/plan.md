@@ -70,7 +70,7 @@ All tests run 100% offline:
 - [x] **T1**: Add backend `total_sent`/`total_received` (FoW-gated) and 2-step `AFTER DECAY` → `AFTER SPLIT` balance history with TDD tests (`backend/`).
 - [x] **T2**: Update tab title (`Trust Me`), top navbar label (`TRUST ME`), and add subtle wide-screen Matrix-bit side-gutter pattern with TDD tests (`web/`).
 - [x] **T3**: Upgrade `BalanceHistoryChart.tsx` with `FULL BALANCE` / `NET P&L` switch and 2-step `DECAY` → `SPLIT` settlement points with TDD tests (`web/`).
-- [ ] **T4**: Replace `Decay` with `Sent`/`Received` in `TournamentsTab.tsx`, add centered encounter-bar POV title, and highlight the unified POV panel with the active agent's color with TDD tests (`web/`).
+- [x] **T4**: Replace `Decay` with `Sent`/`Received` in `TournamentsTab.tsx`, add centered encounter-bar POV title, and highlight the unified POV panel with the active agent's color with TDD tests (`web/`).
 
 ## 5. Recommended MCP Servers (Optional)
 
