@@ -163,6 +163,8 @@ export interface TournamentParticipantSummary {
   initial_balance: string;
   final_balance: string | null;
   pre_elimination_balance?: string | null;
+  total_sent?: string | null;
+  total_received?: string | null;
   final_rank: number | null;
   eliminated: boolean;
   idle_decay_amount: string | null;

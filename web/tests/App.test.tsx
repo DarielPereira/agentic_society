@@ -315,10 +315,23 @@ describe("App SPA integration", () => {
     expect(footer).toHaveTextContent(/llm/i);
   });
 
-  it("declares hero mascot SVG and ICO favicons in index.html", () => {
+  it("declares concise Trust Me tab title and hero mascot SVG/ICO favicons in index.html", () => {
+    expect(indexHtml).toContain("<title>Trust Me</title>");
     expect(indexHtml).toContain('rel="icon" type="image/svg+xml" href="/favicon.svg"');
     expect(indexHtml).toContain('rel="icon" href="/favicon.ico"');
     expect(indexHtml).toContain('name="theme-color" content="#050807"');
+  });
+
+  it("renders decorative aria-hidden wide-screen side gutters flanking the arena workspace", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Network error")));
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toBeInTheDocument();
+    });
+    const leftGutter = screen.getByTestId("mx-gutter-left");
+    const rightGutter = screen.getByTestId("mx-gutter-right");
+    expect(leftGutter).toHaveAttribute("aria-hidden", "true");
+    expect(rightGutter).toHaveAttribute("aria-hidden", "true");
   });
 
   it("shifts smoothly to the bottom AGENTS POOL block showing the clicked leaderboard agent and honors reduced motion", async () => {

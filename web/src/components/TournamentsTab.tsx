@@ -431,6 +431,16 @@ export function TournamentsTab({
   }, [effectivePov, currentEncounter, participantsById]);
 
   const isOmniscient = effectivePov === "omniscient";
+  const activePanelColor = isOmniscient
+    ? "#a78bfa"
+    : effectivePov
+      ? (colorByAgentId.get(effectivePov) ?? "#4ade80")
+      : "#4ade80";
+  const povEncountersTitle = isOmniscient
+    ? "OMNISCIENT · ALL ENCOUNTERS (DEV)"
+    : selectedParticipant
+      ? `${selectedParticipant.name.toUpperCase()}'S ENCOUNTERS`
+      : "AGENT ENCOUNTERS";
 
   let activeSnapshot: BeliefSnapshotRecord | null = null;
   let graphFocalId = effectivePov ?? "";
@@ -722,7 +732,10 @@ export function TournamentsTab({
                       Start
                     </th>
                     <th scope="col" className="px-2 text-center font-semibold">
-                      Decay
+                      Sent
+                    </th>
+                    <th scope="col" className="px-2 text-center font-semibold">
+                      Received
                     </th>
                     <th scope="col" className="px-2 text-center font-semibold">
                       Final
@@ -812,9 +825,14 @@ export function TournamentsTab({
                           ${p.initial_balance}
                         </td>
                         <td className="px-2 text-center align-middle text-[var(--mx-text-muted)]">
-                          {p.idle_decay_amount && Number(p.idle_decay_amount) > 0
-                            ? `-$${p.idle_decay_amount}`
-                            : "$0.00"}
+                          {p.total_sent !== undefined && p.total_sent !== null
+                            ? `$${p.total_sent}`
+                            : "—"}
+                        </td>
+                        <td className="px-2 text-center align-middle text-cyan-200/90">
+                          {p.total_received !== undefined && p.total_received !== null
+                            ? `$${p.total_received}`
+                            : "—"}
                         </td>
                         <td className="px-2 text-center align-middle font-semibold text-emerald-300">
                           {p.eliminated ? (
@@ -867,7 +885,18 @@ export function TournamentsTab({
             )}
             </div>
 
-            {/* POV Replay Body: Classified Gate / Loading / Error / Scrubber + Timeline + Belief Graph */}
+            {/* POV Replay Body: Agent-Color Highlighted Analysis Panel */}
+            <div
+              data-testid="pov-analysis-panel"
+              data-pov-color={activePanelColor}
+              className="rounded-md p-3.5 transition-colors sm:p-4"
+              style={{
+                border: `1px solid ${activePanelColor}3d`,
+                borderTop: `2px solid ${activePanelColor}`,
+                background: `linear-gradient(180deg, ${activePanelColor}12 0%, rgba(255,255,255,0.012) 22%, transparent 100%)`,
+                boxShadow: `0 12px 32px rgba(0, 0, 0, 0.28), inset 0 1px 0 ${activePanelColor}33`,
+              }}
+            >
             {replayForbidden ? (
               <div className="border-l-2 border-amber-400/60 bg-amber-500/[0.045] px-5 py-4">
                 <p className="font-pixel text-xs text-amber-300">
@@ -915,8 +944,39 @@ export function TournamentsTab({
               </div>
             ) : (
               <div className="space-y-5">
-                {/* Single-Row Two-Line Colored Encounter Picker + Prev/Next */}
-                <div className="flex items-center gap-3 rounded-md bg-gradient-to-b from-emerald-500/[0.045] via-white/[0.025] to-white/[0.012] px-3 py-2 shadow-[0_8px_24px_rgba(0,0,0,0.3)] ring-1 ring-white/[0.05]">
+                {/* Centered Agent Title + Single-Row Two-Line Colored Encounter Picker + Prev/Next */}
+                <div
+                  className="space-y-2 rounded-md px-3 py-2.5 shadow-[0_8px_24px_rgba(0,0,0,0.3)]"
+                  style={{
+                    background: `linear-gradient(180deg, ${activePanelColor}14 0%, rgba(255,255,255,0.02) 100%)`,
+                    border: `1px solid ${activePanelColor}33`,
+                  }}
+                >
+                  <div className="flex items-center justify-center gap-2 border-b border-white/[0.06] pb-1.5 text-center">
+                    <span
+                      aria-hidden="true"
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{
+                        backgroundColor: activePanelColor,
+                        boxShadow: `0 0 8px ${activePanelColor}`,
+                      }}
+                    />
+                    {!isOmniscient && selectedParticipant ? (
+                      <AgentIcon
+                        iconId={selectedParticipant.icon_id}
+                        size={15}
+                        className="shrink-0"
+                      />
+                    ) : null}
+                    <h4
+                      className="font-pixel text-[11px] tracking-wider sm:text-xs"
+                      style={{ color: activePanelColor }}
+                    >
+                      {povEncountersTitle}
+                    </h4>
+                  </div>
+
+                  <div className="flex items-center gap-3">
                   <div className="mx-scroll flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-x-auto pb-0.5">
                     {activeEncounters.map((enc, idx) => {
                       const active = idx === safeEncounterIdx;
@@ -1020,6 +1080,7 @@ export function TournamentsTab({
                     >
                       NEXT ▶
                     </button>
+                  </div>
                   </div>
                 </div>
 
@@ -1133,6 +1194,7 @@ export function TournamentsTab({
                 ) : null}
               </div>
             )}
+            </div>
           </div>
         )}
       </section>

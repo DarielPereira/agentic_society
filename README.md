@@ -177,7 +177,7 @@ Reset fresh at the start of every tournament:
 │   │   ├── assets/                  # Optimized WebP friendly & evil hero mascot images (~59 KB combined)
 │   │   └── components/              # TopBlock + PixelMorphHeadline, LiveTournamentProgress, AgentIcon, RulesModal + ArenaFlowAnimation, Auth/Create/Dev modals, AgentsTab, TournamentsTab, BalanceHistoryChart & BeliefGraphViewer
 │   └── tests/                       # Offline Vitest + React Testing Library test suite
-├── specs/                           # Spec-Driven Development specs & plans (001–018)
+├── specs/                           # Spec-Driven Development specs & plans (001–019)
 └── docs/                            # Internal vision, roadmap, decisions, Fly.io runbook & engineering principles
 ```
 
@@ -196,6 +196,7 @@ Reset fresh at the start of every tournament:
   - **Spec 016 (Done)**: Provider-agnostic LLM configuration (`LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_PROMPT_CACHE_KEY`, `LLM_TIMEOUT_SEC` with `GEMINI_*` backwards compatibility), shared `create_llm_client` factory, `httpx`-backed `OpenAICompatibleLLMClient`, Static-First prefix prompt ordering for automatic implicit prefix caching, and end-to-end token & cache-hit observability across CLI, `match_audit.jsonl`, and `/api/arena/info`.
   - **Spec 017 (Done)**: Portable multi-stage `Dockerfile` + Fly.io deployment (`fra`, live at `https://trust-me.fly.dev`, 5-day volume snapshots + optional Litestream WAL replication hook), spoof-resistant proxy IP resolution, bounded in-memory per-IP auth rate limits, security & immutable `/assets/*` headers, `ARENA_ENABLE_DOCS` toggle, `ColdStartWeightedSelector` matchmaking, graceful provider safety-filter step fallback, 59 KB WebP hero assets + beta/privacy footer, structured scheduler/token logging, live `BeliefGraphViewer` enum/grid fixes, and `docs/deployment-flyio.md` runbook.
   - **Spec 018 (Done)**: Leaderboard-to-Agents smooth scroll navigation (`scroll-mt-20` + `prefers-reduced-motion`), custom Hero Mascot `favicon.svg` + `favicon.ico`, real DB-backed `running_progress` telemetry on `SchedulerStatus` & `TournamentListItem`, Matrix-bit native `<progress>` live bars with dynamic ETA in `TopBlock` & `TournamentsTab`, and 10s live polling with automatic leaderboard refresh on match completion.
+  - **Spec 019 (Done)**: Concise `"Trust Me"` tab & top navbar branding, scoreboard `Sent` & `Received` columns replacing `Decay` (FoW-gated at read time), Balance Graph `FULL BALANCE` / `NET P&L` switch and two-step `DECAY` → `SPLIT` settlement points, centered encounter-bar POV title & agent-color-highlighted POV panel, and subtle wide-screen Matrix-bit side-gutter framing.
 
 ## Development & Testing
 

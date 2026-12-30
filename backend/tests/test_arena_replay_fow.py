@@ -215,13 +215,17 @@ def test_running_tournament_hides_doubler_and_blocks_non_dev_pov(tmp_path: Path)
     assert pub_detail.doubler_agent_id is None
     assert all(p.role is None for p in pub_detail.participants)
 
-    # Running tournament must NOT leak live balance history to anonymous viewers
+    # Running tournament must NOT leak live balance history or cashflow totals to anonymous viewers
     assert pub_detail.balance_history == []
+    assert all(p.total_sent is None and p.total_received is None for p in pub_detail.participants)
 
-    # Developer still sees running Doubler and live balance history
+    # Developer still sees running Doubler, live cashflows, and live balance history
     dev_detail = replay.get_tournament_detail(ids["tid"], viewer=users["dev"])
     assert dev_detail.doubler_agent_id == ids["free_b"]
     assert len(dev_detail.balance_history) == 3
+    dev_by_id = {p.agent_id: p for p in dev_detail.participants}
+    assert dev_by_id[ids["reg_a"]].total_sent == "100.00"
+    assert dev_by_id[ids["free_b"]].total_received == "195.00"
 
     # Non-developer cannot inspect POV while match is running (409)
     with pytest.raises(ConflictError):
@@ -243,19 +247,31 @@ def test_completed_tournament_reveals_doubler_and_enforces_strict_fow_pov(tmp_pa
     assert by_id[ids["free_c"]].eliminated is True
     assert by_id[ids["free_c"]].final_balance == "0.00"
     assert by_id[ids["free_c"]].pre_elimination_balance == "1000.00"
+    assert by_id[ids["reg_a"]].total_sent == "100.00"
+    assert by_id[ids["reg_a"]].total_received == "0.00"
+    assert by_id[ids["free_b"]].total_sent == "0.00"
+    assert by_id[ids["free_b"]].total_received == "195.00"
+    assert by_id[ids["free_c"]].total_sent == "0.00"
+    assert by_id[ids["free_c"]].total_received == "0.00"
 
-    # Completed tournament exposes per-agent balance trajectories per encounter + settlement
+    # Completed tournament exposes per-agent balance trajectories: encounters + DECAY + SPLIT
     series_by_id = {s.agent_id: s for s in pub_detail.balance_history}
     assert set(series_by_id.keys()) == {ids["reg_a"], ids["free_b"], ids["free_c"]}
-    # reg_a: Start 1000 -> E1 sends 100 (900) -> Final 900
+    # reg_a: Start 1000 -> E1 sends 100 (900) -> Decay (900) -> Split/Final (900)
     assert series_by_id[ids["reg_a"]].encounter_count == 1
-    assert series_by_id[ids["reg_a"]].balances == ["1000.00", "900.00", "900.00"]
-    # free_b (Doubler): Start 400 -> E1 +195 (595) -> E2 no transfer (595) -> Final 1200
+    assert series_by_id[ids["reg_a"]].balances == ["1000.00", "900.00", "900.00", "900.00"]
+    # free_b (Doubler): Start 400 -> E1 +195 (595) -> E2 (595) -> Decay (595) -> Split/Final (1200)
     assert series_by_id[ids["free_b"]].encounter_count == 2
-    assert series_by_id[ids["free_b"]].balances == ["400.00", "595.00", "595.00", "1200.00"]
-    # free_c: Start 1000 -> E2 no transfer (1000) -> Final 0.00 (eliminated)
+    assert series_by_id[ids["free_b"]].balances == [
+        "400.00",
+        "595.00",
+        "595.00",
+        "595.00",
+        "1200.00",
+    ]
+    # free_c: Start 1000 -> E2 (1000) -> Decay (1000) -> Split/Final 0.00 (eliminated)
     assert series_by_id[ids["free_c"]].encounter_count == 1
-    assert series_by_id[ids["free_c"]].balances == ["1000.00", "1000.00", "0.00"]
+    assert series_by_id[ids["free_c"]].balances == ["1000.00", "1000.00", "1000.00", "0.00"]
 
     # Access control on Registered Agent A's POV:
     with pytest.raises(PermissionDeniedError):
@@ -333,3 +349,51 @@ def test_omniscient_replay_is_developer_only(tmp_path: Path) -> None:
     assert s2.private_thought == "BETA_SECRET_OVERDRAFT_THOUGHT"
     assert s2.transfer_status == "rejected"
     assert set(omni.encounters[0].belief_snapshots.keys()) == {ids["reg_a"], ids["free_b"]}
+
+
+def test_completed_tournament_balance_history_splits_decay_and_redistribution_steps(
+    tmp_path: Path,
+) -> None:
+    db, _, _, replay, ids, _ = _seed_custom_tournament(tmp_path, status="completed")
+
+    # Apply realistic idle decay + survivor split so DECAY and SPLIT points are clearly distinct:
+    # reg_a: pre-decay 900.00 - decay 450.00 = 450.00 -> after split (+250.00) = 700.00
+    # free_b: pre-decay 595.00 - decay 200.00 = 395.00 -> eliminated -> 0.00
+    # free_c: pre-decay 1000.00 - decay 500.00 = 500.00 -> after split (+197.50) = 697.50
+    with db.transaction() as conn:
+        conn.execute(
+            """
+            UPDATE tournament_participants
+            SET idle_decay_amount = '450.00', final_balance = '700.00', eliminated = 0
+            WHERE tournament_id = ? AND agent_id = ?
+            """,
+            (ids["tid"], ids["reg_a"]),
+        )
+        conn.execute(
+            """
+            UPDATE tournament_participants
+            SET idle_decay_amount = '200.00', final_balance = '0.00', eliminated = 1
+            WHERE tournament_id = ? AND agent_id = ?
+            """,
+            (ids["tid"], ids["free_b"]),
+        )
+        conn.execute(
+            """
+            UPDATE tournament_participants
+            SET idle_decay_amount = '500.00', final_balance = '697.50', eliminated = 0
+            WHERE tournament_id = ? AND agent_id = ?
+            """,
+            (ids["tid"], ids["free_c"]),
+        )
+
+    detail = replay.get_tournament_detail(ids["tid"], viewer=None)
+    series_by_id = {s.agent_id: s for s in detail.balance_history}
+    assert series_by_id[ids["reg_a"]].balances == ["1000.00", "900.00", "450.00", "700.00"]
+    assert series_by_id[ids["free_b"]].balances == [
+        "400.00",
+        "595.00",
+        "595.00",
+        "395.00",
+        "0.00",
+    ]
+    assert series_by_id[ids["free_c"]].balances == ["1000.00", "1000.00", "500.00", "697.50"]
