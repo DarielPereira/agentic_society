@@ -1,6 +1,6 @@
 # Spec 019: Concise Tab/Nav Branding, Scoreboard Cashflows, Two-Step Settlement Net Graph & Colored POV Panel
 
-- **Status**: Approved
+- **Status**: In Progress
 - **Branch**: `feat/019-branding-scoreboard-graph-and-pov-polish`
 - **Owner**: DarielPereira
 
