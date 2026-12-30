@@ -170,7 +170,13 @@ def load_arena_config(
         else (resolved_base / "web" / "dist").resolve()
     )
 
-    raw_cors = get_val("ARENA_CORS_ORIGINS")
+    if "ARENA_CORS_ORIGINS" in env_source:
+        raw_cors: str | None = env_source["ARENA_CORS_ORIGINS"]
+    elif "ARENA_CORS_ORIGINS" in dotenv_values:
+        raw_cors = dotenv_values["ARENA_CORS_ORIGINS"]
+    else:
+        raw_cors = None
+
     if raw_cors is None:
         cors_origins: tuple[str, ...] = ("http://localhost:5173", "http://127.0.0.1:5173")
     else:

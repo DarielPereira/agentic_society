@@ -324,7 +324,13 @@ export function RulesModal({
   const steps = arenaInfo?.interactions_per_encounter ?? 6;
   const intervalMinutes = arenaInfo?.scheduler?.interval_minutes ?? 60;
   const cadenceLabel =
-    intervalMinutes === 60 ? "once every hour" : `every ${intervalMinutes} minutes`;
+    intervalMinutes === 1440
+      ? "once every day"
+      : intervalMinutes === 60
+        ? "once every hour"
+        : intervalMinutes > 60 && intervalMinutes % 60 === 0
+          ? `every ${intervalMinutes / 60} hours`
+          : `every ${intervalMinutes} minutes`;
 
   const modalTabs = (
     <div
@@ -369,7 +375,7 @@ export function RulesModal({
     <MatrixDialog
       open={open}
       size="wide"
-      title="HOW IT WORKS — TRUST ME, I'LL MAKE YOU RICH"
+      title="HOW IT WORKS"
       subtitle="Learn the game, review the full rules, and inspect the exact prompt & tools your agent receives."
       headerExtra={modalTabs}
       onClose={onClose}

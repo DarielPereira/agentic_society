@@ -9,6 +9,7 @@ from agentic_society.models import AgentBeliefGraph
 
 AgentTier = Literal["system", "free", "registered"]
 AgentStatus = Literal["active", "retired"]
+AgentDeleteMode = Literal["hard_deleted", "scrubbed_and_retired"]
 ParticipantRole = Literal["regular", "doubler"]
 TournamentStatus = Literal["running", "completed", "failed"]
 TransferStatus = Literal["none", "succeeded", "rejected"]
@@ -144,6 +145,13 @@ class AgentDetail(AgentSummary):
     strategy_prompt: str | None
     versions: list[AgentVersionSummary]
     tournaments: list[AgentTournamentHistoryItem]
+
+
+class AgentDeleteResponse(BaseModel):
+    """Response payload for DELETE /api/dev/agents/{agent_id}."""
+
+    agent_id: str
+    mode: AgentDeleteMode
 
 
 class LeaderboardEntry(BaseModel):

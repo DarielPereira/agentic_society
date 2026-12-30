@@ -1,5 +1,6 @@
 """End-to-end FastAPI TestClient integration tests for the v0.4 Arena API."""
 
+import sqlite3
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -234,3 +235,182 @@ def test_registered_visibility_versioning_and_developer_access(tmp_path: Path) -
         assert retired.status_code == 200
         assert retired.json()["status"] == "retired"
         assert client_owner.get("/api/auth/me").json()["user"]["active_agent_count"] == 0
+
+
+def test_dev_delete_agent_authz_guards_and_hard_delete(tmp_path: Path) -> None:
+    app = create_app(_build_test_config(tmp_path))
+    with (
+        TestClient(app) as client_anon,
+        TestClient(app) as client_owner,
+        TestClient(app) as client_dev,
+    ):
+        assert (
+            client_owner.post(
+                "/api/auth/register",
+                json={"username": "mod_owner", "password": "owner-password-123"},
+            ).status_code
+            == 201
+        )
+        assert (
+            client_dev.post(
+                "/api/auth/login",
+                json={"username": "arena_dev", "password": "dev-password-123"},
+            ).status_code
+            == 200
+        )
+
+        created = client_owner.post(
+            "/api/agents",
+            json={
+                "name": "Spammy Bot",
+                "icon_id": "byte_viper",
+                "strategy_prompt": "Spam prompt v1.",
+            },
+        )
+        assert created.status_code == 201
+        agent_id = created.json()["id"]
+
+        # AuthZ & missing/system guards
+        assert client_anon.delete(f"/api/dev/agents/{agent_id}").status_code == 401
+        assert client_owner.delete(f"/api/dev/agents/{agent_id}").status_code == 403
+        assert client_dev.delete("/api/dev/agents/agt_missing").status_code == 404
+        assert client_dev.delete("/api/dev/agents/agent_1").status_code == 403
+
+        # 0 matches -> hard delete removes agent & frees original name
+        deleted = client_dev.delete(f"/api/dev/agents/{agent_id}")
+        assert deleted.status_code == 200
+        assert deleted.json() == {"agent_id": agent_id, "mode": "hard_deleted"}
+        assert client_dev.get(f"/api/agents/{agent_id}").status_code == 404
+        assert client_owner.get("/api/auth/me").json()["user"]["active_agent_count"] == 0
+
+        recreated = client_owner.post(
+            "/api/agents",
+            json={
+                "name": "Spammy Bot",
+                "icon_id": "byte_viper",
+                "strategy_prompt": "Clean replacement strategy.",
+            },
+        )
+        assert recreated.status_code == 201
+
+
+def test_dev_delete_agent_scrubs_historical_and_blocks_running_match(tmp_path: Path) -> None:
+    cfg = _build_test_config(tmp_path)
+    (cfg.config_dir / "goal.md").write_text("Neutral tournament goal.", encoding="utf-8")
+    app = create_app(cfg)
+    with (
+        TestClient(app) as client_owner,
+        TestClient(app) as client_dev,
+    ):
+        assert (
+            client_owner.post(
+                "/api/auth/register",
+                json={"username": "hist_owner", "password": "owner-password-123"},
+            ).status_code
+            == 201
+        )
+        assert (
+            client_dev.post(
+                "/api/auth/login",
+                json={"username": "arena_dev", "password": "dev-password-123"},
+            ).status_code
+            == 200
+        )
+
+        # Create registered agent with 2 versions and retire agent_6 so it's guaranteed drafted
+        created = client_owner.post(
+            "/api/agents",
+            json={
+                "name": "Abusive Name",
+                "icon_id": "neon_fox",
+                "strategy_prompt": "Offensive prompt v1.",
+            },
+        )
+        assert created.status_code == 201
+        agent_id = created.json()["id"]
+        assert (
+            client_owner.post(
+                f"/api/agents/{agent_id}/versions",
+                json={"strategy_prompt": "Offensive prompt v2."},
+            ).status_code
+            == 200
+        )
+        assert (
+            client_dev.patch(
+                "/api/agents/agent_6/status",
+                json={"status": "retired"},
+            ).status_code
+            == 200
+        )
+
+        triggered = client_dev.post("/api/dev/scheduler/trigger", json={"seed": 42})
+        assert triggered.status_code == 200
+        tid = triggered.json()["tournament_id"]
+        assert triggered.json()["status"] == "completed"
+
+        # Running-match guard returns 409 Conflict
+        free_created = client_dev.post(
+            "/api/agents",
+            json={
+                "name": "InFlight Agent",
+                "icon_id": "chrome_owl",
+                "strategy_prompt": "Currently running.",
+            },
+        )
+        assert free_created.status_code == 201
+        running_agent_id = free_created.json()["id"]
+        running_version_id = f"{running_agent_id}_v1"
+        with sqlite3.connect(cfg.db_path) as conn:
+            conn.execute(
+                """
+                INSERT INTO tournaments (id, mode, status, seed, config_json, started_at)
+                VALUES ('trn_running_guard', 'mock', 'running', 1, '{}', '2026-12-30T00:00:00Z')
+                """
+            )
+            conn.execute(
+                """
+                INSERT INTO tournament_participants (
+                    tournament_id, seat_index, agent_id, agent_version_id,
+                    version_number, role, initial_balance
+                )
+                VALUES ('trn_running_guard', 0, ?, ?, 1, 'regular', '1000.00')
+                """,
+                (running_agent_id, running_version_id),
+            )
+            conn.commit()
+
+        assert client_dev.delete(f"/api/dev/agents/{running_agent_id}").status_code == 409
+
+        # Completed-match agent -> scrubbed and retired in place, preserving replays
+        scrubbed = client_dev.delete(f"/api/dev/agents/{agent_id}")
+        assert scrubbed.status_code == 200
+        assert scrubbed.json() == {"agent_id": agent_id, "mode": "scrubbed_and_retired"}
+
+        expected_name = f"Removed Agent #{agent_id[-6:]}"
+        detail = client_dev.get(f"/api/agents/{agent_id}").json()
+        assert detail["status"] == "retired"
+        assert detail["name"] == expected_name
+        assert detail["owner_username"] is None
+        assert detail["strategy_prompt"] == "[Removed by moderator]"
+        assert len(detail["versions"]) == 2
+        assert all(v["strategy_prompt"] == "[Removed by moderator]" for v in detail["versions"])
+
+        # Historical tournament detail & POV replay still load cleanly
+        trn = client_dev.get(f"/api/tournaments/{tid}")
+        assert trn.status_code == 200
+        participant_names = {p["agent_id"]: p["name"] for p in trn.json()["participants"]}
+        assert participant_names[agent_id] == expected_name
+
+        pov = client_dev.get(f"/api/tournaments/{tid}/pov/{agent_id}")
+        assert pov.status_code == 200
+
+        # Original name is freed
+        reused = client_owner.post(
+            "/api/agents",
+            json={
+                "name": "Abusive Name",
+                "icon_id": "neon_fox",
+                "strategy_prompt": "Fresh clean agent.",
+            },
+        )
+        assert reused.status_code == 201

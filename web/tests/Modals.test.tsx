@@ -291,7 +291,8 @@ describe("RulesModal & ArenaFlowAnimation", () => {
       <RulesModal open={true} arenaInfo={null} promptPreview={samplePreview} onClose={vi.fn()} />,
     );
 
-    expect(screen.getByText(/HOW IT WORKS — TRUST ME, I'LL MAKE YOU RICH/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^HOW IT WORKS$/i })).toBeInTheDocument();
+    expect(screen.queryByText(/HOW IT WORKS —/i)).not.toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /^OVERVIEW$/i })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /^RULES$/i })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /^WHAT THE AGENT SEES$/i })).toBeInTheDocument();
@@ -399,5 +400,63 @@ describe("RulesModal & ArenaFlowAnimation", () => {
     fireEvent.click(screen.getByRole("button", { name: /TOOLS & SCHEMAS/i }));
     expect(screen.getByText(/TOOL \/\/ take_turn/i)).toBeInTheDocument();
     expect(screen.getByText(/TOOL \/\/ update_beliefs/i)).toBeInTheDocument();
+  });
+
+  it("formats daily and multi-hour scheduler cadences cleanly in Overview", () => {
+    const baseInfo = {
+      name: "Trust me, I'll make you rich",
+      scoring_mode: "live" as const,
+      agents_per_tournament: 6,
+      num_rounds: 2,
+      interactions_per_encounter: 6,
+      initial_balance: "1000.00",
+      doubler_initial_balance: "400.00",
+      num_doublers: 1,
+      uncertain_doubler: true,
+      doubler_probability_label: "1/7 (uncertain)",
+      transfer_fee_rate: "0.05",
+      idle_decay_rate: "0.50",
+      loser_redistribution: true,
+      leaderboard_window: 10,
+      leaderboard_min_matches: 1,
+      max_prompt_chars: 2000,
+      max_active_registered_agents: 3,
+      pool: {
+        total_active: 6,
+        system_active: 6,
+        free_active: 0,
+        registered_active: 0,
+        completed_tournaments: 0,
+      },
+      scheduler: {
+        enabled: true,
+        paused: false,
+        pause_reason: null,
+        running_tournament_id: null,
+        next_run_at: null,
+        last_run_at: null,
+        interval_minutes: 1440,
+        live_matches_today: 0,
+        max_live_matches_per_day: 3,
+      },
+    };
+
+    const { rerender } = render(
+      <RulesModal open={true} arenaInfo={baseInfo} promptPreview={null} onClose={vi.fn()} />,
+    );
+    expect(screen.getByText(/once every day/i)).toBeInTheDocument();
+
+    rerender(
+      <RulesModal
+        open={true}
+        arenaInfo={{
+          ...baseInfo,
+          scheduler: { ...baseInfo.scheduler, interval_minutes: 240 },
+        }}
+        promptPreview={null}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/every 4 hours/i)).toBeInTheDocument();
   });
 });

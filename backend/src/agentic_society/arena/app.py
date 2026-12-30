@@ -24,6 +24,7 @@ from agentic_society.arena.errors import (
 from agentic_society.arena.icons import ICON_CATALOGUE
 from agentic_society.arena.models import (
     AgentCreateRequest,
+    AgentDeleteResponse,
     AgentDetail,
     AgentPromptPreviewResponse,
     AgentStatus,
@@ -365,6 +366,11 @@ def create_app(config: ArenaConfig | None = None) -> FastAPI:
     def resume_scheduler(request: Request) -> SchedulerStatus:
         require_developer(request)
         return scheduler.resume()
+
+    @app.delete("/api/dev/agents/{agent_id}", response_model=AgentDeleteResponse)
+    def delete_dev_agent(agent_id: str, request: Request) -> AgentDeleteResponse:
+        actor = require_developer(request)
+        return service.delete_agent_as_developer(agent_id, actor=actor)
 
     @app.post("/api/dev/scheduler/trigger", response_model=SchedulerTriggerResponse)
     async def trigger_scheduler(
