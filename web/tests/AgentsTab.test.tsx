@@ -281,4 +281,98 @@ describe("AgentsTab", () => {
     expect(screen.getByText("Open Bot")).toBeInTheDocument();
     expect(screen.getByText("Cipher Blade")).toBeInTheDocument();
   });
+
+  it("shows inline-confirmed DELETE AGENT only to developers on non-system agents", async () => {
+    const onDeleteAgent = vi.fn().mockResolvedValue(undefined);
+    const nonDev: UserPublic = {
+      id: "u1",
+      username: "neo",
+      is_developer: false,
+      active_agent_count: 1,
+      max_active_agents: 3,
+    };
+    const dev: UserPublic = {
+      id: "u_dev",
+      username: "arena_dev",
+      is_developer: true,
+      active_agent_count: 0,
+      max_active_agents: 3,
+    };
+    const systemDetail: AgentDetail = {
+      ...DETAIL_OWNER,
+      id: "agent_1",
+      name: "Alice",
+      tier: "system",
+      owner_username: null,
+      can_edit: false,
+      can_toggle_status: true,
+    };
+
+    // Non-dev owner never sees DELETE AGENT
+    const { rerender } = render(
+      <AgentsTab
+        agents={[SUMMARY_FREE, SUMMARY_REG]}
+        selectedAgentId="agt_reg_1"
+        selectedDetail={DETAIL_OWNER}
+        loadingDetail={false}
+        user={nonDev}
+        maxPromptChars={2000}
+        onSelectAgent={vi.fn()}
+        onSaveVersion={vi.fn()}
+        onToggleStatus={vi.fn()}
+        onDeleteAgent={onDeleteAgent}
+        onOpenTournament={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: /DELETE AGENT/i })).not.toBeInTheDocument();
+
+    // Developer viewing system house agent never sees DELETE AGENT
+    rerender(
+      <AgentsTab
+        agents={[SUMMARY_FREE, SUMMARY_REG]}
+        selectedAgentId="agent_1"
+        selectedDetail={systemDetail}
+        loadingDetail={false}
+        user={dev}
+        maxPromptChars={2000}
+        onSelectAgent={vi.fn()}
+        onSaveVersion={vi.fn()}
+        onToggleStatus={vi.fn()}
+        onDeleteAgent={onDeleteAgent}
+        onOpenTournament={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: /DELETE AGENT/i })).not.toBeInTheDocument();
+
+    // Developer viewing non-system agent sees DELETE AGENT + inline 2-step confirmation
+    rerender(
+      <AgentsTab
+        agents={[SUMMARY_FREE, SUMMARY_REG]}
+        selectedAgentId="agt_reg_1"
+        selectedDetail={DETAIL_OWNER}
+        loadingDetail={false}
+        user={dev}
+        maxPromptChars={2000}
+        onSelectAgent={vi.fn()}
+        onSaveVersion={vi.fn()}
+        onToggleStatus={vi.fn()}
+        onDeleteAgent={onDeleteAgent}
+        onOpenTournament={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^DELETE AGENT$/i }));
+    expect(onDeleteAgent).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: /CONFIRM DELETE/i })).toBeInTheDocument();
+
+    // Cancel closes confirmation cleanly
+    fireEvent.click(screen.getByRole("button", { name: /^CANCEL$/i }));
+    expect(screen.queryByRole("button", { name: /CONFIRM DELETE/i })).not.toBeInTheDocument();
+
+    // Confirm invokes callback
+    fireEvent.click(screen.getByRole("button", { name: /^DELETE AGENT$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /CONFIRM DELETE/i }));
+    await waitFor(() => {
+      expect(onDeleteAgent).toHaveBeenCalledWith("agt_reg_1");
+    });
+  });
 });

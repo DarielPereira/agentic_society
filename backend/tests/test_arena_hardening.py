@@ -6,7 +6,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from agentic_society.arena.app import create_app
-from agentic_society.arena.config import ArenaConfig
+from agentic_society.arena.config import ArenaConfig, load_arena_config
 from agentic_society.arena.ratelimit import SlidingWindowRateLimiter
 
 
@@ -147,6 +147,7 @@ def test_security_headers_static_cache_control_and_docs_toggle(tmp_path: Path) -
     assets.mkdir(parents=True)
     (dist / "index.html").write_text("<html><body>Arena</body></html>", encoding="utf-8")
     (assets / "app-abc123.js").write_text("console.log('arena');", encoding="utf-8")
+    (dist / "og-card.jpg").write_bytes(b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01")
 
     cfg_prod = _make_config(tmp_path, enable_docs=False, web_dist_dir=dist)
     app_prod = create_app(cfg_prod)
@@ -167,6 +168,10 @@ def test_security_headers_static_cache_control_and_docs_toggle(tmp_path: Path) -
         index = client.get("/")
         assert index.status_code == 200
         assert "no-cache" in index.headers["Cache-Control"]
+
+        og_img = client.get("/og-card.jpg")
+        assert og_img.status_code == 200
+        assert og_img.headers["content-type"].startswith("image/jpeg")
 
         # OpenAPI docs disabled when enable_docs=False
         assert client.get("/openapi.json").status_code == 404
@@ -214,6 +219,22 @@ def test_flyio_deployment_artifacts_and_invariants() -> None:
     assert env["ARENA_COOKIE_SECURE"] == "true"
     assert env["ARENA_TRUST_PROXY_HEADERS"] == "true"
     assert env["ARENA_MATCHMAKING_STRATEGY"] == "cold_start"
+    assert env["ARENA_MAX_ACTIVE_FREE_AGENTS"] == "48"
+    assert env["ARENA_CORS_ORIGINS"] == ""
+    assert env["ARENA_TOURNAMENT_INTERVAL_MINUTES"] == "1440"
+    assert env["ARENA_MAX_LIVE_MATCHES_PER_DAY"] == "3"
+
+    license_path = repo_root / "LICENSE"
+    assert license_path.is_file()
+    license_text = license_path.read_text(encoding="utf-8")
+    assert "MIT License" in license_text
+    assert "Copyright (c) 2026 Dariel Pereira" in license_text
+
+    og_card = repo_root / "web" / "public" / "og-card.jpg"
+    assert og_card.is_file()
+    og_bytes = og_card.read_bytes()
+    assert og_bytes.startswith(b"\xff\xd8\xff")
+    assert 10_000 <= len(og_bytes) <= 500_000
 
     env_example = (repo_root / ".env.example").read_text(encoding="utf-8")
     for key in (
@@ -230,3 +251,21 @@ def test_flyio_deployment_artifacts_and_invariants() -> None:
     assert "GEMINI_API_KEY" in runbook
     assert "LITESTREAM_REPLICA_URL" in runbook
     assert "/api/health" in runbook
+
+
+def test_empty_cors_origins_env_disables_cors_middleware(tmp_path: Path) -> None:
+    cfg_default = load_arena_config(base_dir=tmp_path, environ={})
+    assert "http://localhost:5173" in cfg_default.cors_origins
+
+    cfg_empty = load_arena_config(base_dir=tmp_path, environ={"ARENA_CORS_ORIGINS": ""})
+    assert cfg_empty.cors_origins == ()
+
+    cfg_blank = load_arena_config(base_dir=tmp_path, environ={"ARENA_CORS_ORIGINS": "   "})
+    assert cfg_blank.cors_origins == ()
+
+    cfg_app = _make_config(tmp_path)
+    cfg_no_cors = ArenaConfig(**{**cfg_app.__dict__, "cors_origins": ()})
+    with TestClient(create_app(cfg_no_cors)) as client:
+        res = client.get("/api/health", headers={"Origin": "http://localhost:5173"})
+        assert res.status_code == 200
+        assert "access-control-allow-origin" not in {k.lower() for k in res.headers}

@@ -317,6 +317,18 @@ describe("App SPA integration", () => {
 
   it("declares concise Trust Me tab title and hero mascot SVG/ICO favicons in index.html", () => {
     expect(indexHtml).toContain("<title>Trust Me</title>");
+    expect(indexHtml).toContain('name="description"');
+    expect(indexHtml).toContain('property="og:type" content="website"');
+    expect(indexHtml).toContain('property="og:url" content="https://trust-me.fly.dev/"');
+    expect(indexHtml).toContain('property="og:site_name" content="Trust Me"');
+    expect(indexHtml).toContain('property="og:title"');
+    expect(indexHtml).toContain('property="og:description"');
+    expect(indexHtml).toContain('property="og:image" content="https://trust-me.fly.dev/og-card.jpg"');
+    expect(indexHtml).toContain('property="og:image:type" content="image/jpeg"');
+    expect(indexHtml).toContain('property="og:image:width" content="1200"');
+    expect(indexHtml).toContain('property="og:image:height" content="630"');
+    expect(indexHtml).toContain('name="twitter:card" content="summary_large_image"');
+    expect(indexHtml).toContain('name="twitter:image" content="https://trust-me.fly.dev/og-card.jpg"');
     expect(indexHtml).toContain('rel="icon" type="image/svg+xml" href="/favicon.svg"');
     expect(indexHtml).toContain('rel="icon" href="/favicon.ico"');
     expect(indexHtml).toContain('name="theme-color" content="#050807"');

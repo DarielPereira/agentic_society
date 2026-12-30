@@ -22,6 +22,7 @@ interface AgentsTabProps {
   onSelectAgent: (agentId: string) => void;
   onSaveVersion: (agentId: string, strategyPrompt: string) => Promise<void>;
   onToggleStatus: (agentId: string, nextStatus: AgentStatus) => Promise<void>;
+  onDeleteAgent?: ((agentId: string) => Promise<void>) | undefined;
   onOpenTournament: (tournamentId: string, povAgentId: string) => void;
 }
 
@@ -58,6 +59,7 @@ export function AgentsTab({
   onSelectAgent,
   onSaveVersion,
   onToggleStatus,
+  onDeleteAgent,
   onOpenTournament,
 }: AgentsTabProps) {
   const [search, setSearch] = useState("");
@@ -66,6 +68,7 @@ export function AgentsTab({
 
   const [editing, setEditing] = useState(false);
   const [draftPrompt, setDraftPrompt] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [busyMutation, setBusyMutation] = useState(false);
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [expandedVersions, setExpandedVersions] = useState<Record<number, boolean>>({});
@@ -80,9 +83,14 @@ export function AgentsTab({
       setStatusFilter("all");
       setSearch("");
       setEditing(false);
+      setConfirmDelete(false);
       setMutationError(null);
     }
   }, [userKey]);
+
+  useEffect(() => {
+    setConfirmDelete(false);
+  }, [selectedAgentId]);
 
   const normalizedSearch = search.trim().toLowerCase();
   const filteredAgents = agents.filter((agent) => {
@@ -146,6 +154,23 @@ export function AgentsTab({
       await onToggleStatus(selectedDetail.id, nextStatus);
     } catch (err) {
       setMutationError(err instanceof Error ? err.message : "Failed to update agent status.");
+    } finally {
+      setBusyMutation(false);
+    }
+  }
+
+  async function handleConfirmDelete() {
+    if (!selectedDetail || !onDeleteAgent) {
+      return;
+    }
+    setMutationError(null);
+    setBusyMutation(true);
+    try {
+      await onDeleteAgent(selectedDetail.id);
+      setConfirmDelete(false);
+      setEditing(false);
+    } catch (err) {
+      setMutationError(err instanceof Error ? err.message : "Failed to delete agent.");
     } finally {
       setBusyMutation(false);
     }
@@ -318,16 +343,61 @@ export function AgentsTab({
                 </p>
               </div>
 
-              {selectedDetail.can_toggle_status ? (
-                <div className="mt-3 flex justify-center sm:absolute sm:right-4 sm:top-4 sm:mt-0">
-                  <button
-                    type="button"
-                    disabled={busyMutation}
-                    onClick={handleToggleStatus}
-                    className="mx-btn-ghost px-3 py-1.5 text-xs"
-                  >
-                    {selectedDetail.status === "active" ? "RETIRE AGENT" : "REACTIVATE AGENT"}
-                  </button>
+              {selectedDetail.can_toggle_status ||
+              (user?.is_developer && selectedDetail.tier !== "system" && onDeleteAgent) ? (
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-2 sm:absolute sm:right-4 sm:top-4 sm:mt-0">
+                  {selectedDetail.can_toggle_status ? (
+                    <button
+                      type="button"
+                      disabled={busyMutation}
+                      onClick={handleToggleStatus}
+                      className="mx-btn-ghost px-3 py-1.5 text-xs"
+                    >
+                      {selectedDetail.status === "active" ? "RETIRE AGENT" : "REACTIVATE AGENT"}
+                    </button>
+                  ) : null}
+                  {user?.is_developer && selectedDetail.tier !== "system" && onDeleteAgent ? (
+                    <button
+                      type="button"
+                      disabled={busyMutation}
+                      onClick={() => setConfirmDelete((prev) => !prev)}
+                      className="rounded-xs bg-red-500/12 px-3 py-1.5 font-mono-code text-xs font-semibold text-red-300 ring-1 ring-red-400/35 transition-colors hover:bg-red-500/20 disabled:opacity-50"
+                    >
+                      DELETE AGENT
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {confirmDelete && user?.is_developer && selectedDetail.tier !== "system" ? (
+                <div
+                  role="region"
+                  aria-label="Confirm agent deletion"
+                  className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-sm bg-red-950/45 px-3.5 py-2.5 text-left ring-1 ring-red-400/40"
+                >
+                  <p className="font-mono-code text-[11px] text-red-200">
+                    {selectedDetail.stats.all_time_matches > 0
+                      ? "Agent has match history: name & prompts will be scrubbed and retired to preserve replays."
+                      : "Agent has 0 matches and will be permanently deleted."}
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={busyMutation}
+                      onClick={() => setConfirmDelete(false)}
+                      className="mx-btn-ghost px-2.5 py-1 text-[11px]"
+                    >
+                      CANCEL
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyMutation}
+                      onClick={() => void handleConfirmDelete()}
+                      className="rounded-xs bg-red-500/25 px-3 py-1 font-mono-code text-[11px] font-semibold text-red-100 ring-1 ring-red-400/60 transition-colors hover:bg-red-500/35 disabled:opacity-50"
+                    >
+                      {busyMutation ? "DELETING..." : "CONFIRM DELETE"}
+                    </button>
+                  </div>
                 </div>
               ) : null}
             </div>

@@ -1,6 +1,7 @@
 export type ScoringMode = "live" | "mock";
 export type AgentTier = "system" | "free" | "registered";
 export type AgentStatus = "active" | "retired";
+export type AgentDeleteMode = "hard_deleted" | "scrubbed_and_retired";
 export type ParticipantRole = "regular" | "doubler";
 export type TournamentStatus = "running" | "completed" | "failed";
 
@@ -14,6 +15,11 @@ export interface UserPublic {
 
 export interface AuthResponse {
   user: UserPublic | null;
+}
+
+export interface AgentDeleteResponse {
+  agent_id: string;
+  mode: AgentDeleteMode;
 }
 
 export interface IconInfo {
