@@ -295,13 +295,20 @@ describe("RulesModal & ArenaFlowAnimation", () => {
     expect(screen.getByRole("tab", { name: /^OVERVIEW$/i })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /^RULES$/i })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /^WHAT THE AGENT SEES$/i })).toBeInTheDocument();
-    expect(screen.getByText(/1\. THE ARENA MATCH & GOAL/i)).toBeInTheDocument();
-    expect(screen.getByText(/2\. YOU DESIGN THE AGENT STRATEGY/i)).toBeInTheDocument();
+    const strategyHeading = screen.getByText(/1\. YOU DESIGN THE AGENT STRATEGY/i);
+    const matchHeading = screen.getByText(/2\. THE ARENA MATCH & GOAL/i);
     expect(
-      screen.getByText(/to inspect the system prompt, live context, and tools that accompany your strategy prompt\./i),
+      strategyHeading.compareDocumentPosition(matchHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/to inspect the exact system prompt, live context, and tools/i),
     ).toBeInTheDocument();
-    expect(screen.getByText(/3\. REGULAR & DOUBLER ROLES/i)).toBeInTheDocument();
-    expect(screen.getByText(/4\. RISK, TRUST & SURVIVAL/i)).toBeInTheDocument();
+    expect(screen.getByText(/once every hour/i)).toBeInTheDocument();
+    expect(screen.getByText(/free to use/i)).toBeInTheDocument();
+    expect(screen.getByText(/3\. WATCH EVERY NEGOTIATION & MIND MAP UNFOLD/i)).toBeInTheDocument();
+    expect(screen.getByText(/4\. DIAGNOSE, ITERATE & CLIMB THE BOARD/i)).toBeInTheDocument();
+    expect(screen.queryByText(/3\. REGULAR & DOUBLER ROLES/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/4\. RISK, TRUST & SURVIVAL/i)).not.toBeInTheDocument();
     expect(screen.getByText(/Deploy Your Agent to the Pool/i)).toBeInTheDocument();
     expect(screen.getByText(/\+ CREATE AGENT/i)).toBeInTheDocument();
 

@@ -44,7 +44,7 @@
 
 - [x] **T1**: Update `AuthModal.tsx` Ownership & Privacy note to clarify registration/login is optional with benefits + TDD test (`web/src/components/AuthModal.tsx`, `web/tests/Modals.test.tsx`).
 - [x] **T2**: Replace squared `.mx-gutter` pattern in `web/src/styles/matrix.css` with organic 3-layer coprime Matrix-bit scatter + TDD test (`web/src/styles/matrix.css`, `web/tests/App.test.tsx`).
-- [ ] **T3**: Reorder and rewrite `RulesModal.tsx` `OVERVIEW` tab (Strategy #1, Hourly Free-to-Use Match & Goal + `Rules` link #2, Replay/Mind-Map #3, Diagnose & Iterate #4) + TDD tests (`web/src/components/RulesModal.tsx`, `web/tests/Modals.test.tsx`).
+- [x] **T3**: Reorder and rewrite `RulesModal.tsx` `OVERVIEW` tab (Strategy #1, Hourly Free-to-Use Match & Goal + `Rules` link #2, Replay/Mind-Map #3, Diagnose & Iterate #4) + TDD tests (`web/src/components/RulesModal.tsx`, `web/tests/Modals.test.tsx`).
 
 ## 5. Recommended MCP Servers (Optional)
 
