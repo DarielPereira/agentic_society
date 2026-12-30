@@ -1,6 +1,6 @@
 # Spec 019: Concise Tab/Nav Branding, Scoreboard Cashflows, Two-Step Settlement Net Graph & Colored POV Panel
 
-- **Status**: In Progress
+- **Status**: Done
 - **Branch**: `feat/019-branding-scoreboard-graph-and-pov-polish`
 - **Owner**: DarielPereira
 
@@ -18,24 +18,24 @@ After shipping Spec 018 live, five focused visual and analytical polish opportun
 
 ## 2. User Stories & Acceptance Criteria
 
-- [ ] **AC-1 (Concise "Trust Me" Tab & Top Navbar Branding)**: As a visitor:
+- [x] **AC-1 (Concise "Trust Me" Tab & Top Navbar Branding)**: As a visitor:
   - The browser tab `<title>` in `web/index.html` is `"Trust Me"`.
   - The fixed top navigation bar brand button in `TopBlock.tsx` displays `"TRUST ME"` (removing `, I'LL MAKE YOU RICH` from the top bar while preserving the full hero H1 `"TRUST ME,"` / mascot / `"I'LL MAKE YOU RICH"` → `"YOU'LL MAKE ME RICH"`).
-- [ ] **AC-2 (Scoreboard `Sent` & `Received` Columns, Remove `Decay`)**: As a viewer inspecting a tournament scoreboard:
+- [x] **AC-2 (Scoreboard `Sent` & `Received` Columns, Remove `Decay`)**: As a viewer inspecting a tournament scoreboard:
   - `TournamentParticipantSummary` exposes `total_sent: str | None` (sum of `transfer_amount` across succeeded outgoing transfers) and `total_received: str | None` (sum of `credited_amount` across succeeded incoming transfers), gated by the same post-match/developer `reveal_roles` Fog-of-War rule (`None` while `running` for non-developers).
   - The scoreboard table replaces the `Decay` column with **`Sent`** and **`Received`** columns (`Rank | Agent | Role | Start | Sent | Received | Final | [See agent card]`), rendering `$X.XX` when revealed and `—` when hidden.
-- [ ] **AC-3 (Balance Graph Two-Stage End-of-Match Settlement: `After Decay` → `After Split`)**: As a viewer inspecting a completed tournament's Balance Graph:
+- [x] **AC-3 (Balance Graph Two-Stage End-of-Match Settlement: `After Decay` → `After Split`)**: As a viewer inspecting a completed tournament's Balance Graph:
   - `_build_balance_history` appends **two** distinct settlement points after the last gameplay encounter:
     1. **Post-Decay** (`post_decay = pre_settlement_balance - idle_decay_amount`, before loser elimination & survivor redistribution).
     2. **Post-Split / Final** (`final_balance`, after eliminated agent(s) drop to `$0.00` and their forfeited pool splits among survivors).
   - `BalanceHistoryChart.tsx` plots both terminal positions separately with clear X-axis markers (`DECAY`, `SPLIT`) and hover/scrub labels (`AFTER IDLE DECAY` and `AFTER LOSER SPLIT (FINAL)`).
-- [ ] **AC-4 (Balance Graph `Full Balance` vs. `Net P&L` Toggle)**: As a viewer inspecting the Balance Graph:
+- [x] **AC-4 (Balance Graph `Full Balance` vs. `Net P&L` Toggle)**: As a viewer inspecting the Balance Graph:
   - A compact inline segmented switch toggles between **`FULL BALANCE`** (default, raw dollar balance starting at `$1,000` / `$400`) and **`NET P&L`** (`balance - initial_balance`, starting every agent at `$0.00` and allowing negative values when an agent loses money).
   - In `NET P&L` mode, the Y-axis dynamically spans negative and positive values cleanly with a highlighted `$0` zero-baseline divider, and both Y-axis ticks and interactive agent legend values display signed currency (`+$320.00`, `-$150.00`, `$0.00`).
-- [ ] **AC-5 (Centered Encounter Bar Title & Agent-Color-Highlighted POV Panel)**: As a viewer exploring an agent's POV inside a tournament:
+- [x] **AC-5 (Centered Encounter Bar Title & Agent-Color-Highlighted POV Panel)**: As a viewer exploring an agent's POV inside a tournament:
   - The encounter scrubber bar displays a **centered title** clearly identifying which agent's encounters are shown (e.g., `[color dot] [icon] ALICE'S ENCOUNTERS` for a specific agent POV, or `OMNISCIENT · ALL ENCOUNTERS (DEV)` in Omniscient mode).
   - The entire POV inspection section (encounter scrubber bar + step timeline + Belief Graph viewer) is framed as one cohesive panel subtly highlighted with the analyzed agent's signature seat color (border accent, top hairline glow, and soft tinted surface accent; violet in Omniscient mode) so it is immediately unmistakable which agent is being analyzed.
-- [ ] **AC-6 (Subtle Wide-Screen Side-Gutter Pattern)**: As a viewer on large/wide screens (`>= 1440px`), the empty left and right margins flanking the `1380px` main content column display a clean, low-contrast, non-invasive pure-CSS Matrix-bit financial-ledger pattern (subtle vertical arena boundary hairlines + faint geometric grid/node/`$` ledger motif fading softly toward the screen edges, `pointer-events: none`, `aria-hidden="true"`, zero JS/HTTP overhead, hidden on smaller viewports so mobile/laptop layouts remain unaffected).
+- [x] **AC-6 (Subtle Wide-Screen Side-Gutter Pattern)**: As a viewer on large/wide screens (`>= 1440px`), the empty left and right margins flanking the `1380px` main content column display a clean, low-contrast, non-invasive pure-CSS Matrix-bit financial-ledger pattern (subtle vertical arena boundary hairlines + faint geometric grid/node/`$` ledger motif fading softly toward the screen edges, `pointer-events: none`, `aria-hidden="true"`, zero JS/HTTP overhead, hidden on smaller viewports so mobile/laptop layouts remain unaffected).
 
 ## 3. Edge Cases & Error Handling
 
