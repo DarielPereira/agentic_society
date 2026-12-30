@@ -1,6 +1,6 @@
 # Spec 021: Launch Readiness, OG Social Card, Dev Moderation & Public Repo Polish
 
-- **Status**: Approved
+- **Status**: In Progress
 - **Branch**: `feat/021-launch-readiness-and-moderation`
 - **Owner**: DarielPereira
 
