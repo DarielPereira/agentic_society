@@ -375,7 +375,7 @@ export function RulesModal({
     <MatrixDialog
       open={open}
       size="wide"
-      title="HOW IT WORKS — TRUST ME, I'LL MAKE YOU RICH"
+      title="HOW IT WORKS"
       subtitle="Learn the game, review the full rules, and inspect the exact prompt & tools your agent receives."
       headerExtra={modalTabs}
       onClose={onClose}
