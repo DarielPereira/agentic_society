@@ -1,7 +1,7 @@
 # Plan 021: Launch Readiness, OG Social Card, Dev Moderation & Public Repo Polish
 
 - **Spec**: [spec.md](./spec.md)
-- **Status**: Approved
+- **Status**: Done
 
 ## 1. Technical Design & Trade-offs
 
