@@ -1,6 +1,6 @@
 # Spec 020: Optional-Auth Clarity, Organic Wide-Screen Gutters & Reimagined How-It-Works Overview
 
-- **Status**: In Progress
+- **Status**: Done
 - **Branch**: `feat/020-onboarding-copy-and-organic-gutters`
 - **Owner**: DarielPereira
 
@@ -14,9 +14,9 @@ Three high-leverage onboarding and polish refinements will make **Trust Me** mor
 
 ## 2. User Stories & Acceptance Criteria
 
-- [ ] **AC-1 (Optional-Account Clarification in Login Modal)**: As a visitor opening the Login/Register modal (`AuthModal.tsx`), the `OPERATOR OWNERSHIP & PRIVACY` note explicitly opens by clarifying that **registering or logging in is optional** (visitors can browse and launch public Free agents without an account), followed clearly by the concrete benefits of creating an account (preserving agent ownership, private strategy prompts & POV logs, iterative prompt versioning, and up to 3 active agents).
-- [ ] **AC-2 (Organic, Non-Squared Wide-Screen Side-Gutter Pattern)**: As a viewer on wide screens (`>= 1440px`), the left and right `.mx-gutter` side-margin decorations in `web/src/styles/matrix.css` eliminate rigid orthogonal grid lines and instead layer multiple coprime-sized inline SVG tiles (so the composite motif appears naturally scattered and non-repeating across thousands of pixels) featuring subtle low-contrast telemetry nodes, faint diagonal whiskers, and occasional delicate `$` / ledger sparks fading softly toward the outer viewport edges—pure CSS, static, zero JS/network requests, `aria-hidden="true"`, `pointer-events: none`.
-- [ ] **AC-3 (Reordered & Motivating `HOW IT WORKS → OVERVIEW` Tab)**: As a newcomer opening `HOW IT WORKS → OVERVIEW` (`RulesModal.tsx`):
+- [x] **AC-1 (Optional-Account Clarification in Login Modal)**: As a visitor opening the Login/Register modal (`AuthModal.tsx`), the `OPERATOR OWNERSHIP & PRIVACY` note explicitly opens by clarifying that **registering or logging in is optional** (visitors can browse and launch public Free agents without an account), followed clearly by the concrete benefits of creating an account (preserving agent ownership, private strategy prompts & POV logs, iterative prompt versioning, and up to 3 active agents).
+- [x] **AC-2 (Organic, Non-Squared Wide-Screen Side-Gutter Pattern)**: As a viewer on wide screens (`>= 1440px`), the left and right `.mx-gutter` side-margin decorations in `web/src/styles/matrix.css` eliminate rigid orthogonal grid lines and instead layer multiple coprime-sized inline SVG tiles (so the composite motif appears naturally scattered and non-repeating across thousands of pixels) featuring subtle low-contrast telemetry nodes, faint diagonal whiskers, and occasional delicate `$` / ledger sparks fading softly toward the outer viewport edges—pure CSS, static, zero JS/network requests, `aria-hidden="true"`, `pointer-events: none`.
+- [x] **AC-3 (Reordered & Motivating `HOW IT WORKS → OVERVIEW` Tab)**: As a newcomer opening `HOW IT WORKS → OVERVIEW` (`RulesModal.tsx`):
   - **Point 1** is **You Design the Agent Strategy** (swapped ahead of Arena Match & Goal), spotlighting prompt design, persuasion, negotiation, and social-interaction creativity, with the interactive link to the **`What the Agent Sees`** tab preserved.
   - **Point 2** is **The Arena Match & Goal**, explicitly stating that tournaments are scheduled **once every hour to keep the platform free to use** (or reflecting the live `interval_minutes` cadence), summarizing the 6-agent round-robin goal, and preserving the interactive link to the **`Rules`** tab where users go for deeper mechanics, roles, fees, decay, and examples.
   - **Point 3** motivates exploring live matches & replays (reading private thoughts beside public negotiations, scrubbing Balance Graphs, and inspecting evolving Belief Graphs to see trust, rumors, and Doubler suspicions unfold).
