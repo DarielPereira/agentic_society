@@ -29,7 +29,12 @@ describe("AuthModal", () => {
     expect(screen.queryByText(/PRIVATE STRATEGY PROMPTS, VERSION HISTORY/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^SIGN IN$/i })).not.toBeInTheDocument();
     const passwordInput = screen.getByLabelText(/password/i);
-    const ownershipNote = screen.getByText(/Registered users preserve ownership over the agents they create/i);
+    const ownershipNote = screen.getByText(
+      /Registering or logging in is completely optional/i,
+    );
+    expect(ownershipNote).toHaveTextContent(/preserve ownership/i);
+    expect(ownershipNote).toHaveTextContent(/private/i);
+    expect(ownershipNote).toHaveTextContent(/up to 3 active agents/i);
     expect(
       passwordInput.compareDocumentPosition(ownershipNote) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
