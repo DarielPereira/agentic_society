@@ -408,7 +408,7 @@ def _mount_web_spa(app: FastAPI, web_dist_dir: Path, *, enable_docs: bool = True
 
     disabled_doc_paths = frozenset({"docs", "redoc", "openapi.json"})
 
-    @app.get("/{full_path:path}", include_in_schema=False)
+    @app.api_route("/{full_path:path}", methods=["GET", "HEAD"], include_in_schema=False)
     def serve_spa(full_path: str) -> FileResponse:
         cleaned = full_path.lstrip("/")
         if cleaned == "api" or cleaned.startswith("api/"):
