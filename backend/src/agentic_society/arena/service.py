@@ -20,6 +20,7 @@ from agentic_society.arena.errors import (
 )
 from agentic_society.arena.icons import is_valid_icon_id
 from agentic_society.arena.models import (
+    AgentDeleteResponse,
     AgentDetail,
     AgentPromptPreviewResponse,
     AgentStats,
@@ -590,6 +591,87 @@ class ArenaService:
             )
             refreshed = self._load_agent_row(conn, agent_id)
             return self._build_agent_detail(conn, refreshed, viewer=actor)
+
+    def delete_agent_as_developer(
+        self,
+        agent_id: str,
+        *,
+        actor: AuthUser | None,
+    ) -> AgentDeleteResponse:
+        """Remove a non-system agent safely as a developer.
+
+        Agents with zero historical tournament references are hard-deleted; agents
+        referenced by completed/failed tournaments are scrubbed and retired in-place
+        so SQLite `ON DELETE RESTRICT` replays remain intact.
+        """
+        if actor is None:
+            raise AuthenticationError("Authentication required to delete agents.")
+        if not actor.is_developer:
+            raise PermissionDeniedError("Developer privileges required to delete agents.")
+
+        now_iso = _iso_utc()
+        with self._db.transaction() as conn:
+            row = self._load_agent_row(conn, agent_id)
+            if row["tier"] == "system":
+                raise PermissionDeniedError("System house agents cannot be deleted.")
+
+            in_running = conn.execute(
+                """
+                SELECT 1
+                FROM tournament_participants tp
+                JOIN tournaments t ON t.id = tp.tournament_id
+                WHERE tp.agent_id = ? AND t.status = 'running'
+                LIMIT 1
+                """,
+                (agent_id,),
+            ).fetchone()
+            if in_running is not None:
+                raise ConflictError(
+                    "Cannot delete an agent while it is participating in a running tournament."
+                )
+
+            has_history = conn.execute(
+                """
+                SELECT 1 FROM tournament_participants WHERE agent_id = ?
+                UNION ALL
+                SELECT 1 FROM tournament_encounters
+                WHERE opener_agent_id = ? OR responder_agent_id = ?
+                UNION ALL
+                SELECT 1 FROM tournament_steps
+                WHERE speaker_agent_id = ? OR counterparty_agent_id = ?
+                UNION ALL
+                SELECT 1 FROM tournament_belief_snapshots WHERE agent_id = ?
+                LIMIT 1
+                """,
+                (agent_id, agent_id, agent_id, agent_id, agent_id, agent_id),
+            ).fetchone()
+
+            if has_history is None:
+                conn.execute("DELETE FROM agents WHERE id = ?", (agent_id,))
+                return AgentDeleteResponse(agent_id=agent_id, mode="hard_deleted")
+
+            scrubbed_name = f"Removed Agent #{agent_id[-6:]}"
+            conn.execute(
+                """
+                UPDATE agents
+                SET name = ?,
+                    status = 'retired',
+                    owner_user_id = NULL,
+                    created_ip = NULL,
+                    updated_at = ?
+                WHERE id = ?
+                """,
+                (scrubbed_name, now_iso, agent_id),
+            )
+            conn.execute(
+                """
+                UPDATE agent_versions
+                SET strategy_prompt = '[Removed by moderator]'
+                WHERE agent_id = ?
+                """,
+                (agent_id,),
+            )
+            return AgentDeleteResponse(agent_id=agent_id, mode="scrubbed_and_retired")
 
     def get_leaderboard(
         self,
