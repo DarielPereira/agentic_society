@@ -40,6 +40,11 @@ This spec fixes the root horizontal-overflow / modal-clipping bugs and delivers 
   - Inside `OVERVIEW` and `RULES`, the interactive `What the Agent Sees` button/CTA is hidden on mobile (`hidden md:inline` / `hidden md:inline-flex`) and replaced by a clear mobile-only note (`md:hidden`) mentioning that **What the Agent Sees** (exact system prompt, live context, and tool schemas) can be inspected on the desktop version.
   - On desktop (`>= 768px`), all three tabs (`OVERVIEW`, `RULES`, `WHAT THE AGENT SEES`) and interactive cross-links work identically to today.
 - [ ] **AC-7 (Zero Desktop Regression Verified)**: All existing 52 Vitest + RTL tests continue passing, plus new automated Vitest assertions verify the responsive mobile classes, overflow guards, mobile desktop-only callouts, and preserved desktop behavior.
+- [ ] **AC-8 (Prominent Sticky Mobile Workspace Tabs, Master-Detail Slide & Typography Polish)**: As a mobile visitor (`< 768px`):
+  - The `TOURNAMENTS` / `AGENTS POOL` tab selector stays **sticky directly below the fixed top bar** (`sticky top-[53px]`) with prominent high-contrast active/inactive styling so the active section is always unmistakable while scrolling.
+  - Both `TOURNAMENTS` and `AGENTS POOL` use a fluid **full-screen List ⇄ Detail master-detail slide flow** on `< md`: tapping a tournament or agent smoothly slides into its detail view with a `←` back-arrow button returning to the full list (with tapping a Leaderboard agent or live tournament progress bar opening straight into detail view), while desktop (`>= md`) keeps both panes visible side by side unchanged.
+  - Selected Agent Card titles and KPI metrics use refined, proportional mobile typography (`text-base sm:text-2xl` / `text-base sm:text-xl`) instead of oversized desktop sizing.
+  - The bottom `"PUBLIC BETA"` disclosure footer is hidden on mobile (`hidden md:block`) while remaining visible on desktop.
 
 ## 3. Edge Cases & Error Handling
 

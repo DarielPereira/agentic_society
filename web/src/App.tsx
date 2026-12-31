@@ -56,6 +56,9 @@ export function App() {
   const [authOpen, setAuthOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [devOpen, setDevOpen] = useState(false);
+  const [mobileAgentDetailSeq, setMobileAgentDetailSeq] = useState(0);
+  const [mobileTournamentDetailSeq, setMobileTournamentDetailSeq] = useState(0);
+  const [mobileListResetSeq, setMobileListResetSeq] = useState(0);
 
   const workspaceRef = useRef<HTMLElement | null>(null);
   const prevRunningIdRef = useRef<string | null>(null);
@@ -254,6 +257,7 @@ export function App() {
   }, [rulesOpen, promptPreview, loadPromptPreview]);
 
   function handleSelectTab(tab: ArenaTab) {
+    setMobileListResetSeq((seq) => seq + 1);
     updateUrl((prev) => ({ ...prev, tab }));
   }
 
@@ -263,6 +267,7 @@ export function App() {
 
   function handleSelectAgentFromLeaderboard(agentId: string) {
     handleSelectAgent(agentId);
+    setMobileAgentDetailSeq((seq) => seq + 1);
     scrollToWorkspace();
   }
 
@@ -277,6 +282,7 @@ export function App() {
 
   function handleOpenRunningTournament(tournamentId: string) {
     handleOpenTournament(tournamentId);
+    setMobileTournamentDetailSeq((seq) => seq + 1);
     scrollToWorkspace();
   }
 
@@ -313,6 +319,7 @@ export function App() {
   }) {
     const created = await arenaApi.createAgent(payload);
     setSelectedAgentDetail(created);
+    setMobileAgentDetailSeq((seq) => seq + 1);
     updateUrl((prev) => ({ ...prev, tab: "agents", agentId: created.id }));
     await refreshCoreData();
   }
@@ -430,7 +437,7 @@ export function App() {
         <div
           role="tablist"
           aria-label="Arena workspace"
-          className="flex items-center justify-center gap-6 border-b border-white/[0.08] sm:gap-24 md:gap-32"
+          className="sticky top-[53px] z-30 -mx-4 grid grid-cols-2 gap-2 border-y border-emerald-400/25 bg-[#070e0b]/95 px-4 py-2 shadow-[0_10px_24px_rgba(0,0,0,0.65)] backdrop-blur-md sm:-mx-6 sm:px-6 md:static md:mx-0 md:flex md:items-center md:justify-center md:gap-24 md:border-t-0 md:border-b md:border-white/[0.08] md:bg-transparent md:px-0 md:py-0 md:shadow-none md:backdrop-blur-none lg:gap-32"
         >
           <button
             id="tab-tournaments"
@@ -438,10 +445,14 @@ export function App() {
             role="tab"
             aria-selected={urlState.tab === "tournaments"}
             onClick={() => handleSelectTab("tournaments")}
-            className="mx-tab font-pixel py-3.5 text-xs uppercase tracking-[0.1em] sm:py-4 sm:text-base sm:tracking-[0.12em]"
+            className={`mx-tab font-pixel rounded-md px-2 py-2.5 text-center text-xs font-bold uppercase tracking-[0.1em] transition-all md:rounded-none md:bg-transparent md:px-0 md:py-4 md:text-base md:font-normal md:tracking-[0.12em] md:ring-0 md:shadow-none ${
+              urlState.tab === "tournaments"
+                ? "bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/50 shadow-[0_0_16px_rgba(74,222,128,0.18)]"
+                : "bg-white/[0.03] text-[var(--mx-text-muted)] ring-1 ring-white/[0.07] hover:bg-white/[0.06]"
+            }`}
           >
             TOURNAMENTS{" "}
-            <span className="font-mono-code ml-1 text-[11px] font-normal opacity-65 sm:text-xs">
+            <span className="font-mono-code ml-1 text-[11px] font-normal opacity-75 md:text-xs md:opacity-65">
               ({tournaments.length})
             </span>
           </button>
@@ -451,10 +462,14 @@ export function App() {
             role="tab"
             aria-selected={urlState.tab === "agents"}
             onClick={() => handleSelectTab("agents")}
-            className="mx-tab font-pixel py-3.5 text-xs uppercase tracking-[0.1em] sm:py-4 sm:text-base sm:tracking-[0.12em]"
+            className={`mx-tab font-pixel rounded-md px-2 py-2.5 text-center text-xs font-bold uppercase tracking-[0.1em] transition-all md:rounded-none md:bg-transparent md:px-0 md:py-4 md:text-base md:font-normal md:tracking-[0.12em] md:ring-0 md:shadow-none ${
+              urlState.tab === "agents"
+                ? "bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/50 shadow-[0_0_16px_rgba(74,222,128,0.18)]"
+                : "bg-white/[0.03] text-[var(--mx-text-muted)] ring-1 ring-white/[0.07] hover:bg-white/[0.06]"
+            }`}
           >
             AGENTS POOL{" "}
-            <span className="font-mono-code ml-1 text-[11px] font-normal opacity-65 sm:text-xs">
+            <span className="font-mono-code ml-1 text-[11px] font-normal opacity-75 md:text-xs md:opacity-65">
               ({agents.length})
             </span>
           </button>
@@ -473,6 +488,8 @@ export function App() {
             loadingDetail={loadingTournamentDetail}
             selectedPovId={urlState.povAgentId}
             user={user}
+            mobileDetailRequestSeq={mobileTournamentDetailSeq}
+            mobileListResetSeq={mobileListResetSeq}
             onSelectTournament={(tid) => handleOpenTournament(tid)}
             onSelectPov={handleSelectPov}
             onSelectAgent={handleSelectAgent}
@@ -492,6 +509,8 @@ export function App() {
             loadingDetail={loadingAgentDetail}
             user={user}
             maxPromptChars={arenaInfo?.max_prompt_chars ?? 2000}
+            mobileDetailRequestSeq={mobileAgentDetailSeq}
+            mobileListResetSeq={mobileListResetSeq}
             onSelectAgent={handleSelectAgent}
             onSaveVersion={handleSaveVersion}
             onToggleStatus={handleToggleStatus}
@@ -501,7 +520,7 @@ export function App() {
         </div>
       </main>
 
-      <footer className="mx-auto mt-10 w-full max-w-[1380px] border-t border-white/[0.08] px-4 py-6 text-center font-mono-code text-[11px] leading-relaxed text-[var(--mx-text-muted)]/80 sm:px-6">
+      <footer className="mx-auto mt-10 hidden w-full max-w-[1380px] border-t border-white/[0.08] px-4 py-6 text-center font-mono-code text-[11px] leading-relaxed text-[var(--mx-text-muted)]/80 sm:px-6 md:block">
         <p>
           <span className="font-semibold text-emerald-300/90">PUBLIC BETA</span> · No email
           collected (username + password only). Free agents are public; registered agent prompts
