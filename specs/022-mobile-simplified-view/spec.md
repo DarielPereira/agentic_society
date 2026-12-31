@@ -1,6 +1,6 @@
 # Spec 022: Simplified Mobile Experience & Viewport Overflow Fix
 
-- **Status**: Approved
+- **Status**: In Progress
 - **Branch**: `feat/022-mobile-simplified-view`
 - **Owner**: DarielPereira
 
@@ -15,9 +15,9 @@ This spec fixes the root horizontal-overflow / modal-clipping bugs and delivers 
 ## 2. User Stories & Acceptance Criteria
 
 - [ ] **AC-1 (Zero Horizontal Overflow & Clean Mobile Modals)**: As a mobile user switching between `TOURNAMENTS` and `AGENTS POOL` or opening any modal (`How It Works`, `Create Agent`, `Login/Register`, `Dev`):
-  - Root `html`/`body` applies `overflow-x: clip`, and grid content columns in `TournamentsTab` and `AgentsTab` apply `min-w-0`, preventing any tab or table from widening the mobile viewport past `100vw`.
+  - Flex/grid workspace containers (`App.tsx` `<main>`/tabpanels, `TournamentsTab`, `AgentsTab`) apply `min-w-0` and the Hero canvas container applies `overflow-x-clip` (fixing the real overflowing elements cleanly rather than masking overflow on `html`/`body`), preventing any tab or table from widening the mobile viewport past `100dvw`.
   - Switching to the `TOURNAMENTS` tab never alters the top bar scale or pushes buttons off-screen.
-  - `MatrixDialog` (`dialog.mx-dialog`) fits cleanly inside mobile viewports (`max-width: min(calc(100vw - 1rem), 680px)`, `max-height: 90dvh`, responsive `px-4 sm:px-6` padding) so modals are never partially clipped on phones.
+  - `MatrixDialog` (`dialog.mx-dialog`) fits cleanly inside mobile viewports (`max-width: min(calc(100dvw - 1rem), 680px)`, `max-height: 90dvh`, responsive `px-4 sm:px-6` padding) so modals are never partially clipped on phones.
 - [ ] **AC-2 (Simplified Mobile Top Bar)**: As a mobile visitor (`< 768px`):
   - The fixed top bar displays only the compact `TRUST ME` logo button, `HOW IT WORKS`, and `LOGIN` / `LOGIN / REGISTER` (or compact signed-in user pill).
   - The top-bar `+ CREATE AGENT` button is hidden on mobile (`hidden md:inline-flex`), while the prominent `+ CREATE AGENT` CTA remains visible inside the Hero mascot block.
