@@ -1,7 +1,7 @@
 # Plan 022: Simplified Mobile Experience & Viewport Overflow Fix
 
 - **Spec**: [spec.md](./spec.md)
-- **Status**: Approved
+- **Status**: Done
 
 ## 1. Technical Design & Trade-offs
 

@@ -1,6 +1,6 @@
 # Spec 022: Simplified Mobile Experience & Viewport Overflow Fix
 
-- **Status**: In Progress
+- **Status**: Done
 - **Branch**: `feat/022-mobile-simplified-view`
 - **Owner**: DarielPereira
 
@@ -14,33 +14,33 @@ This spec fixes the root horizontal-overflow / modal-clipping bugs and delivers 
 
 ## 2. User Stories & Acceptance Criteria
 
-- [ ] **AC-1 (Zero Horizontal Overflow & Clean Mobile Modals)**: As a mobile user switching between `TOURNAMENTS` and `AGENTS POOL` or opening any modal (`How It Works`, `Create Agent`, `Login/Register`, `Dev`):
+- [x] **AC-1 (Zero Horizontal Overflow & Clean Mobile Modals)**: As a mobile user switching between `TOURNAMENTS` and `AGENTS POOL` or opening any modal (`How It Works`, `Create Agent`, `Login/Register`, `Dev`):
   - Flex/grid workspace containers (`App.tsx` `<main>`/tabpanels, `TournamentsTab`, `AgentsTab`) apply `min-w-0` and the Hero canvas container applies `overflow-x-clip` (fixing the real overflowing elements cleanly rather than masking overflow on `html`/`body`), preventing any tab or table from widening the mobile viewport past `100dvw`.
   - Switching to the `TOURNAMENTS` tab never alters the top bar scale or pushes buttons off-screen.
   - `MatrixDialog` (`dialog.mx-dialog`) fits cleanly inside mobile viewports (`max-width: min(calc(100dvw - 1rem), 680px)`, `max-height: 90dvh`, responsive `px-4 sm:px-6` padding) so modals are never partially clipped on phones.
-- [ ] **AC-2 (Simplified Mobile Top Bar)**: As a mobile visitor (`< 768px`):
+- [x] **AC-2 (Simplified Mobile Top Bar)**: As a mobile visitor (`< 768px`):
   - The fixed top bar displays only the compact `TRUST ME` logo button, `HOW IT WORKS`, and `LOGIN` / `LOGIN / REGISTER` (or compact signed-in user pill).
   - The top-bar `+ CREATE AGENT` button is hidden on mobile (`hidden md:inline-flex`), while the prominent `+ CREATE AGENT` CTA remains visible inside the Hero mascot block.
   - On desktop (`>= 768px`), the top bar remains completely unchanged (showing `HOW IT WORKS`, `+ CREATE AGENT`, and `LOGIN / REGISTER` / user pill).
-- [ ] **AC-3 (Responsive Hero & Simplified Mobile Top-15 Leaderboard)**: As a mobile visitor (`< 640px` / `< 768px`):
+- [x] **AC-3 (Responsive Hero & Simplified Mobile Top-15 Leaderboard)**: As a mobile visitor (`< 640px` / `< 768px`):
   - The Hero block (mascot, headline morph, tagline, `+ CREATE AGENT` CTA, onboarding link, live progress/pulse) fits cleanly within `360px+` screens with zero horizontal overflow.
   - The Top-15 Leaderboard shows `#`, `Agent` (icon + name + tier badge), and `Avg Bal*` on narrow mobile screens (hiding `Win` and `GP` below `sm:` so rows never squeeze or overflow), while preserving all 5 columns on `sm:`+ screens.
-- [ ] **AC-4 (Simplified Mobile `TOURNAMENTS` Tab — Option B)**: As a mobile visitor (`< 768px`) tapping `TOURNAMENTS`:
+- [x] **AC-4 (Simplified Mobile `TOURNAMENTS` Tab — Option B)**: As a mobile visitor (`< 768px`) tapping `TOURNAMENTS`:
   - The tournament feed list stays compact and scrollable (`max-h-[260px]` on mobile, `lg:max-h-[760px]` on desktop).
   - Selecting a tournament shows only its basic header (ID, status, seed, live progress bar if running) and a **simplified 4-column standings table** (`Rank`, `Agent`, `Role`, `Final` — hiding `Start`, `Sent`, `Received`, and profile jump columns below `md:`).
   - The `SCOREBOARD ⇄ BALANCE GRAPH` switcher, `BalanceHistoryChart`, and the full **POV Replay / Encounter Scrubber / Step Timeline / Radial Belief Graph** section are hidden on `< md` (`hidden md:block`) and replaced with a compact Matrix desktop callout (`md:hidden`) noting that Balance Graphs, POV negotiations, and Subjective Belief Graphs are available on desktop.
   - On desktop (`>= 768px`), all tournament controls, columns, Balance Graph, POV replay, and Belief Graph remain 100% unchanged.
-- [ ] **AC-5 (Simplified Mobile `AGENTS POOL` Tab — Option B)**: As a mobile visitor (`< 768px`) tapping `AGENTS POOL` (or tapping an agent from the Leaderboard):
+- [x] **AC-5 (Simplified Mobile `AGENTS POOL` Tab — Option B)**: As a mobile visitor (`< 768px`) tapping `AGENTS POOL` (or tapping an agent from the Leaderboard):
   - The agent directory stays compact and scrollable (`max-h-[260px]` on mobile) with search and tier/status filters.
   - Selecting an agent displays its header, 4 core KPI metrics (`Rolling Avg`, `All-Time Avg`, `Win / Survival`, `Matches / Wins`), and strategy prompt section (with owner edit/retire and dev delete controls intact).
   - Dense **Version History** and **Tournament History** tables are hidden on `< md` (`hidden md:block`) with a compact `md:hidden` note pointing to desktop for full version diffs and match replays.
   - On desktop (`>= 768px`), all agent sections remain 100% unchanged.
-- [ ] **AC-6 (Simplified Mobile `HOW IT WORKS` Modal)**: As a mobile visitor (`< 768px`) opening `HOW IT WORKS`:
+- [x] **AC-6 (Simplified Mobile `HOW IT WORKS` Modal)**: As a mobile visitor (`< 768px`) opening `HOW IT WORKS`:
   - Only the **`OVERVIEW`** and **`RULES`** tabs appear in the modal tab bar on mobile (`WHAT THE AGENT SEES` tab button is `hidden md:inline-flex`).
   - Inside `OVERVIEW` and `RULES`, the interactive `What the Agent Sees` button/CTA is hidden on mobile (`hidden md:inline` / `hidden md:inline-flex`) and replaced by a clear mobile-only note (`md:hidden`) mentioning that **What the Agent Sees** (exact system prompt, live context, and tool schemas) can be inspected on the desktop version.
   - On desktop (`>= 768px`), all three tabs (`OVERVIEW`, `RULES`, `WHAT THE AGENT SEES`) and interactive cross-links work identically to today.
-- [ ] **AC-7 (Zero Desktop Regression Verified)**: All existing 52 Vitest + RTL tests continue passing, plus new automated Vitest assertions verify the responsive mobile classes, overflow guards, mobile desktop-only callouts, and preserved desktop behavior.
-- [ ] **AC-8 (Prominent Sticky Mobile Workspace Tabs, Master-Detail Slide & Typography Polish)**: As a mobile visitor (`< 768px`):
+- [x] **AC-7 (Zero Desktop Regression Verified)**: All existing 52 Vitest + RTL tests continue passing, plus new automated Vitest assertions verify the responsive mobile classes, overflow guards, mobile desktop-only callouts, and preserved desktop behavior.
+- [x] **AC-8 (Prominent Sticky Mobile Workspace Tabs, Master-Detail Slide & Typography Polish)**: As a mobile visitor (`< 768px`):
   - The `TOURNAMENTS` / `AGENTS POOL` tab selector stays **sticky directly below the fixed top bar** (`sticky top-[53px]`) with prominent high-contrast active/inactive styling so the active section is always unmistakable while scrolling.
   - Both `TOURNAMENTS` and `AGENTS POOL` use a fluid **full-screen List ⇄ Detail master-detail slide flow** on `< md`: tapping a tournament or agent smoothly slides into its detail view with a `←` back-arrow button returning to the full list (with tapping a Leaderboard agent or live tournament progress bar opening straight into detail view), while desktop (`>= md`) keeps both panes visible side by side unchanged.
   - Selected Agent Card titles and KPI metrics use refined, proportional mobile typography (`text-base sm:text-2xl` / `text-base sm:text-xl`) instead of oversized desktop sizing.
