@@ -322,9 +322,9 @@ describe("App SPA integration", () => {
     expect(workspace).toHaveClass(
       "min-h-[calc(100dvh-53px)]",
       "md:min-h-0",
-      "snap-start",
       "scroll-mt-[53px]",
     );
+    expect(workspace).not.toHaveClass("snap-start");
   });
 
   it("declares concise Trust Me tab title and hero mascot SVG/ICO favicons in index.html", () => {
