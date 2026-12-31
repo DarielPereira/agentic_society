@@ -375,4 +375,37 @@ describe("AgentsTab", () => {
       expect(onDeleteAgent).toHaveBeenCalledWith("agt_reg_1");
     });
   });
+
+  it("hides dense version and tournament history tables on mobile and displays a desktop callout", () => {
+    render(
+      <AgentsTab
+        agents={[SUMMARY_FREE, SUMMARY_REG]}
+        selectedAgentId="agt_reg_1"
+        selectedDetail={DETAIL_OWNER}
+        loadingDetail={false}
+        user={{
+          id: "u1",
+          username: "neo",
+          is_developer: false,
+          active_agent_count: 1,
+          max_active_agents: 3,
+        }}
+        maxPromptChars={2000}
+        onSelectAgent={vi.fn()}
+        onSaveVersion={vi.fn()}
+        onToggleStatus={vi.fn()}
+        onOpenTournament={vi.fn()}
+      />,
+    );
+
+    const versionSection = screen.getByText(/VERSION HISTORY \(2\)/i).closest("div");
+    expect(versionSection).toHaveClass("hidden", "md:block");
+
+    const historySection = screen.getByText(/TOURNAMENT HISTORY \(1\)/i).parentElement?.parentElement;
+    expect(historySection).toHaveClass("hidden", "md:block");
+
+    const mobileNote = screen.getByTestId("agents-mobile-desktop-note");
+    expect(mobileNote).toHaveClass("md:hidden");
+    expect(mobileNote).toHaveTextContent(/desktop/i);
+  });
 });
