@@ -222,13 +222,13 @@ export function AgentsTab({
       {/* Left Rail: Borderless Scrollable Agent Directory */}
       <aside
         data-testid="agents-list-pane"
-        className={`min-w-0 flex-col border-b border-white/[0.07] pb-4 md:flex lg:max-h-[680px] lg:border-b-0 lg:border-r lg:border-white/[0.07] lg:pb-0 lg:pr-5 ${
+        className={`min-w-0 flex-col border-b border-white/[0.07] pb-4 md:flex lg:sticky lg:top-[121px] lg:h-[calc(100dvh-137px)] lg:self-start lg:border-b-0 lg:border-r lg:border-white/[0.07] lg:pb-0 lg:pr-5 ${
           mobilePane === "detail"
             ? "hidden"
             : `flex${hasNavigatedMobile ? " mx-mobile-slide-left" : ""}`
         }`}
       >
-        <div className="space-y-3 border-b border-white/[0.07] pb-3.5">
+        <div className="shrink-0 space-y-3 border-b border-white/[0.07] pb-3.5">
           <input
             type="search"
             value={search}
@@ -375,8 +375,11 @@ export function AgentsTab({
           </div>
         ) : (
           <div className="space-y-5 sm:space-y-6">
-            {/* Centered Shadowed Agent Header */}
-            <div className="relative rounded-md bg-gradient-to-b from-emerald-500/[0.06] via-white/[0.025] to-transparent px-4 py-4 text-center shadow-[0_10px_28px_rgba(0,0,0,0.34)] ring-1 ring-white/[0.05] sm:px-5 sm:py-5">
+            {/* Centered Shadowed Agent Header (Sticky on Desktop) */}
+            <div
+              data-testid="agents-detail-header"
+              className="relative rounded-md bg-[#070e0b]/95 bg-gradient-to-b from-emerald-500/[0.07] via-white/[0.02] to-transparent px-4 py-4 text-center shadow-[0_10px_28px_rgba(0,0,0,0.34)] ring-1 ring-white/[0.06] backdrop-blur-md sm:px-5 sm:py-5 lg:sticky lg:top-[105px] lg:z-20 lg:rounded-t-none lg:py-3.5 lg:shadow-[0_12px_28px_rgba(0,0,0,0.55)]"
+            >
               <div className="flex flex-col items-center">
                 <div className="flex items-center justify-center gap-2.5 sm:gap-3">
                   <AgentIcon
