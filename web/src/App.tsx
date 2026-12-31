@@ -432,7 +432,7 @@ export function App() {
       <main
         id="arena-workspace"
         ref={workspaceRef}
-        className="mt-2 flex min-h-[calc(100dvh-53px)] min-w-0 flex-1 snap-start scroll-mt-[53px] flex-col border-t border-white/[0.08] md:min-h-0"
+        className="mt-2 flex min-h-[calc(100dvh-53px)] min-w-0 flex-1 scroll-mt-[53px] flex-col border-t border-white/[0.08] md:min-h-0"
       >
         <div
           role="tablist"
