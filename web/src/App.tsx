@@ -425,12 +425,12 @@ export function App() {
       <main
         id="arena-workspace"
         ref={workspaceRef}
-        className="mt-2 flex flex-1 scroll-mt-20 flex-col border-t border-white/[0.08]"
+        className="mt-2 flex min-w-0 flex-1 scroll-mt-20 flex-col border-t border-white/[0.08]"
       >
         <div
           role="tablist"
           aria-label="Arena workspace"
-          className="flex items-center justify-center gap-14 border-b border-white/[0.08] sm:gap-24 md:gap-32"
+          className="flex items-center justify-center gap-6 border-b border-white/[0.08] sm:gap-24 md:gap-32"
         >
           <button
             id="tab-tournaments"
@@ -438,10 +438,10 @@ export function App() {
             role="tab"
             aria-selected={urlState.tab === "tournaments"}
             onClick={() => handleSelectTab("tournaments")}
-            className="mx-tab font-pixel py-4 text-sm uppercase tracking-[0.12em] sm:text-base"
+            className="mx-tab font-pixel py-3.5 text-xs uppercase tracking-[0.1em] sm:py-4 sm:text-base sm:tracking-[0.12em]"
           >
             TOURNAMENTS{" "}
-            <span className="font-mono-code ml-1 text-xs font-normal opacity-65">
+            <span className="font-mono-code ml-1 text-[11px] font-normal opacity-65 sm:text-xs">
               ({tournaments.length})
             </span>
           </button>
@@ -451,10 +451,10 @@ export function App() {
             role="tab"
             aria-selected={urlState.tab === "agents"}
             onClick={() => handleSelectTab("agents")}
-            className="mx-tab font-pixel py-4 text-sm uppercase tracking-[0.12em] sm:text-base"
+            className="mx-tab font-pixel py-3.5 text-xs uppercase tracking-[0.1em] sm:py-4 sm:text-base sm:tracking-[0.12em]"
           >
             AGENTS POOL{" "}
-            <span className="font-mono-code ml-1 text-xs font-normal opacity-65">
+            <span className="font-mono-code ml-1 text-[11px] font-normal opacity-65 sm:text-xs">
               ({agents.length})
             </span>
           </button>
@@ -464,6 +464,7 @@ export function App() {
           role="tabpanel"
           aria-labelledby="tab-tournaments"
           hidden={urlState.tab !== "tournaments"}
+          className="min-w-0"
         >
           <TournamentsTab
             tournaments={tournaments}
@@ -478,7 +479,12 @@ export function App() {
           />
         </div>
 
-        <div role="tabpanel" aria-labelledby="tab-agents" hidden={urlState.tab !== "agents"}>
+        <div
+          role="tabpanel"
+          aria-labelledby="tab-agents"
+          hidden={urlState.tab !== "agents"}
+          className="min-w-0"
+        >
           <AgentsTab
             agents={agents}
             selectedAgentId={urlState.agentId}
