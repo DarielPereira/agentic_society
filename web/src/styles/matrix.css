@@ -22,7 +22,8 @@
 }
 
 html {
-  scroll-padding-top: 4.5rem;
+  scroll-padding-top: 53px;
+  scroll-snap-type: y proximity;
 }
 
 html,

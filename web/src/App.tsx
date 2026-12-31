@@ -432,12 +432,12 @@ export function App() {
       <main
         id="arena-workspace"
         ref={workspaceRef}
-        className="mt-2 flex min-h-[calc(100dvh-53px)] min-w-0 flex-1 scroll-mt-[53px] flex-col border-t border-white/[0.08] md:min-h-0 md:scroll-mt-20"
+        className="mt-2 flex min-h-[calc(100dvh-53px)] min-w-0 flex-1 snap-start scroll-mt-[53px] flex-col border-t border-white/[0.08] md:min-h-0"
       >
         <div
           role="tablist"
           aria-label="Arena workspace"
-          className="sticky top-[53px] z-30 -mx-4 grid grid-cols-2 gap-2 border-y border-emerald-400/25 bg-[#070e0b]/95 px-4 py-2 shadow-[0_10px_24px_rgba(0,0,0,0.65)] backdrop-blur-md sm:-mx-6 sm:px-6 md:static md:mx-0 md:flex md:items-center md:justify-center md:gap-24 md:border-t-0 md:border-b md:border-white/[0.08] md:bg-transparent md:px-0 md:py-0 md:shadow-none md:backdrop-blur-none lg:gap-32"
+          className="sticky top-[53px] z-30 -mx-4 grid grid-cols-2 gap-2 border-y border-emerald-400/25 bg-[#070e0b]/95 px-4 py-2 shadow-[0_10px_24px_rgba(0,0,0,0.65)] backdrop-blur-md sm:-mx-6 sm:px-6 md:mx-0 md:flex md:h-[52px] md:items-center md:justify-center md:gap-24 md:border-t-0 md:border-b md:border-white/[0.08] md:bg-[#060c09]/95 md:px-0 md:py-0 md:shadow-[0_8px_24px_rgba(0,0,0,0.45)] lg:gap-32"
         >
           <button
             id="tab-tournaments"
@@ -445,7 +445,7 @@ export function App() {
             role="tab"
             aria-selected={urlState.tab === "tournaments"}
             onClick={() => handleSelectTab("tournaments")}
-            className={`mx-tab font-pixel rounded-md px-2 py-2.5 text-center text-xs font-bold uppercase tracking-[0.1em] transition-all md:rounded-none md:bg-transparent md:px-0 md:py-4 md:text-base md:font-normal md:tracking-[0.12em] md:ring-0 md:shadow-none ${
+            className={`mx-tab font-pixel rounded-md px-2 py-2.5 text-center text-xs font-bold uppercase tracking-[0.1em] transition-all md:inline-flex md:h-full md:items-center md:rounded-none md:bg-transparent md:px-0 md:py-0 md:text-base md:font-normal md:tracking-[0.12em] md:ring-0 md:shadow-none ${
               urlState.tab === "tournaments"
                 ? "bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/50 shadow-[0_0_16px_rgba(74,222,128,0.18)]"
                 : "bg-white/[0.03] text-[var(--mx-text-muted)] ring-1 ring-white/[0.07] hover:bg-white/[0.06]"
@@ -462,7 +462,7 @@ export function App() {
             role="tab"
             aria-selected={urlState.tab === "agents"}
             onClick={() => handleSelectTab("agents")}
-            className={`mx-tab font-pixel rounded-md px-2 py-2.5 text-center text-xs font-bold uppercase tracking-[0.1em] transition-all md:rounded-none md:bg-transparent md:px-0 md:py-4 md:text-base md:font-normal md:tracking-[0.12em] md:ring-0 md:shadow-none ${
+            className={`mx-tab font-pixel rounded-md px-2 py-2.5 text-center text-xs font-bold uppercase tracking-[0.1em] transition-all md:inline-flex md:h-full md:items-center md:rounded-none md:bg-transparent md:px-0 md:py-0 md:text-base md:font-normal md:tracking-[0.12em] md:ring-0 md:shadow-none ${
               urlState.tab === "agents"
                 ? "bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/50 shadow-[0_0_16px_rgba(74,222,128,0.18)]"
                 : "bg-white/[0.03] text-[var(--mx-text-muted)] ring-1 ring-white/[0.07] hover:bg-white/[0.06]"

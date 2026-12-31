@@ -300,7 +300,7 @@ export function TopBlock({
   }, []);
 
   return (
-    <header>
+    <header className="snap-start">
       {/* Fixed Top Utility Bar */}
       <nav
         aria-label="Primary actions"

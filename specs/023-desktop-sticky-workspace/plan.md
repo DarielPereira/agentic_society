@@ -52,7 +52,7 @@ All checks run offline via `npm --prefix web run check && npm --prefix web run b
 
 ## 4. Atomic Task Breakdown
 
-- [ ] **T1**: Add native CSS `scroll-snap-type: y proximity` detent (`matrix.css`, `TopBlock.tsx`) and keep workspace tabs sticky across both mobile & desktop (`App.tsx`) with TDD tests in `web/tests/App.test.tsx`.
+- [x] **T1**: Add native CSS `scroll-snap-type: y proximity` detent (`matrix.css`, `TopBlock.tsx`) and keep workspace tabs sticky across both mobile & desktop (`App.tsx`) with TDD tests in `web/tests/App.test.tsx`.
 - [ ] **T2**: Make `TournamentsTab` & `AgentsTab` left search sidebars viewport-height sticky (`lg:sticky lg:h-[calc(100dvh-137px)]`) and selected Tournament/Agent header banners compact & sticky (`lg:sticky lg:top-[105px] lg:z-20`) with TDD tests in `web/tests/TournamentsTab.test.tsx` & `web/tests/AgentsTab.test.tsx`, then run full CI-parity checks.
 
 ## 5. Recommended MCP Servers (Optional)
