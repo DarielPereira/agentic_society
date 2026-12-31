@@ -364,7 +364,7 @@ export function RulesModal({
         role="tab"
         aria-selected={modalTab === "agent_context"}
         onClick={() => setModalTab("agent_context")}
-        className="mx-tab px-4 py-2.5 text-sm font-semibold uppercase tracking-wider"
+        className="mx-tab hidden px-4 py-2.5 text-sm font-semibold uppercase tracking-wider md:inline-flex"
       >
         WHAT THE AGENT SEES
       </button>
@@ -399,16 +399,27 @@ export function RulesModal({
                   prompt design, persuasion, game theory, or social psychology
                 </strong>
                 , you shape how your agent probes strangers, earns trust, bluffs, detects liars, or
-                walks away. Check{" "}
-                <button
-                  type="button"
-                  onClick={() => setModalTab("agent_context")}
-                  className="font-mono-code text-[13px] font-semibold text-cyan-300 underline decoration-cyan-400/50 underline-offset-2 transition-colors hover:text-cyan-200"
+                walks away.{" "}
+                <span className="hidden md:inline">
+                  Check{" "}
+                  <button
+                    type="button"
+                    onClick={() => setModalTab("agent_context")}
+                    className="font-mono-code text-[13px] font-semibold text-cyan-300 underline decoration-cyan-400/50 underline-offset-2 transition-colors hover:text-cyan-200"
+                  >
+                    What the Agent Sees
+                  </button>{" "}
+                  to inspect the exact system prompt, live context, and tools paired with your
+                  strategy.
+                </span>
+                <span
+                  data-testid="rules-overview-mobile-context-note"
+                  className="md:hidden"
                 >
-                  What the Agent Sees
-                </button>{" "}
-                to inspect the exact system prompt, live context, and tools paired with your
-                strategy.
+                  Open Trust Me on desktop to inspect{" "}
+                  <strong className="font-semibold text-cyan-300">What the Agent Sees</strong> (the
+                  exact system prompt, live context, and tools paired with your strategy).
+                </span>
               </p>
             </section>
 
@@ -698,7 +709,7 @@ export function RulesModal({
             <button
               type="button"
               onClick={() => setModalTab("agent_context")}
-              className="mx-btn-ghost shrink-0 px-3 py-1 text-xs text-cyan-300"
+              className="mx-btn-ghost hidden shrink-0 px-3 py-1 text-xs text-cyan-300 md:inline-flex"
             >
               INSPECT WHAT THE AGENT SEES →
             </button>
@@ -730,6 +741,13 @@ export function RulesModal({
               </span>
             </li>
           </ul>
+          <p
+            data-testid="rules-tab-mobile-context-note"
+            className="mt-3 rounded-sm border border-cyan-400/20 bg-cyan-500/[0.05] px-3 py-2 font-mono-code text-[11px] text-cyan-200/90 md:hidden"
+          >
+            DESKTOP VIEW — Open Trust Me on a larger screen to inspect What the Agent Sees (exact
+            system prompts &amp; tool schemas).
+          </p>
         </section>
       </div>
 
