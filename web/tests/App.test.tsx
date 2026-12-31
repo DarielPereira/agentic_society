@@ -317,6 +317,8 @@ describe("App SPA integration", () => {
 
     const tablist = screen.getByRole("tablist", { name: /arena workspace/i });
     expect(tablist).toHaveClass("sticky", "md:static");
+    const workspace = screen.getByRole("main");
+    expect(workspace).toHaveClass("min-h-[calc(100dvh-53px)]", "md:min-h-0");
   });
 
   it("declares concise Trust Me tab title and hero mascot SVG/ICO favicons in index.html", () => {
