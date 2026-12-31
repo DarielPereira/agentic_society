@@ -284,4 +284,37 @@ describe("TopBlock", () => {
     );
     expect(screen.getByText(/NEXT TOURNAMENT SCHEDULED DAILY/i)).toBeInTheDocument();
   });
+
+  it("simplifies top bar and leaderboard columns on mobile while keeping desktop intact", () => {
+    render(
+      <TopBlock
+        arenaInfo={SAMPLE_INFO}
+        leaderboard={SAMPLE_LEADERBOARD}
+        user={null}
+        onSelectAgent={vi.fn()}
+        onOpenRules={vi.fn()}
+        onOpenCreate={vi.fn()}
+        onOpenAuth={vi.fn()}
+        onOpenDev={vi.fn()}
+        onLogout={vi.fn()}
+      />,
+    );
+
+    const nav = screen.getByRole("navigation", { name: /primary actions/i });
+    const createButtons = screen.getAllByRole("button", { name: /CREATE AGENT/i });
+    const navCreateBtn = createButtons.find((btn) => nav.contains(btn));
+    const heroCreateBtn = createButtons.find((btn) => !nav.contains(btn));
+    expect(navCreateBtn).toBeDefined();
+    expect(heroCreateBtn).toBeDefined();
+    expect(navCreateBtn).toHaveClass("hidden", "md:inline-flex");
+    expect(heroCreateBtn).not.toHaveClass("hidden");
+
+    const headers = screen.getAllByRole("columnheader");
+    const winHeader = headers.find((h) => h.textContent?.includes("Win"));
+    const gpHeader = headers.find((h) => h.textContent?.includes("GP"));
+    const balHeader = headers.find((h) => h.textContent?.includes("Avg Bal*"));
+    expect(winHeader).toHaveClass("hidden", "sm:table-cell");
+    expect(gpHeader).toHaveClass("hidden", "sm:table-cell");
+    expect(balHeader).not.toHaveClass("hidden");
+  });
 });

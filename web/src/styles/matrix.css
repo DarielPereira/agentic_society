@@ -21,6 +21,10 @@
   --mx-font-sans: "Inter", system-ui, -apple-system, sans-serif;
 }
 
+html {
+  scroll-padding-top: 4.5rem;
+}
+
 html,
 body {
   margin: 0;
@@ -33,6 +37,7 @@ body {
 }
 
 body {
+  overflow-wrap: break-word;
   background-image:
     radial-gradient(ellipse 70% 340px at 50% -60px, rgba(34, 197, 94, 0.15), transparent 72%),
     radial-gradient(rgba(74, 222, 128, 0.075) 1px, transparent 1px);
@@ -152,13 +157,16 @@ dialog.mx-dialog {
   border: 1px solid rgba(74, 222, 128, 0.22);
   border-radius: 0.75rem;
   box-shadow: 0 0 48px rgba(34, 197, 94, 0.14), 0 28px 72px rgba(0, 0, 0, 0.85);
-  max-width: min(94vw, 680px);
+  max-width: min(calc(100vw - 1rem), 680px);
+  max-width: min(calc(100dvw - 1rem), 680px);
   width: 100%;
   max-height: 92vh;
+  max-height: 90dvh;
 }
 
 dialog.mx-dialog.mx-dialog-wide {
-  max-width: min(96vw, 1320px);
+  max-width: min(calc(100vw - 1rem), 1320px);
+  max-width: min(calc(100dvw - 1rem), 1320px);
 }
 
 dialog.mx-dialog[open] {
@@ -413,5 +421,43 @@ progress.mx-progress::-moz-progress-bar {
       rgba(0, 0, 0, 0.45) 55%,
       transparent 100%
     );
+  }
+}
+
+/* Mobile Master-Detail Slide Transitions (< 768px only; disabled on desktop & reduced motion) */
+@keyframes mx-mobile-slide-in-right {
+  from {
+    opacity: 0;
+    transform: translate3d(28px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes mx-mobile-slide-in-left {
+  from {
+    opacity: 0;
+    transform: translate3d(-24px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.mx-mobile-slide-right {
+  animation: mx-mobile-slide-in-right 230ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.mx-mobile-slide-left {
+  animation: mx-mobile-slide-in-left 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (min-width: 768px), (prefers-reduced-motion: reduce) {
+  .mx-mobile-slide-right,
+  .mx-mobile-slide-left {
+    animation: none;
   }
 }

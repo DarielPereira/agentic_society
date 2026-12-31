@@ -19,11 +19,27 @@ interface AgentsTabProps {
   loadingDetail: boolean;
   user: UserPublic | null;
   maxPromptChars: number;
+  mobileDetailRequestSeq?: number | undefined;
+  mobileListResetSeq?: number | undefined;
   onSelectAgent: (agentId: string) => void;
   onSaveVersion: (agentId: string, strategyPrompt: string) => Promise<void>;
   onToggleStatus: (agentId: string, nextStatus: AgentStatus) => Promise<void>;
   onDeleteAgent?: ((agentId: string) => Promise<void>) | undefined;
   onOpenTournament: (tournamentId: string, povAgentId: string) => void;
+}
+
+function alignMobileWorkspaceTop() {
+  if (typeof window === "undefined" || window.innerWidth >= 768) {
+    return;
+  }
+  const workspace = document.getElementById("arena-workspace");
+  if (!workspace) {
+    return;
+  }
+  const targetY = Math.max(0, Math.round(workspace.getBoundingClientRect().top + window.scrollY - 53));
+  if (window.scrollY > targetY) {
+    window.scrollTo({ top: targetY, behavior: "auto" });
+  }
 }
 
 function tierTag(tier: AgentTier): { label: string; className: string } {
@@ -56,6 +72,8 @@ export function AgentsTab({
   loadingDetail,
   user,
   maxPromptChars,
+  mobileDetailRequestSeq = 0,
+  mobileListResetSeq = 0,
   onSelectAgent,
   onSaveVersion,
   onToggleStatus,
@@ -65,6 +83,8 @@ export function AgentsTab({
   const [search, setSearch] = useState("");
   const [tierFilter, setTierFilter] = useState<TierFilter>("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [mobilePane, setMobilePane] = useState<"list" | "detail">("list");
+  const [hasNavigatedMobile, setHasNavigatedMobile] = useState(false);
 
   const [editing, setEditing] = useState(false);
   const [draftPrompt, setDraftPrompt] = useState("");
@@ -74,6 +94,24 @@ export function AgentsTab({
   const [expandedVersions, setExpandedVersions] = useState<Record<number, boolean>>({});
   const userKey = user?.id ?? null;
   const prevUserKeyRef = useRef<string | null>(userKey);
+  const prevMobileDetailSeqRef = useRef(mobileDetailRequestSeq);
+  const prevMobileResetSeqRef = useRef(mobileListResetSeq);
+
+  useEffect(() => {
+    if (mobileDetailRequestSeq !== prevMobileDetailSeqRef.current) {
+      prevMobileDetailSeqRef.current = mobileDetailRequestSeq;
+      setHasNavigatedMobile(true);
+      setMobilePane("detail");
+    }
+  }, [mobileDetailRequestSeq]);
+
+  useEffect(() => {
+    if (mobileListResetSeq !== prevMobileResetSeqRef.current) {
+      prevMobileResetSeqRef.current = mobileListResetSeq;
+      setHasNavigatedMobile(false);
+      setMobilePane("list");
+    }
+  }, [mobileListResetSeq]);
 
   // Reset filters and transient edit state to "Show All" whenever active profile changes
   useEffect(() => {
@@ -182,7 +220,14 @@ export function AgentsTab({
   return (
     <div className="grid grid-cols-1 gap-6 pt-5 lg:grid-cols-[288px_minmax(0,1fr)] lg:gap-0">
       {/* Left Rail: Borderless Scrollable Agent Directory */}
-      <aside className="flex max-h-[680px] flex-col border-b border-white/[0.07] pb-4 lg:border-b-0 lg:border-r lg:border-white/[0.07] lg:pb-0 lg:pr-5">
+      <aside
+        data-testid="agents-list-pane"
+        className={`min-w-0 flex-col border-b border-white/[0.07] pb-4 md:flex lg:max-h-[680px] lg:border-b-0 lg:border-r lg:border-white/[0.07] lg:pb-0 lg:pr-5 ${
+          mobilePane === "detail"
+            ? "hidden"
+            : `flex${hasNavigatedMobile ? " mx-mobile-slide-left" : ""}`
+        }`}
+      >
         <div className="space-y-3 border-b border-white/[0.07] pb-3.5">
           <input
             type="search"
@@ -244,6 +289,9 @@ export function AgentsTab({
                   onClick={() => {
                     setEditing(false);
                     setMutationError(null);
+                    setHasNavigatedMobile(true);
+                    setMobilePane("detail");
+                    alignMobileWorkspaceTop();
                     onSelectAgent(agent.id);
                   }}
                   className={`flex w-full items-center gap-3 px-2.5 py-2.5 text-left transition-colors ${
@@ -284,6 +332,12 @@ export function AgentsTab({
                       </span>
                     </div>
                   </div>
+                  <span
+                    aria-hidden="true"
+                    className="shrink-0 font-mono-code text-sm leading-none text-emerald-300/65 md:hidden"
+                  >
+                    ›
+                  </span>
                 </button>
               );
             })
@@ -292,7 +346,25 @@ export function AgentsTab({
       </aside>
 
       {/* Right Pane: Open Editorial Agent Inspector */}
-      <section className="flex min-h-[460px] flex-col lg:pl-7">
+      <section
+        data-testid="agents-detail-pane"
+        className={`min-h-[380px] min-w-0 flex-col md:flex lg:min-h-[460px] lg:pl-7 ${
+          mobilePane === "detail" ? "flex mx-mobile-slide-right" : "hidden"
+        }`}
+      >
+        <button
+          type="button"
+          aria-label="Back to agents"
+          onClick={() => {
+            setHasNavigatedMobile(true);
+            setMobilePane("list");
+            alignMobileWorkspaceTop();
+          }}
+          className="mb-3 inline-flex w-fit items-center gap-1.5 rounded-sm bg-white/[0.04] px-3 py-1.5 font-mono-code text-xs font-semibold text-emerald-300 ring-1 ring-emerald-400/30 transition-colors hover:bg-emerald-500/15 md:hidden"
+        >
+          <span aria-hidden="true">←</span>
+          <span>ALL AGENTS</span>
+        </button>
         {loadingDetail ? (
           <div className="flex flex-1 items-center justify-center font-mono-code text-xs text-[var(--mx-text-muted)]">
             LOADING AGENT TELEMETRY...
@@ -302,17 +374,17 @@ export function AgentsTab({
             SELECT AN AGENT TO INSPECT STATS &amp; STRATEGY
           </div>
         ) : (
-          <div className="space-y-6">
+          <div className="space-y-5 sm:space-y-6">
             {/* Centered Shadowed Agent Header */}
-            <div className="relative rounded-md bg-gradient-to-b from-emerald-500/[0.06] via-white/[0.025] to-transparent px-5 py-5 text-center shadow-[0_10px_28px_rgba(0,0,0,0.34)] ring-1 ring-white/[0.05]">
+            <div className="relative rounded-md bg-gradient-to-b from-emerald-500/[0.06] via-white/[0.025] to-transparent px-4 py-4 text-center shadow-[0_10px_28px_rgba(0,0,0,0.34)] ring-1 ring-white/[0.05] sm:px-5 sm:py-5">
               <div className="flex flex-col items-center">
-                <div className="flex items-center justify-center gap-3">
+                <div className="flex items-center justify-center gap-2.5 sm:gap-3">
                   <AgentIcon
                     iconId={selectedDetail.icon_id}
-                    size={40}
-                    className="shrink-0 rounded-md bg-white/[0.04] p-0.5"
+                    size={34}
+                    className="shrink-0 rounded-md bg-white/[0.04] p-0.5 sm:h-10 sm:w-10"
                   />
-                  <h3 className="font-pixel text-xl tracking-wider text-white sm:text-2xl">
+                  <h3 className="break-words font-pixel text-base tracking-wider text-white sm:text-2xl">
                     {selectedDetail.name}
                   </h3>
                 </div>
@@ -412,42 +484,42 @@ export function AgentsTab({
             ) : null}
 
             {/* Borderless Horizontal KPI Strip */}
-            <div className="grid grid-cols-2 gap-y-4 border-y border-white/[0.07] py-4 tabular-nums sm:grid-cols-4 sm:divide-x sm:divide-white/[0.07]">
+            <div className="grid grid-cols-2 gap-3 border-y border-white/[0.07] py-3 tabular-nums sm:grid-cols-4 sm:gap-y-4 sm:divide-x sm:divide-white/[0.07] sm:py-4">
               <div className="sm:pr-4">
-                <span className="font-mono-code text-[10px] uppercase tracking-wider text-[var(--mx-text-muted)]">
+                <span className="font-mono-code text-[9px] uppercase tracking-wider text-[var(--mx-text-muted)] sm:text-[10px]">
                   ROLLING AVG (LAST {selectedDetail.stats.window_size})
                 </span>
-                <p className="mt-1 font-mono-code text-xl font-bold text-emerald-300">
+                <p className="mt-0.5 font-mono-code text-base font-bold text-emerald-300 sm:mt-1 sm:text-xl">
                   {selectedDetail.stats.rolling_avg_balance
                     ? `$${selectedDetail.stats.rolling_avg_balance}`
                     : "—"}
                 </p>
               </div>
               <div className="sm:px-5">
-                <span className="font-mono-code text-[10px] uppercase tracking-wider text-[var(--mx-text-muted)]">
+                <span className="font-mono-code text-[9px] uppercase tracking-wider text-[var(--mx-text-muted)] sm:text-[10px]">
                   ALL-TIME AVG
                 </span>
-                <p className="mt-1 font-mono-code text-xl font-bold text-white">
+                <p className="mt-0.5 font-mono-code text-base font-bold text-white sm:mt-1 sm:text-xl">
                   {selectedDetail.stats.all_time_avg_balance
                     ? `$${selectedDetail.stats.all_time_avg_balance}`
                     : "—"}
                 </p>
               </div>
               <div className="sm:px-5">
-                <span className="font-mono-code text-[10px] uppercase tracking-wider text-[var(--mx-text-muted)]">
+                <span className="font-mono-code text-[9px] uppercase tracking-wider text-[var(--mx-text-muted)] sm:text-[10px]">
                   WIN / SURVIVAL
                 </span>
-                <p className="mt-1 font-mono-code text-xl font-bold text-white">
+                <p className="mt-0.5 font-mono-code text-base font-bold text-white sm:mt-1 sm:text-xl">
                   {selectedDetail.stats.matches_in_window > 0
                     ? `${Math.round(selectedDetail.stats.rolling_win_rate * 100)}% / ${Math.round(selectedDetail.stats.rolling_survival_rate * 100)}%`
                     : "—"}
                 </p>
               </div>
               <div className="sm:pl-5">
-                <span className="font-mono-code text-[10px] uppercase tracking-wider text-[var(--mx-text-muted)]">
+                <span className="font-mono-code text-[9px] uppercase tracking-wider text-[var(--mx-text-muted)] sm:text-[10px]">
                   MATCHES / WINS
                 </span>
-                <p className="mt-1 font-mono-code text-xl font-bold text-white">
+                <p className="mt-0.5 font-mono-code text-base font-bold text-white sm:mt-1 sm:text-xl">
                   {selectedDetail.stats.all_time_matches} / {selectedDetail.stats.all_time_wins}
                 </p>
               </div>
@@ -524,7 +596,7 @@ export function AgentsTab({
               )}
 
               {selectedDetail.prompt_visible && selectedDetail.versions.length > 1 ? (
-                <div className="pt-2">
+                <div className="hidden pt-2 md:block">
                   <h5 className="mb-2 font-mono-code text-[11px] font-bold uppercase tracking-wider text-[var(--mx-text-muted)]">
                     VERSION HISTORY ({selectedDetail.versions.length})
                   </h5>
@@ -570,8 +642,17 @@ export function AgentsTab({
               ) : null}
             </div>
 
+            {/* Mobile Desktop-Experience Callout */}
+            <div
+              data-testid="agents-mobile-desktop-note"
+              className="rounded-md border border-emerald-400/20 bg-emerald-500/[0.045] px-4 py-3 text-center font-mono-code text-xs leading-relaxed text-[var(--mx-text-muted)] md:hidden"
+            >
+              <span className="font-semibold text-emerald-300">DESKTOP VIEW</span> — Open Trust Me
+              on a larger screen to inspect full prompt version history and tournament replays.
+            </div>
+
             {/* Borderless Editorial Tournament History Table */}
-            <div className="space-y-2.5 pt-1">
+            <div className="hidden space-y-2.5 pt-1 md:block">
               <div className="border-b border-emerald-400/18 pb-2">
                 <h4 className="font-pixel text-xs tracking-wider text-emerald-300">
                   TOURNAMENT HISTORY ({selectedDetail.tournaments.length})

@@ -102,30 +102,30 @@ export function MatrixDialog({
       {...dialogAttrs}
     >
       <div className="shrink-0 border-b border-white/[0.08] bg-white/[0.02]">
-        <div className="flex items-start justify-between gap-4 px-6 py-3">
-          <div>
+        <div className="flex items-start justify-between gap-3 px-4 py-3 sm:gap-4 sm:px-6">
+          <div className="min-w-0">
             <h1
               id={titleId}
-              className="font-pixel text-base text-[var(--mx-accent-bright)] sm:text-lg"
+              className="font-pixel text-sm text-[var(--mx-accent-bright)] sm:text-lg"
             >
               {title}
             </h1>
             {subtitle ? (
-              <p className="mt-0.5 text-sm text-[var(--mx-text-muted)]">{subtitle}</p>
+              <p className="mt-0.5 text-xs text-[var(--mx-text-muted)] sm:text-sm">{subtitle}</p>
             ) : null}
           </div>
           <button
             type="button"
             onClick={() => dialogRef.current?.close()}
             aria-label="Close modal"
-            className="mx-btn-ghost px-2.5 py-1 text-xs"
+            className="mx-btn-ghost shrink-0 px-2.5 py-1 text-xs"
           >
             ESC
           </button>
         </div>
-        {headerExtra ? <div className="px-6">{headerExtra}</div> : null}
+        {headerExtra ? <div className="px-4 sm:px-6">{headerExtra}</div> : null}
       </div>
-      <div className="mx-scroll overflow-y-auto px-6 py-4">{children}</div>
+      <div className="mx-scroll overflow-y-auto px-4 py-3.5 sm:px-6 sm:py-4">{children}</div>
     </dialog>
   );
 }

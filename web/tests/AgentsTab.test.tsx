@@ -375,4 +375,77 @@ describe("AgentsTab", () => {
       expect(onDeleteAgent).toHaveBeenCalledWith("agt_reg_1");
     });
   });
+
+  it("hides dense version and tournament history tables on mobile and displays a desktop callout", () => {
+    render(
+      <AgentsTab
+        agents={[SUMMARY_FREE, SUMMARY_REG]}
+        selectedAgentId="agt_reg_1"
+        selectedDetail={DETAIL_OWNER}
+        loadingDetail={false}
+        user={{
+          id: "u1",
+          username: "neo",
+          is_developer: false,
+          active_agent_count: 1,
+          max_active_agents: 3,
+        }}
+        maxPromptChars={2000}
+        onSelectAgent={vi.fn()}
+        onSaveVersion={vi.fn()}
+        onToggleStatus={vi.fn()}
+        onOpenTournament={vi.fn()}
+      />,
+    );
+
+    const versionSection = screen.getByText(/VERSION HISTORY \(2\)/i).closest("div");
+    expect(versionSection).toHaveClass("hidden", "md:block");
+
+    const historySection = screen.getByText(/TOURNAMENT HISTORY \(1\)/i).parentElement?.parentElement;
+    expect(historySection).toHaveClass("hidden", "md:block");
+
+    const mobileNote = screen.getByTestId("agents-mobile-desktop-note");
+    expect(mobileNote).toHaveClass("md:hidden");
+    expect(mobileNote).toHaveTextContent(/desktop/i);
+  });
+
+  it("supports mobile master-detail slide navigation, back arrow, and refined mobile card typography", () => {
+    render(
+      <AgentsTab
+        agents={[SUMMARY_FREE, SUMMARY_REG]}
+        selectedAgentId="agt_reg_1"
+        selectedDetail={DETAIL_OWNER}
+        loadingDetail={false}
+        user={null}
+        maxPromptChars={2000}
+        onSelectAgent={vi.fn()}
+        onSaveVersion={vi.fn()}
+        onToggleStatus={vi.fn()}
+        onOpenTournament={vi.fn()}
+      />,
+    );
+
+    const listPane = screen.getByTestId("agents-list-pane");
+    const detailPane = screen.getByTestId("agents-detail-pane");
+    expect(listPane).not.toHaveClass("hidden");
+    expect(detailPane).toHaveClass("hidden", "md:flex");
+
+    // Clicking an agent switches mobile to detail view
+    fireEvent.click(screen.getByRole("button", { name: /Cipher Blade/i }));
+    expect(listPane).toHaveClass("hidden", "md:flex");
+    expect(detailPane).not.toHaveClass("hidden");
+    expect(detailPane).toHaveClass("mx-mobile-slide-right");
+
+    // Title uses refined mobile size (text-base sm:text-2xl)
+    const cardHeading = screen.getByRole("heading", { level: 3, name: /Cipher Blade/i });
+    expect(cardHeading).toHaveClass("text-base", "sm:text-2xl");
+
+    // Clicking back arrow returns to full agent list
+    const backBtn = screen.getByRole("button", { name: /back to agents/i });
+    expect(backBtn).toHaveClass("md:hidden");
+    fireEvent.click(backBtn);
+    expect(listPane).not.toHaveClass("hidden");
+    expect(listPane).toHaveClass("mx-mobile-slide-left");
+    expect(detailPane).toHaveClass("hidden", "md:flex");
+  });
 });
