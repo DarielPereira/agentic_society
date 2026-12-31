@@ -734,4 +734,37 @@ describe("TournamentsTab", () => {
       expect(screen.getByTestId("pov-analysis-panel")).toBeInTheDocument();
     });
   });
+
+  it("pins the tournament search sidebar to viewport height and keeps the selected tournament header sticky on desktop", async () => {
+    vi.spyOn(arenaApi, "getTournamentPov").mockResolvedValue(POV_REPLAY);
+
+    render(
+      <TournamentsTab
+        tournaments={TOURNAMENTS}
+        selectedTournamentId="trn_done"
+        selectedTournament={DETAIL}
+        loadingDetail={false}
+        selectedPovId="agt_1"
+        user={null}
+        onSelectTournament={vi.fn()}
+        onSelectPov={vi.fn()}
+        onSelectAgent={vi.fn()}
+      />,
+    );
+
+    const listPane = screen.getByTestId("tournaments-list-pane");
+    expect(listPane).toHaveClass(
+      "lg:sticky",
+      "lg:top-[121px]",
+      "lg:h-[calc(100dvh-137px)]",
+      "lg:self-start",
+    );
+
+    const header = screen.getByTestId("tournaments-detail-header");
+    expect(header).toHaveClass("lg:sticky", "lg:top-[105px]", "lg:z-20");
+
+    await waitFor(() => {
+      expect(screen.getByTestId("pov-analysis-panel")).toBeInTheDocument();
+    });
+  });
 });

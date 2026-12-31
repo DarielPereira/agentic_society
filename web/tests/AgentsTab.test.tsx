@@ -448,4 +448,32 @@ describe("AgentsTab", () => {
     expect(listPane).toHaveClass("mx-mobile-slide-left");
     expect(detailPane).toHaveClass("hidden", "md:flex");
   });
+
+  it("pins the agent search sidebar to viewport height and keeps the selected agent header sticky on desktop", () => {
+    render(
+      <AgentsTab
+        agents={[SUMMARY_FREE, SUMMARY_REG]}
+        selectedAgentId="agt_reg_1"
+        selectedDetail={DETAIL_OWNER}
+        loadingDetail={false}
+        user={null}
+        maxPromptChars={2000}
+        onSelectAgent={vi.fn()}
+        onSaveVersion={vi.fn()}
+        onToggleStatus={vi.fn()}
+        onOpenTournament={vi.fn()}
+      />,
+    );
+
+    const listPane = screen.getByTestId("agents-list-pane");
+    expect(listPane).toHaveClass(
+      "lg:sticky",
+      "lg:top-[121px]",
+      "lg:h-[calc(100dvh-137px)]",
+      "lg:self-start",
+    );
+
+    const header = screen.getByTestId("agents-detail-header");
+    expect(header).toHaveClass("lg:sticky", "lg:top-[105px]", "lg:z-20");
+  });
 });
