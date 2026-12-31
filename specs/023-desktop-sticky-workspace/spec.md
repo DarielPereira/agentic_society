@@ -1,6 +1,6 @@
 # Spec 023: Desktop Sticky Workspace, Sticky Active Header & Magnetic Scroll Detent
 
-- **Status**: Approved
+- **Status**: In Progress
 - **Branch**: `feat/023-desktop-sticky-workspace`
 - **Owner**: DarielPereira
 
