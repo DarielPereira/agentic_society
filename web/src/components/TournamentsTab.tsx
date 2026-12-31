@@ -473,7 +473,7 @@ export function TournamentsTab({
   return (
     <div className="grid grid-cols-1 gap-6 pt-5 lg:grid-cols-[288px_minmax(0,1fr)] lg:gap-0">
       {/* Left Rail: Borderless Scrollable Tournament Feed + Status Filters */}
-      <aside className="flex max-h-[820px] flex-col border-b border-white/[0.07] pb-4 lg:border-b-0 lg:border-r lg:border-white/[0.07] lg:pb-0 lg:pr-5">
+      <aside className="flex max-h-[260px] min-w-0 flex-col border-b border-white/[0.07] pb-4 lg:max-h-[820px] lg:border-b-0 lg:border-r lg:border-white/[0.07] lg:pb-0 lg:pr-5">
         <div className="space-y-3 border-b border-white/[0.07] pb-3.5">
           <h3 className="text-center font-pixel text-xs tracking-wider text-emerald-200/95 sm:text-sm">
             FIND A TOURNAMENT
@@ -580,7 +580,7 @@ export function TournamentsTab({
             {/* Centered Shadowed Tournament Header */}
             <div className="relative rounded-md bg-gradient-to-b from-emerald-500/[0.06] via-white/[0.025] to-transparent px-5 py-4 text-center shadow-[0_10px_28px_rgba(0,0,0,0.34)] ring-1 ring-white/[0.05]">
               <div className="flex flex-wrap items-center justify-center gap-2.5">
-                <h3 className="font-pixel text-lg tracking-wider text-white sm:text-xl">
+                <h3 className="break-words font-pixel text-sm tracking-wider text-white sm:text-xl">
                   TOURNAMENT {selectedTournament.id}
                 </h3>
                 <span
@@ -609,7 +609,7 @@ export function TournamentsTab({
               ) : null}
 
               {user?.is_developer ? (
-                <div className="mt-2.5 flex justify-center sm:absolute sm:right-4 sm:top-4 sm:mt-0">
+                <div className="mt-2.5 hidden justify-center md:flex sm:absolute sm:right-4 sm:top-4 sm:mt-0">
                   <button
                     type="button"
                     aria-pressed={isOmniscient}
@@ -636,7 +636,7 @@ export function TournamentsTab({
             ) : null}
 
             {/* Centered Interactive View Switcher: Scoreboard <-> Balance Trajectory Graph */}
-            <div className="flex justify-center">
+            <div className="hidden justify-center md:flex">
               <div
                 role="group"
                 aria-label="Tournament overview display"
@@ -728,19 +728,19 @@ export function TournamentsTab({
                     <th scope="col" className="px-2 text-center font-semibold">
                       Role
                     </th>
-                    <th scope="col" className="px-2 text-center font-semibold">
+                    <th scope="col" className="hidden px-2 text-center font-semibold md:table-cell">
                       Start
                     </th>
-                    <th scope="col" className="px-2 text-center font-semibold">
+                    <th scope="col" className="hidden px-2 text-center font-semibold md:table-cell">
                       Sent
                     </th>
-                    <th scope="col" className="px-2 text-center font-semibold">
+                    <th scope="col" className="hidden px-2 text-center font-semibold md:table-cell">
                       Received
                     </th>
                     <th scope="col" className="px-2 text-center font-semibold">
                       Final
                     </th>
-                    <th scope="col" className="px-2 text-center font-semibold">
+                    <th scope="col" className="hidden px-2 text-center font-semibold md:table-cell">
                       <span className="sr-only">Agent card</span>
                     </th>
                   </tr>
@@ -821,15 +821,15 @@ export function TournamentsTab({
                             <span className="text-[var(--mx-text-muted)]/60">HIDDEN</span>
                           )}
                         </td>
-                        <td className="px-2 text-center align-middle text-[var(--mx-text-muted)]">
+                        <td className="hidden px-2 text-center align-middle text-[var(--mx-text-muted)] md:table-cell">
                           ${p.initial_balance}
                         </td>
-                        <td className="px-2 text-center align-middle text-[var(--mx-text-muted)]">
+                        <td className="hidden px-2 text-center align-middle text-[var(--mx-text-muted)] md:table-cell">
                           {p.total_sent !== undefined && p.total_sent !== null
                             ? `$${p.total_sent}`
                             : "—"}
                         </td>
-                        <td className="px-2 text-center align-middle text-cyan-200/90">
+                        <td className="hidden px-2 text-center align-middle text-cyan-200/90 md:table-cell">
                           {p.total_received !== undefined && p.total_received !== null
                             ? `$${p.total_received}`
                             : "—"}
@@ -863,7 +863,7 @@ export function TournamentsTab({
                             "—"
                           )}
                         </td>
-                        <td className="px-2 text-center align-middle">
+                        <td className="hidden px-2 text-center align-middle md:table-cell">
                           <button
                             type="button"
                             aria-label={`See agent card for ${p.name}`}
@@ -885,11 +885,21 @@ export function TournamentsTab({
             )}
             </div>
 
+            {/* Mobile Desktop-Experience Callout */}
+            <div
+              data-testid="tournaments-mobile-desktop-note"
+              className="rounded-md border border-emerald-400/20 bg-emerald-500/[0.045] px-4 py-3 text-center font-mono-code text-xs leading-relaxed text-[var(--mx-text-muted)] md:hidden"
+            >
+              <span className="font-semibold text-emerald-300">DESKTOP VIEW</span> — Open Trust Me
+              on a larger screen to inspect Balance Graphs, step-by-step POV negotiations, and
+              Subjective Belief Graphs.
+            </div>
+
             {/* POV Replay Body: Agent-Color Highlighted Analysis Panel */}
             <div
               data-testid="pov-analysis-panel"
               data-pov-color={activePanelColor}
-              className="rounded-md p-3.5 transition-colors sm:p-4"
+              className="hidden rounded-md p-3.5 transition-colors sm:p-4 md:block"
               style={{
                 border: `1px solid ${activePanelColor}3d`,
                 borderTop: `2px solid ${activePanelColor}`,

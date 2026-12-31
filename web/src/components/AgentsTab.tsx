@@ -182,7 +182,7 @@ export function AgentsTab({
   return (
     <div className="grid grid-cols-1 gap-6 pt-5 lg:grid-cols-[288px_minmax(0,1fr)] lg:gap-0">
       {/* Left Rail: Borderless Scrollable Agent Directory */}
-      <aside className="flex max-h-[680px] flex-col border-b border-white/[0.07] pb-4 lg:border-b-0 lg:border-r lg:border-white/[0.07] lg:pb-0 lg:pr-5">
+      <aside className="flex max-h-[260px] min-w-0 flex-col border-b border-white/[0.07] pb-4 lg:max-h-[680px] lg:border-b-0 lg:border-r lg:border-white/[0.07] lg:pb-0 lg:pr-5">
         <div className="space-y-3 border-b border-white/[0.07] pb-3.5">
           <input
             type="search"
@@ -292,7 +292,7 @@ export function AgentsTab({
       </aside>
 
       {/* Right Pane: Open Editorial Agent Inspector */}
-      <section className="flex min-h-[460px] flex-col lg:pl-7">
+      <section className="flex min-h-[380px] min-w-0 flex-col lg:min-h-[460px] lg:pl-7">
         {loadingDetail ? (
           <div className="flex flex-1 items-center justify-center font-mono-code text-xs text-[var(--mx-text-muted)]">
             LOADING AGENT TELEMETRY...
@@ -524,7 +524,7 @@ export function AgentsTab({
               )}
 
               {selectedDetail.prompt_visible && selectedDetail.versions.length > 1 ? (
-                <div className="pt-2">
+                <div className="hidden pt-2 md:block">
                   <h5 className="mb-2 font-mono-code text-[11px] font-bold uppercase tracking-wider text-[var(--mx-text-muted)]">
                     VERSION HISTORY ({selectedDetail.versions.length})
                   </h5>
@@ -570,8 +570,17 @@ export function AgentsTab({
               ) : null}
             </div>
 
+            {/* Mobile Desktop-Experience Callout */}
+            <div
+              data-testid="agents-mobile-desktop-note"
+              className="rounded-md border border-emerald-400/20 bg-emerald-500/[0.045] px-4 py-3 text-center font-mono-code text-xs leading-relaxed text-[var(--mx-text-muted)] md:hidden"
+            >
+              <span className="font-semibold text-emerald-300">DESKTOP VIEW</span> — Open Trust Me
+              on a larger screen to inspect full prompt version history and tournament replays.
+            </div>
+
             {/* Borderless Editorial Tournament History Table */}
-            <div className="space-y-2.5 pt-1">
+            <div className="hidden space-y-2.5 pt-1 md:block">
               <div className="border-b border-emerald-400/18 pb-2">
                 <h4 className="font-pixel text-xs tracking-wider text-emerald-300">
                   TOURNAMENT HISTORY ({selectedDetail.tournaments.length})
