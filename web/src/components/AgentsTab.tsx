@@ -28,6 +28,20 @@ interface AgentsTabProps {
   onOpenTournament: (tournamentId: string, povAgentId: string) => void;
 }
 
+function alignMobileWorkspaceTop() {
+  if (typeof window === "undefined" || window.innerWidth >= 768) {
+    return;
+  }
+  const workspace = document.getElementById("arena-workspace");
+  if (!workspace) {
+    return;
+  }
+  const targetY = Math.max(0, Math.round(workspace.getBoundingClientRect().top + window.scrollY - 53));
+  if (window.scrollY > targetY) {
+    window.scrollTo({ top: targetY, behavior: "auto" });
+  }
+}
+
 function tierTag(tier: AgentTier): { label: string; className: string } {
   if (tier === "system") {
     return { label: "SYS", className: "bg-cyan-500/12 text-cyan-300" };
@@ -277,6 +291,7 @@ export function AgentsTab({
                     setMutationError(null);
                     setHasNavigatedMobile(true);
                     setMobilePane("detail");
+                    alignMobileWorkspaceTop();
                     onSelectAgent(agent.id);
                   }}
                   className={`flex w-full items-center gap-3 px-2.5 py-2.5 text-left transition-colors ${
@@ -343,6 +358,7 @@ export function AgentsTab({
           onClick={() => {
             setHasNavigatedMobile(true);
             setMobilePane("list");
+            alignMobileWorkspaceTop();
           }}
           className="mb-3 inline-flex w-fit items-center gap-1.5 rounded-sm bg-white/[0.04] px-3 py-1.5 font-mono-code text-xs font-semibold text-emerald-300 ring-1 ring-emerald-400/30 transition-colors hover:bg-emerald-500/15 md:hidden"
         >
