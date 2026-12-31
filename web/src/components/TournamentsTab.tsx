@@ -29,6 +29,8 @@ interface TournamentsTabProps {
   loadingDetail: boolean;
   selectedPovId: string | null;
   user: UserPublic | null;
+  mobileDetailRequestSeq?: number | undefined;
+  mobileListResetSeq?: number | undefined;
   onSelectTournament: (tournamentId: string) => void;
   onSelectPov: (povId: string | null) => void;
   onSelectAgent: (agentId: string) => void;
@@ -60,6 +62,20 @@ export function resolveEffectivePov(
     return unlocked[0].agent_id;
   }
   return participants[0]?.agent_id ?? null;
+}
+
+function alignMobileWorkspaceTop() {
+  if (typeof window === "undefined" || window.innerWidth >= 768) {
+    return;
+  }
+  const workspace = document.getElementById("arena-workspace");
+  if (!workspace) {
+    return;
+  }
+  const targetY = Math.max(0, Math.round(workspace.getBoundingClientRect().top + window.scrollY - 53));
+  if (window.scrollY > targetY) {
+    window.scrollTo({ top: targetY, behavior: "auto" });
+  }
 }
 
 function statusChip(status: TournamentStatus): string {
@@ -267,11 +283,15 @@ export function TournamentsTab({
   loadingDetail,
   selectedPovId,
   user,
+  mobileDetailRequestSeq = 0,
+  mobileListResetSeq = 0,
   onSelectTournament,
   onSelectPov,
   onSelectAgent,
 }: TournamentsTabProps) {
   const [feedFilter, setFeedFilter] = useState<FeedFilter>("all");
+  const [mobilePane, setMobilePane] = useState<"list" | "detail">("list");
+  const [hasNavigatedMobile, setHasNavigatedMobile] = useState(false);
   const [overviewView, setOverviewView] = useState<OverviewView>("scoreboard");
   const [povReplay, setPovReplay] = useState<TournamentPovReplay | null>(null);
   const [omniReplay, setOmniReplay] = useState<TournamentOmniscientReplay | null>(null);
@@ -283,6 +303,24 @@ export function TournamentsTab({
   const [expandedSteps, setExpandedSteps] = useState<Record<number, boolean>>({});
   const userKey = user?.id ?? null;
   const prevUserKeyRef = useRef<string | null>(userKey);
+  const prevMobileDetailSeqRef = useRef(mobileDetailRequestSeq);
+  const prevMobileResetSeqRef = useRef(mobileListResetSeq);
+
+  useEffect(() => {
+    if (mobileDetailRequestSeq !== prevMobileDetailSeqRef.current) {
+      prevMobileDetailSeqRef.current = mobileDetailRequestSeq;
+      setHasNavigatedMobile(true);
+      setMobilePane("detail");
+    }
+  }, [mobileDetailRequestSeq]);
+
+  useEffect(() => {
+    if (mobileListResetSeq !== prevMobileResetSeqRef.current) {
+      prevMobileResetSeqRef.current = mobileListResetSeq;
+      setHasNavigatedMobile(false);
+      setMobilePane("list");
+    }
+  }, [mobileListResetSeq]);
 
   // Reset tournament feed filter to "ALL" whenever active profile changes
   useEffect(() => {
@@ -473,7 +511,14 @@ export function TournamentsTab({
   return (
     <div className="grid grid-cols-1 gap-6 pt-5 lg:grid-cols-[288px_minmax(0,1fr)] lg:gap-0">
       {/* Left Rail: Borderless Scrollable Tournament Feed + Status Filters */}
-      <aside className="flex max-h-[820px] flex-col border-b border-white/[0.07] pb-4 lg:border-b-0 lg:border-r lg:border-white/[0.07] lg:pb-0 lg:pr-5">
+      <aside
+        data-testid="tournaments-list-pane"
+        className={`min-w-0 flex-col border-b border-white/[0.07] pb-4 md:flex lg:max-h-[820px] lg:border-b-0 lg:border-r lg:border-white/[0.07] lg:pb-0 lg:pr-5 ${
+          mobilePane === "detail"
+            ? "hidden"
+            : `flex${hasNavigatedMobile ? " mx-mobile-slide-left" : ""}`
+        }`}
+      >
         <div className="space-y-3 border-b border-white/[0.07] pb-3.5">
           <h3 className="text-center font-pixel text-xs tracking-wider text-emerald-200/95 sm:text-sm">
             FIND A TOURNAMENT
@@ -515,7 +560,12 @@ export function TournamentsTab({
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => onSelectTournament(item.id)}
+                  onClick={() => {
+                    setHasNavigatedMobile(true);
+                    setMobilePane("detail");
+                    alignMobileWorkspaceTop();
+                    onSelectTournament(item.id);
+                  }}
                   className={`flex w-full flex-col gap-1 px-2.5 py-2.5 text-left transition-colors ${
                     selected
                       ? "bg-gradient-to-r from-emerald-400/[0.11] to-transparent shadow-[inset_2px_0_0_#4ade80]"
@@ -530,10 +580,18 @@ export function TournamentsTab({
                     >
                       {item.id}
                     </span>
-                    <span
-                      className={`shrink-0 rounded-xs px-1.5 py-0.5 font-mono-code text-[9px] uppercase leading-none ${statusChip(item.status)}`}
-                    >
-                      {item.status}
+                    <span className="flex shrink-0 items-center gap-1.5">
+                      <span
+                        className={`rounded-xs px-1.5 py-0.5 font-mono-code text-[9px] uppercase leading-none ${statusChip(item.status)}`}
+                      >
+                        {item.status}
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className="font-mono-code text-sm leading-none text-emerald-300/65 md:hidden"
+                      >
+                        ›
+                      </span>
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2 font-mono-code text-[11px] tabular-nums text-[var(--mx-text-muted)]">
@@ -566,7 +624,25 @@ export function TournamentsTab({
       </aside>
 
       {/* Right Pane: Open Editorial Standings + POV Switcher + Timeline & Belief Graph */}
-      <section className="flex min-h-[520px] min-w-0 flex-col lg:pl-7">
+      <section
+        data-testid="tournaments-detail-pane"
+        className={`min-h-[420px] min-w-0 flex-col md:flex lg:min-h-[520px] lg:pl-7 ${
+          mobilePane === "detail" ? "flex mx-mobile-slide-right" : "hidden"
+        }`}
+      >
+        <button
+          type="button"
+          aria-label="Back to tournaments"
+          onClick={() => {
+            setHasNavigatedMobile(true);
+            setMobilePane("list");
+            alignMobileWorkspaceTop();
+          }}
+          className="mb-3 inline-flex w-fit items-center gap-1.5 rounded-sm bg-white/[0.04] px-3 py-1.5 font-mono-code text-xs font-semibold text-emerald-300 ring-1 ring-emerald-400/30 transition-colors hover:bg-emerald-500/15 md:hidden"
+        >
+          <span aria-hidden="true">←</span>
+          <span>ALL TOURNAMENTS</span>
+        </button>
         {loadingDetail ? (
           <div className="flex flex-1 items-center justify-center font-mono-code text-xs text-[var(--mx-text-muted)]">
             LOADING TOURNAMENT RECORD...
@@ -580,7 +656,7 @@ export function TournamentsTab({
             {/* Centered Shadowed Tournament Header */}
             <div className="relative rounded-md bg-gradient-to-b from-emerald-500/[0.06] via-white/[0.025] to-transparent px-5 py-4 text-center shadow-[0_10px_28px_rgba(0,0,0,0.34)] ring-1 ring-white/[0.05]">
               <div className="flex flex-wrap items-center justify-center gap-2.5">
-                <h3 className="font-pixel text-lg tracking-wider text-white sm:text-xl">
+                <h3 className="break-words font-pixel text-sm tracking-wider text-white sm:text-xl">
                   TOURNAMENT {selectedTournament.id}
                 </h3>
                 <span
@@ -609,7 +685,7 @@ export function TournamentsTab({
               ) : null}
 
               {user?.is_developer ? (
-                <div className="mt-2.5 flex justify-center sm:absolute sm:right-4 sm:top-4 sm:mt-0">
+                <div className="mt-2.5 hidden justify-center md:flex sm:absolute sm:right-4 sm:top-4 sm:mt-0">
                   <button
                     type="button"
                     aria-pressed={isOmniscient}
@@ -636,7 +712,7 @@ export function TournamentsTab({
             ) : null}
 
             {/* Centered Interactive View Switcher: Scoreboard <-> Balance Trajectory Graph */}
-            <div className="flex justify-center">
+            <div className="hidden justify-center md:flex">
               <div
                 role="group"
                 aria-label="Tournament overview display"
@@ -728,19 +804,19 @@ export function TournamentsTab({
                     <th scope="col" className="px-2 text-center font-semibold">
                       Role
                     </th>
-                    <th scope="col" className="px-2 text-center font-semibold">
+                    <th scope="col" className="hidden px-2 text-center font-semibold md:table-cell">
                       Start
                     </th>
-                    <th scope="col" className="px-2 text-center font-semibold">
+                    <th scope="col" className="hidden px-2 text-center font-semibold md:table-cell">
                       Sent
                     </th>
-                    <th scope="col" className="px-2 text-center font-semibold">
+                    <th scope="col" className="hidden px-2 text-center font-semibold md:table-cell">
                       Received
                     </th>
                     <th scope="col" className="px-2 text-center font-semibold">
                       Final
                     </th>
-                    <th scope="col" className="px-2 text-center font-semibold">
+                    <th scope="col" className="hidden px-2 text-center font-semibold md:table-cell">
                       <span className="sr-only">Agent card</span>
                     </th>
                   </tr>
@@ -821,15 +897,15 @@ export function TournamentsTab({
                             <span className="text-[var(--mx-text-muted)]/60">HIDDEN</span>
                           )}
                         </td>
-                        <td className="px-2 text-center align-middle text-[var(--mx-text-muted)]">
+                        <td className="hidden px-2 text-center align-middle text-[var(--mx-text-muted)] md:table-cell">
                           ${p.initial_balance}
                         </td>
-                        <td className="px-2 text-center align-middle text-[var(--mx-text-muted)]">
+                        <td className="hidden px-2 text-center align-middle text-[var(--mx-text-muted)] md:table-cell">
                           {p.total_sent !== undefined && p.total_sent !== null
                             ? `$${p.total_sent}`
                             : "—"}
                         </td>
-                        <td className="px-2 text-center align-middle text-cyan-200/90">
+                        <td className="hidden px-2 text-center align-middle text-cyan-200/90 md:table-cell">
                           {p.total_received !== undefined && p.total_received !== null
                             ? `$${p.total_received}`
                             : "—"}
@@ -863,7 +939,7 @@ export function TournamentsTab({
                             "—"
                           )}
                         </td>
-                        <td className="px-2 text-center align-middle">
+                        <td className="hidden px-2 text-center align-middle md:table-cell">
                           <button
                             type="button"
                             aria-label={`See agent card for ${p.name}`}
@@ -885,11 +961,21 @@ export function TournamentsTab({
             )}
             </div>
 
+            {/* Mobile Desktop-Experience Callout */}
+            <div
+              data-testid="tournaments-mobile-desktop-note"
+              className="rounded-md border border-emerald-400/20 bg-emerald-500/[0.045] px-4 py-3 text-center font-mono-code text-xs leading-relaxed text-[var(--mx-text-muted)] md:hidden"
+            >
+              <span className="font-semibold text-emerald-300">DESKTOP VIEW</span> — Open Trust Me
+              on a larger screen to inspect Balance Graphs, step-by-step POV negotiations, and
+              Subjective Belief Graphs.
+            </div>
+
             {/* POV Replay Body: Agent-Color Highlighted Analysis Panel */}
             <div
               data-testid="pov-analysis-panel"
               data-pov-color={activePanelColor}
-              className="rounded-md p-3.5 transition-colors sm:p-4"
+              className="hidden rounded-md p-3.5 transition-colors sm:p-4 md:block"
               style={{
                 border: `1px solid ${activePanelColor}3d`,
                 borderTop: `2px solid ${activePanelColor}`,

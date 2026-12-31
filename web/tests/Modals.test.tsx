@@ -459,4 +459,26 @@ describe("RulesModal & ArenaFlowAnimation", () => {
     );
     expect(screen.getByText(/every 4 hours/i)).toBeInTheDocument();
   });
+
+  it("hides the What the Agent Sees tab and CTA below md while noting desktop availability on mobile", () => {
+    render(<RulesModal open={true} arenaInfo={null} promptPreview={null} onClose={vi.fn()} />);
+
+    const overviewTab = screen.getByRole("tab", { name: /^OVERVIEW$/i });
+    const rulesTab = screen.getByRole("tab", { name: /^RULES$/i });
+    const contextTab = screen.getByRole("tab", { name: /^WHAT THE AGENT SEES$/i });
+    expect(overviewTab).not.toHaveClass("hidden");
+    expect(rulesTab).not.toHaveClass("hidden");
+    expect(contextTab).toHaveClass("hidden", "md:inline-flex");
+
+    const overviewDesktopNote = screen.getByTestId("rules-overview-mobile-context-note");
+    expect(overviewDesktopNote).toHaveClass("md:hidden");
+    expect(overviewDesktopNote).toHaveTextContent(/desktop/i);
+
+    fireEvent.click(rulesTab);
+    const rulesCta = screen.getByRole("button", { name: /INSPECT WHAT THE AGENT SEES/i });
+    expect(rulesCta).toHaveClass("hidden", "md:inline-flex");
+    const rulesDesktopNote = screen.getByTestId("rules-tab-mobile-context-note");
+    expect(rulesDesktopNote).toHaveClass("md:hidden");
+    expect(rulesDesktopNote).toHaveTextContent(/desktop/i);
+  });
 });

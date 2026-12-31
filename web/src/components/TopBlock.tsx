@@ -161,14 +161,14 @@ function VerticalLeaderboardTable({
                 align="right"
               />
             </th>
-            <th scope="col" className="px-2 text-right align-middle font-medium">
+            <th scope="col" className="hidden px-2 text-right align-middle font-medium sm:table-cell">
               <ColumnHeaderTip
                 label="Win"
                 tip={`Win rate — % of #1 finishes (last ${windowSize} matches)`}
                 align="right"
               />
             </th>
-            <th scope="col" className="pl-2 pr-2 text-right align-middle font-medium">
+            <th scope="col" className="hidden pl-2 pr-2 text-right align-middle font-medium sm:table-cell">
               <ColumnHeaderTip
                 label="GP"
                 tip={`Tournaments played (last ${windowSize} matches)`}
@@ -188,9 +188,10 @@ function VerticalLeaderboardTable({
                   className="h-[34px] border-b border-white/[0.035] last:border-b-0 text-[var(--mx-text-muted)]/30"
                 >
                   <td className="pl-2 pr-1 align-middle whitespace-nowrap">#{slotRank}</td>
-                  <td className="px-2 align-middle" colSpan={4}>
+                  <td className="px-2 align-middle" colSpan={2}>
                     <span className="inline-flex h-5 items-center">—</span>
                   </td>
+                  <td className="hidden sm:table-cell" colSpan={2} />
                 </tr>
               );
             }
@@ -235,10 +236,10 @@ function VerticalLeaderboardTable({
                 <td className="px-2 text-right align-middle font-semibold whitespace-nowrap text-emerald-300">
                   ${entry.rolling_avg_balance}
                 </td>
-                <td className="px-2 text-right align-middle whitespace-nowrap text-[var(--mx-text)]/90">
+                <td className="hidden px-2 text-right align-middle whitespace-nowrap text-[var(--mx-text)]/90 sm:table-cell">
                   {Math.round(entry.rolling_win_rate * 100)}%
                 </td>
-                <td className="pl-2 pr-2 text-right align-middle whitespace-nowrap text-[var(--mx-text-muted)]">
+                <td className="hidden pl-2 pr-2 text-right align-middle whitespace-nowrap text-[var(--mx-text-muted)] sm:table-cell">
                   {entry.matches_in_window}
                 </td>
               </tr>
@@ -305,11 +306,11 @@ export function TopBlock({
         aria-label="Primary actions"
         className="fixed inset-x-0 top-0 z-40 border-b border-white/[0.08] bg-[#050807]/90 shadow-[0_6px_28px_rgba(0,0,0,0.5)] backdrop-blur-md"
       >
-        <div className="mx-auto flex max-w-[1380px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+        <div className="mx-auto flex max-w-[1380px] flex-nowrap items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6">
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-            className="flex items-center gap-2.5 text-left transition-opacity hover:opacity-90"
+            className="flex shrink-0 items-center gap-2 text-left transition-opacity hover:opacity-90 sm:gap-2.5"
           >
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-emerald-500/10 ring-1 ring-emerald-400/30">
               <AgentIcon iconId="prism_eye" size={20} />
@@ -319,33 +320,35 @@ export function TopBlock({
             </span>
           </button>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
             <button
               type="button"
               onClick={onOpenRules}
-              className="mx-btn-ghost px-3.5 py-1.5 text-xs font-medium"
+              className="mx-btn-ghost shrink-0 whitespace-nowrap px-2.5 py-1.5 text-[11px] font-medium sm:px-3.5 sm:text-xs"
             >
               HOW IT WORKS
             </button>
             <button
               type="button"
               onClick={onOpenCreate}
-              className="mx-btn-primary px-3.5 py-1.5 text-xs"
+              className="mx-btn-primary hidden shrink-0 whitespace-nowrap px-3.5 py-1.5 text-xs md:inline-flex"
             >
               + CREATE AGENT
             </button>
 
             {user ? (
-              <div className="flex items-center gap-2.5 rounded-md bg-white/[0.04] px-3 py-1.5 font-mono-code text-xs ring-1 ring-white/[0.09]">
-                <span className="font-semibold text-emerald-300">@{user.username}</span>
-                <span className="text-[11px] text-[var(--mx-text-muted)]">
+              <div className="flex min-w-0 items-center gap-1.5 rounded-md bg-white/[0.04] px-2 py-1.5 font-mono-code text-[11px] ring-1 ring-white/[0.09] sm:gap-2.5 sm:px-3 sm:text-xs">
+                <span className="max-w-[78px] truncate font-semibold text-emerald-300 sm:max-w-none">
+                  @{user.username}
+                </span>
+                <span className="hidden text-[11px] text-[var(--mx-text-muted)] sm:inline">
                   {user.active_agent_count}/{user.max_active_agents}
                 </span>
                 {user.is_developer ? (
                   <button
                     type="button"
                     onClick={onOpenDev}
-                    className="rounded-xs bg-amber-500/18 px-2 py-0.5 text-[10px] font-bold text-amber-300 ring-1 ring-amber-400/40 hover:bg-amber-500/28"
+                    className="shrink-0 rounded-xs bg-amber-500/18 px-1.5 py-0.5 text-[10px] font-bold text-amber-300 ring-1 ring-amber-400/40 hover:bg-amber-500/28 sm:px-2"
                   >
                     DEV
                   </button>
@@ -353,7 +356,7 @@ export function TopBlock({
                 <button
                   type="button"
                   onClick={onLogout}
-                  className="text-[11px] text-[var(--mx-text-muted)] underline-offset-2 hover:text-emerald-300 hover:underline"
+                  className="shrink-0 text-[10px] text-[var(--mx-text-muted)] underline-offset-2 hover:text-emerald-300 hover:underline sm:text-[11px]"
                 >
                   LOGOUT
                 </button>
@@ -362,9 +365,9 @@ export function TopBlock({
               <button
                 type="button"
                 onClick={onOpenAuth}
-                className="mx-btn-ghost px-3.5 py-1.5 text-xs font-medium"
+                className="mx-btn-ghost shrink-0 whitespace-nowrap px-2.5 py-1.5 text-[11px] font-medium sm:px-3.5 sm:text-xs"
               >
-                LOGIN / REGISTER
+                LOGIN<span className="hidden sm:inline"> / REGISTER</span>
               </button>
             )}
           </div>
@@ -374,7 +377,7 @@ export function TopBlock({
       {/* Asymmetric Top Block: Grand Hero Showcase (Left) + Vertical Top-15 Scoreboard & Schedule (Right) */}
       <div className="grid grid-cols-1 items-center gap-8 py-2 lg:grid-cols-[minmax(0,1fr)_448px] lg:items-stretch xl:grid-cols-[minmax(0,1fr)_476px]">
         {/* Left: Wide Centered Grand Hero Main View */}
-        <section className="relative flex flex-col items-center justify-center px-4 py-3 text-center sm:px-8">
+        <section className="relative flex min-w-0 flex-col items-center justify-center overflow-x-clip px-3 py-3 text-center sm:px-8">
           <div
             aria-hidden="true"
             className="mx-hero-aura pointer-events-none absolute inset-0 mx-auto max-w-[700px] transition-opacity duration-150"
@@ -423,7 +426,7 @@ export function TopBlock({
               friendlyText="I'LL MAKE YOU RICH"
               evilText="YOU'LL MAKE ME RICH"
               progress={evilProgress}
-              className="text-3xl leading-[1.1] tracking-wider sm:text-5xl xl:text-[3.2rem]"
+              className="text-2xl leading-[1.1] tracking-wider sm:text-5xl xl:text-[3.2rem]"
             />
           </h1>
 

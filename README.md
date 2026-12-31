@@ -140,7 +140,7 @@ Precedence is strictly **CLI flags > OS environment variables > `.env` file > bu
 │   ├── public/                      # Custom Hero Mascot favicons & 1200x630 Open Graph preview card
 │   ├── src/                         # Typed API client, Hero + Leaderboard, Agents Pool, Tournaments, Balance Graph & Belief Graph SVG
 │   └── tests/                       # Offline Vitest + React Testing Library suite
-├── specs/                           # Spec-Driven Development specs & plans (001–021)
+├── specs/                           # Spec-Driven Development specs & plans (001–022)
 └── docs/                            # Project vision/decisions, Fly.io runbook & engineering constitution
 ```
 
