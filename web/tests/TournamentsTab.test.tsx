@@ -692,4 +692,46 @@ describe("TournamentsTab", () => {
     expect(mobileNote).toHaveTextContent(/Balance Graphs/i);
     expect(mobileNote).toHaveTextContent(/Belief Graphs/i);
   });
+
+  it("supports mobile master-detail slide navigation with a back button while keeping desktop side-by-side", async () => {
+    vi.spyOn(arenaApi, "getTournamentPov").mockResolvedValue(POV_REPLAY);
+
+    render(
+      <TournamentsTab
+        tournaments={TOURNAMENTS}
+        selectedTournamentId="trn_done"
+        selectedTournament={DETAIL}
+        loadingDetail={false}
+        selectedPovId="agt_1"
+        user={null}
+        onSelectTournament={vi.fn()}
+        onSelectPov={vi.fn()}
+        onSelectAgent={vi.fn()}
+      />,
+    );
+
+    const listPane = screen.getByTestId("tournaments-list-pane");
+    const detailPane = screen.getByTestId("tournaments-detail-pane");
+    // Starts in mobile list view (detail hidden below md, visible on md+)
+    expect(listPane).not.toHaveClass("hidden");
+    expect(detailPane).toHaveClass("hidden", "md:flex");
+
+    // Clicking a tournament switches mobile into detail view with slide-right class
+    fireEvent.click(screen.getByRole("button", { name: /trn_done/i }));
+    expect(listPane).toHaveClass("hidden", "md:flex");
+    expect(detailPane).not.toHaveClass("hidden");
+    expect(detailPane).toHaveClass("mx-mobile-slide-right");
+
+    // Clicking mobile back arrow returns to full list view with slide-left class
+    const backBtn = screen.getByRole("button", { name: /back to tournaments/i });
+    expect(backBtn).toHaveClass("md:hidden");
+    fireEvent.click(backBtn);
+    expect(listPane).not.toHaveClass("hidden");
+    expect(listPane).toHaveClass("mx-mobile-slide-left");
+    expect(detailPane).toHaveClass("hidden", "md:flex");
+
+    await waitFor(() => {
+      expect(screen.getByTestId("pov-analysis-panel")).toBeInTheDocument();
+    });
+  });
 });

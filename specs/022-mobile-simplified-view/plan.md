@@ -92,6 +92,7 @@ All tests run offline via `npm --prefix web run check` (`eslint`, `tsc --noEmit`
 - [x] **T1**: Fix root viewport overflow & mobile `<dialog>` sizing (`matrix.css`, `MatrixDialog.tsx`, `App.tsx`, Hero `overflow-x-clip`) + simplify mobile Top Bar & Top-15 Leaderboard (`TopBlock.tsx`) with TDD tests in `web/tests/TopBlock.test.tsx`.
 - [x] **T2**: Implement Option B simplified mobile `TOURNAMENTS` and `AGENTS POOL` tabs (`TournamentsTab.tsx`, `AgentsTab.tsx`) with TDD tests in `web/tests/TournamentsTab.test.tsx` and `web/tests/AgentsTab.test.tsx`.
 - [x] **T3**: Simplify mobile `HOW IT WORKS` modal (`RulesModal.tsx` — `Overview` + `Rules` on mobile, desktop-only mention for `What the Agent Sees`) with TDD tests in `web/tests/Modals.test.tsx`, and run full `web` + `backend` CI-parity checks.
+- [x] **T4**: Upgrade mobile workspace UX: sticky prominent `TOURNAMENTS` / `AGENTS POOL` tabs below top bar, fluid full-screen List ⇄ Detail slide transitions with `←` back-arrow navigation in `TournamentsTab` & `AgentsTab`, proportional mobile Agent Card title & KPI typography, and hiding the `PUBLIC BETA` footer on mobile (`hidden md:block`) with zero desktop regressions and full TDD coverage.
 
 ## 5. Recommended MCP Servers (Optional)
 

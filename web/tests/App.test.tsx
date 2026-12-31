@@ -313,6 +313,10 @@ describe("App SPA integration", () => {
     expect(footer).toHaveTextContent(/free agents are public/i);
     expect(footer).toHaveTextContent(/registered.*private/i);
     expect(footer).toHaveTextContent(/llm/i);
+    expect(footer).toHaveClass("hidden", "md:block");
+
+    const tablist = screen.getByRole("tablist", { name: /arena workspace/i });
+    expect(tablist).toHaveClass("sticky", "md:static");
   });
 
   it("declares concise Trust Me tab title and hero mascot SVG/ICO favicons in index.html", () => {
