@@ -534,4 +534,55 @@ describe("App SPA integration", () => {
       vi.useRealTimers();
     }
   });
+
+  it("shifts focus to the workspace block when clicking TOURNAMENTS or AGENTS POOL tabs", async () => {
+    const scrollIntoViewMock = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoViewMock;
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === "/api/arena/info") return jsonResponse(MOCK_INFO);
+        if (url === "/api/icons") {
+          return jsonResponse([{ id: "byte_viper", label: "Byte Viper", category: "predator" }]);
+        }
+        if (url.startsWith("/api/leaderboard")) {
+          return jsonResponse({
+            scoring_mode: "mock",
+            window_size: 10,
+            min_matches: 1,
+            entries: [],
+          });
+        }
+        if (url === "/api/auth/me") return jsonResponse({ user: null });
+        if (url === "/api/agents") return jsonResponse([MOCK_AGENT_SUMMARY]);
+        if (url === "/api/agents/agent_1") return jsonResponse(MOCK_AGENT_DETAIL);
+        if (url.startsWith("/api/tournaments?")) return jsonResponse(MOCK_TOURNAMENT_LIST);
+        if (url === "/api/tournaments/trn_demo_1") return jsonResponse(MOCK_TOURNAMENT_DETAIL);
+        if (url === "/api/tournaments/trn_demo_1/pov/agent_1") {
+          return jsonResponse(MOCK_TOURNAMENT_POV);
+        }
+        return jsonResponse({ detail: `Unhandled ${url}` }, 404);
+      }),
+    );
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Alice ruthless predator strategy.")).toBeInTheDocument();
+    });
+
+    scrollIntoViewMock.mockClear();
+
+    fireEvent.click(screen.getByRole("tab", { name: /TOURNAMENTS/i }));
+    expect(scrollIntoViewMock).toHaveBeenCalledTimes(1);
+    expect(scrollIntoViewMock).toHaveBeenLastCalledWith({
+      behavior: "smooth",
+      block: "start",
+    });
+
+    fireEvent.click(screen.getByRole("tab", { name: /AGENTS POOL/i }));
+    expect(scrollIntoViewMock).toHaveBeenCalledTimes(2);
+  });
 });
