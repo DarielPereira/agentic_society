@@ -17,6 +17,7 @@ import { AuthModal } from "./components/AuthModal";
 import { CreateAgentModal } from "./components/CreateAgentModal";
 import { DevSchedulerModal } from "./components/DevSchedulerModal";
 import { RulesModal } from "./components/RulesModal";
+import { ScrollDownCue } from "./components/ScrollDownCue";
 import { TopBlock } from "./components/TopBlock";
 import { TournamentsTab } from "./components/TournamentsTab";
 import {
@@ -259,7 +260,26 @@ export function App() {
   function handleSelectTab(tab: ArenaTab) {
     setMobileListResetSeq((seq) => seq + 1);
     updateUrl((prev) => ({ ...prev, tab }));
+    scrollToWorkspace();
   }
+
+  const handleScrollDownCue = useCallback(() => {
+    const workspace = workspaceRef.current;
+    if (workspace && workspace.getBoundingClientRect().top > 72) {
+      scrollToWorkspace();
+      return;
+    }
+    if (typeof window === "undefined" || typeof window.scrollBy !== "function") {
+      return;
+    }
+    const prefersReduced =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollBy({
+      top: Math.round(window.innerHeight * 0.7),
+      behavior: prefersReduced ? "auto" : "smooth",
+    });
+  }, [scrollToWorkspace]);
 
   function handleSelectAgent(agentId: string) {
     updateUrl((prev) => ({ ...prev, tab: "agents", agentId }));
@@ -528,6 +548,13 @@ export function App() {
           LLM provider for simulation — do not include secrets or personal data.
         </p>
       </footer>
+
+      {/* Reactive Scroll-Down Cue (Desktop & Mobile) */}
+      <ScrollDownCue
+        hidden={rulesOpen || authOpen || createOpen || devOpen}
+        workspaceRef={workspaceRef}
+        onScrollNext={handleScrollDownCue}
+      />
 
       {/* Native <dialog> Modals */}
       <RulesModal
