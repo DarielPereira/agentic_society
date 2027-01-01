@@ -269,12 +269,27 @@ describe("TopBlock", () => {
       );
 
       const schedulerCard = screen.getByTestId("arena-scheduler-card");
+      const heroHeading = screen.getByRole("heading", {
+        level: 1,
+        name: /TRUST ME,\s*I'LL MAKE YOU RICH/i,
+      });
       const leaderboardHeading = screen.getByRole("heading", { name: /TOP 15 LEADERBOARD/i });
-      // ArenaSchedulerCard sits strictly above TOP 15 LEADERBOARD in DOM order
+      // Mobile flow: Scheduler sits right below top bar (before Hero and Leaderboard)
+      expect(
+        schedulerCard.compareDocumentPosition(heroHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
       expect(
         schedulerCard.compareDocumentPosition(leaderboardHeading) &
           Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
+      // Desktop grid rail: Scheduler placed in col 2 row 1 directly above Leaderboard (col 2 row 2)
+      expect(schedulerCard.parentElement).toHaveClass("lg:col-start-2", "lg:row-start-1");
+      expect(heroHeading.closest("section")).toHaveClass(
+        "lg:col-start-1",
+        "lg:row-start-1",
+        "lg:row-span-2",
+      );
+      expect(leaderboardHeading.closest("section")).toHaveClass("lg:col-start-2", "lg:row-start-2");
 
       expect(screen.getByText(/NEXT TOURNAMENT STARTING IN/i)).toBeInTheDocument();
       expect(screen.getByTestId("scheduler-countdown")).toHaveTextContent("18:30:00");

@@ -320,10 +320,18 @@ export function TopBlock({
         </div>
       </nav>
 
-      {/* Asymmetric Top Block: Grand Hero Showcase (Left) + Vertical Top-15 Scoreboard & Schedule (Right) */}
-      <div className="grid grid-cols-1 items-center gap-8 py-2 lg:grid-cols-[minmax(0,1fr)_448px] lg:items-stretch xl:grid-cols-[minmax(0,1fr)_476px]">
-        {/* Left: Wide Centered Grand Hero Main View */}
-        <section className="relative flex min-w-0 flex-col items-center justify-center overflow-x-clip px-3 py-3 text-center sm:px-8">
+      {/* Asymmetric Top Block: Mobile (Scheduler -> Hero -> Leaderboard); Desktop (Hero Left + Scheduler & Leaderboard Right Rail) */}
+      <div className="grid grid-cols-1 items-center gap-y-2 py-0 sm:gap-y-5 sm:py-2 lg:grid-cols-[minmax(0,1fr)_448px] lg:grid-rows-[auto_1fr] lg:items-stretch lg:gap-x-8 lg:gap-y-0 xl:grid-cols-[minmax(0,1fr)_476px]">
+        {/* Mobile: directly below fixed top bar; Desktop: top of right rail above Top-15 Leaderboard */}
+        <div className="mx-auto w-full max-w-[540px] lg:col-start-2 lg:row-start-1 lg:mx-0 lg:max-w-none lg:border-l lg:border-white/[0.07] lg:pl-7">
+          <ArenaSchedulerCard
+            arenaInfo={arenaInfo}
+            onOpenRunningTournament={onOpenRunningTournament}
+          />
+        </div>
+
+        {/* Left (Desktop) / Main Above-the-Fold Block (Mobile): Grand Hero Showcase */}
+        <section className="relative flex min-w-0 flex-col items-center justify-center overflow-x-clip px-2 py-1 text-center sm:px-8 sm:py-3 lg:col-start-1 lg:row-span-2 lg:row-start-1">
           <div
             aria-hidden="true"
             className="mx-hero-aura pointer-events-none absolute inset-0 mx-auto max-w-[700px] transition-opacity duration-150"
@@ -339,12 +347,12 @@ export function TopBlock({
             aria-label="Trust me, I'll make you rich"
             className="relative flex flex-col items-center"
           >
-            <span className="font-pixel mx-brand-glow block bg-gradient-to-b from-white via-emerald-50 to-emerald-300/90 bg-clip-text text-3xl leading-[1.08] tracking-wider text-transparent sm:text-5xl xl:text-[3.35rem]">
+            <span className="font-pixel mx-brand-glow block bg-gradient-to-b from-white via-emerald-50 to-emerald-300/90 bg-clip-text text-[1.65rem] leading-[1.06] tracking-wider text-transparent sm:text-5xl sm:leading-[1.08] xl:text-[3.35rem]">
               TRUST ME,
             </span>
 
-            <span className="relative -my-2 flex items-center justify-center sm:-my-3">
-              <span className="mx-mascot-blend relative block h-[272px] w-[272px] select-none sm:h-[336px] sm:w-[336px] xl:h-[364px] xl:w-[364px]">
+            <span className="relative -my-1.5 flex items-center justify-center sm:-my-3">
+              <span className="mx-mascot-blend relative block h-[clamp(152px,26dvh,228px)] w-[clamp(152px,26dvh,228px)] select-none sm:h-[336px] sm:w-[336px] xl:h-[364px] xl:w-[364px]">
                 <img
                   src={mascotHero}
                   alt="Trust me, I'll make you rich mascot sitting on a pile of money"
@@ -372,25 +380,25 @@ export function TopBlock({
               friendlyText="I'LL MAKE YOU RICH"
               evilText="YOU'LL MAKE ME RICH"
               progress={evilProgress}
-              className="text-2xl leading-[1.1] tracking-wider sm:text-5xl xl:text-[3.2rem]"
+              className="text-[1.35rem] leading-[1.08] tracking-wider sm:text-5xl sm:leading-[1.1] xl:text-[3.2rem]"
             />
           </h1>
 
-          <p className="font-mono-code relative mt-3 max-w-[580px] text-sm leading-relaxed tracking-[0.02em] text-emerald-100/85 sm:text-[15px]">
+          <p className="font-mono-code relative mt-2 max-w-[580px] text-xs leading-snug tracking-[0.02em] text-emerald-100/85 sm:mt-3 sm:text-[15px] sm:leading-relaxed">
             Design your negotiation strategy. Outsmart rival agents and survive the financial arena.
           </p>
 
-          <div className="relative mt-5">
+          <div className="relative mt-3 sm:mt-5">
             <button
               type="button"
               onClick={onOpenCreate}
-              className="mx-btn-primary px-10 py-3 text-sm tracking-wide shadow-[0_0_32px_rgba(34,197,94,0.3)] sm:text-[15px]"
+              className="mx-btn-primary px-8 py-2.5 text-xs tracking-wide shadow-[0_0_32px_rgba(34,197,94,0.3)] sm:px-10 sm:py-3 sm:text-[15px]"
             >
               + CREATE AGENT
             </button>
           </div>
 
-          <p className="font-mono-code relative mt-4 text-xs text-[var(--mx-text-muted)] sm:text-[13px]">
+          <p className="font-mono-code relative mt-2.5 text-[11px] text-[var(--mx-text-muted)] sm:mt-4 sm:text-[13px]">
             If you are new to this world, you should check{" "}
             <button
               type="button"
@@ -403,42 +411,38 @@ export function TopBlock({
           </p>
         </section>
 
-        {/* Right: Prominent Scheduler Card + Editorial Top-15 Scoreboard Rail */}
-        <div className="flex flex-col justify-between lg:border-l lg:border-white/[0.07] lg:pl-7">
-          <ArenaSchedulerCard
-            arenaInfo={arenaInfo}
-            onOpenRunningTournament={onOpenRunningTournament}
-          />
+        {/* Right Rail Row 2 (Desktop) / Below Hero (Mobile): Editorial Top-15 Scoreboard */}
+        <section
+          className="mt-6 flex flex-1 flex-col lg:col-start-2 lg:row-start-2 lg:mt-0 lg:border-l lg:border-white/[0.07] lg:pl-7"
+          aria-labelledby="top15-heading"
+        >
+          <div className="border-b border-emerald-400/20 pb-2.5 text-center">
+            <h2
+              id="top15-heading"
+              className="font-pixel text-lg tracking-wider text-emerald-300 sm:text-xl"
+            >
+              TOP 15 LEADERBOARD
+            </h2>
+          </div>
 
-          <section className="flex flex-1 flex-col" aria-labelledby="top15-heading">
-            <div className="border-b border-emerald-400/20 pb-2.5 text-center">
-              <h2
-                id="top15-heading"
-                className="font-pixel text-lg tracking-wider text-emerald-300 sm:text-xl"
-              >
-                TOP 15 LEADERBOARD
-              </h2>
+          {entries.length === 0 ? (
+            <div className="flex flex-1 items-center justify-center px-2 py-10 text-center font-mono-code text-xs text-[var(--mx-text-muted)]">
+              NO COMPLETED TOURNAMENTS YET — AWAITING FIRST ARENA MATCH
             </div>
+          ) : (
+            <div role="region" aria-labelledby="top15-heading" tabIndex={0} className="flex-1">
+              <VerticalLeaderboardTable
+                entries={entries}
+                windowSize={windowSize}
+                onSelectAgent={onSelectAgent}
+              />
+            </div>
+          )}
 
-            {entries.length === 0 ? (
-              <div className="flex flex-1 items-center justify-center px-2 py-10 text-center font-mono-code text-xs text-[var(--mx-text-muted)]">
-                NO COMPLETED TOURNAMENTS YET — AWAITING FIRST ARENA MATCH
-              </div>
-            ) : (
-              <div role="region" aria-labelledby="top15-heading" tabIndex={0} className="flex-1">
-                <VerticalLeaderboardTable
-                  entries={entries}
-                  windowSize={windowSize}
-                  onSelectAgent={onSelectAgent}
-                />
-              </div>
-            )}
-
-            <p className="mt-1.5 text-center font-mono-code text-[10px] text-[var(--mx-text-muted)]/75">
-              * Based on each agent&apos;s last {windowSize} matches.
-            </p>
-          </section>
-        </div>
+          <p className="mt-1.5 text-center font-mono-code text-[10px] text-[var(--mx-text-muted)]/75">
+            * Based on each agent&apos;s last {windowSize} matches.
+          </p>
+        </section>
       </div>
     </header>
   );
