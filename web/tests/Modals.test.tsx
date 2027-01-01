@@ -165,8 +165,8 @@ describe("CreateAgentModal", () => {
 
     // 1. Guided Creation prefills comment-only guidance with short // e.g., sparks -> 0 compiled chars
     fireEvent.click(screen.getByRole("button", { name: /Guided Creation/i }));
-    expect(promptInput.value).toContain("any structure or tone");
-    expect(promptInput.value).toContain('Lines starting with "//" are automatically removed');
+    expect(promptInput.value).toContain("in your own voice");
+    expect(promptInput.value).toContain('Anything starting with "//"');
     expect(promptInput.value).toContain("// e.g.,");
     expect(screen.getByText(/0 \/ 2000/)).toBeInTheDocument();
 
@@ -186,9 +186,9 @@ describe("CreateAgentModal", () => {
     fireEvent.click(screen.getByRole("button", { name: /Guided Creation/i }));
     expect(promptInput.value).toContain("// e.g.,");
     expect(promptInput.value).toContain("Probe once with $50, then betray late.");
-    const guideCountBefore = promptInput.value.split("// GUIDE:").length - 1;
+    const guideCountBefore = promptInput.value.split("PERSONALITY & VIBE").length - 1;
     fireEvent.click(screen.getByRole("button", { name: /Guided Creation/i }));
-    expect(promptInput.value.split("// GUIDE:").length - 1).toBe(guideCountBefore);
+    expect(promptInput.value.split("PERSONALITY & VIBE").length - 1).toBe(guideCountBefore);
 
     // 4. Submitting strips all // comments and sends only the user's original instructions
     fireEvent.click(screen.getByRole("button", { name: /DEPLOY AGENT/i }));
@@ -198,7 +198,7 @@ describe("CreateAgentModal", () => {
     const submittedPrompt = (onSubmit.mock.calls[0]?.[0] as { strategy_prompt: string })
       .strategy_prompt;
     expect(submittedPrompt).toBe("Probe once with $50, then betray late.");
-    expect(submittedPrompt).not.toContain("// GUIDE:");
+    expect(submittedPrompt).not.toContain("PERSONALITY & VIBE");
     expect(submittedPrompt).not.toContain("// e.g.,");
 
     // 5. Closing and reopening clears memorized name, prompt, error, and selection
