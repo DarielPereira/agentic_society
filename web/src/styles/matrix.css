@@ -461,3 +461,131 @@ progress.mx-progress::-moz-progress-bar {
     animation: none;
   }
 }
+
+/* Compact Hero-Like Arena Scheduler Micro-Animations (GPU transform/opacity only) */
+@keyframes mx-sched-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+@keyframes mx-sched-ping {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.72;
+  }
+  75%,
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+@keyframes mx-sched-coin-lr {
+  0% {
+    transform: translateX(0) translateY(0);
+    opacity: 0;
+  }
+  15%,
+  80% {
+    opacity: 1;
+  }
+  50% {
+    transform: translateX(12px) translateY(-3px);
+  }
+  100% {
+    transform: translateX(24px) translateY(0);
+    opacity: 0;
+  }
+}
+
+@keyframes mx-sched-coin-rl {
+  0% {
+    transform: translateX(0) translateY(0);
+    opacity: 0;
+  }
+  15%,
+  80% {
+    opacity: 1;
+  }
+  50% {
+    transform: translateX(-12px) translateY(3px);
+  }
+  100% {
+    transform: translateX(-24px) translateY(0);
+    opacity: 0;
+  }
+}
+
+@keyframes mx-sched-standby {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes mx-sched-zzz {
+  0% {
+    transform: translate(0, 4px) scale(0.82);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.85;
+  }
+  85% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate(4px, -9px) scale(1.06);
+    opacity: 0;
+  }
+}
+
+.mx-sched-bob {
+  animation: mx-sched-bob 3.4s ease-in-out infinite;
+}
+
+.mx-sched-ping {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mx-sched-ping 2.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.mx-sched-coin-lr {
+  animation: mx-sched-coin-lr 2.6s ease-in-out infinite;
+}
+
+.mx-sched-coin-rl {
+  animation: mx-sched-coin-rl 2.6s ease-in-out 1.3s infinite;
+}
+
+.mx-sched-standby {
+  animation: mx-sched-standby 2.8s ease-in-out infinite;
+}
+
+.mx-sched-zzz-1 {
+  animation: mx-sched-zzz 3.2s ease-out infinite;
+}
+
+.mx-sched-zzz-2 {
+  animation: mx-sched-zzz 3.2s ease-out 1.6s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mx-sched-bob,
+  .mx-sched-ping,
+  .mx-sched-coin-lr,
+  .mx-sched-coin-rl,
+  .mx-sched-standby,
+  .mx-sched-zzz-1,
+  .mx-sched-zzz-2 {
+    animation: none;
+  }
+}
