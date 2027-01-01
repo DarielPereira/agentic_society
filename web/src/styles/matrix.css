@@ -578,6 +578,26 @@ progress.mx-progress::-moz-progress-bar {
   animation: mx-sched-zzz 3.2s ease-out 1.6s infinite;
 }
 
+@keyframes mx-scroll-cue {
+  0%,
+  100% {
+    transform: translateY(-2px);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translateY(3px);
+    opacity: 1;
+  }
+}
+
+.mx-scroll-cue-1 {
+  animation: mx-scroll-cue 1.9s ease-in-out infinite;
+}
+
+.mx-scroll-cue-2 {
+  animation: mx-scroll-cue 1.9s ease-in-out 0.28s infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .mx-sched-bob,
   .mx-sched-ping,
@@ -585,7 +605,9 @@ progress.mx-progress::-moz-progress-bar {
   .mx-sched-coin-rl,
   .mx-sched-standby,
   .mx-sched-zzz-1,
-  .mx-sched-zzz-2 {
+  .mx-sched-zzz-2,
+  .mx-scroll-cue-1,
+  .mx-scroll-cue-2 {
     animation: none;
   }
 }
