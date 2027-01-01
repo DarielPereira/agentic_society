@@ -146,9 +146,13 @@ describe("TopBlock", () => {
     fireEvent.click(howItWorksButtons[1]!);
     expect(onOpenRules).toHaveBeenCalledTimes(2);
 
-    // Mascot & second title line start friendly, never overlap mid-scroll, and shift to evil red
+    // Mascot, top-bar Hero icon & second title line start friendly and shift to evil red in lockstep
     const evilOverlay = screen.getByTestId("mascot-evil-overlay");
+    const topbarFriendly = screen.getByTestId("topbar-mascot-friendly");
+    const topbarEvil = screen.getByTestId("topbar-mascot-evil");
     expect(evilOverlay).toHaveStyle({ opacity: "0" });
+    expect(topbarFriendly).toHaveStyle({ opacity: "1" });
+    expect(topbarEvil).toHaveStyle({ opacity: "0" });
     expect(friendlyPromise).toHaveStyle({ opacity: "1" });
     expect(evilPromise).toHaveStyle({ opacity: "0" });
     const rafSpy = vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
@@ -164,6 +168,8 @@ describe("TopBlock", () => {
     Object.defineProperty(window, "scrollY", { value: 180, configurable: true });
     fireEvent.scroll(window);
     expect(evilOverlay).toHaveStyle({ opacity: "1" });
+    expect(topbarFriendly).toHaveStyle({ opacity: "0" });
+    expect(topbarEvil).toHaveStyle({ opacity: "1" });
     expect(friendlyPromise).toHaveStyle({ opacity: "0" });
     expect(evilPromise).toHaveStyle({ opacity: "1" });
     rafSpy.mockRestore();
