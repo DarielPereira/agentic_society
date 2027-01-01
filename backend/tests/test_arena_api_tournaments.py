@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from agentic_society.arena.app import create_app
 from agentic_society.arena.config import ArenaConfig
+from agentic_society.arena.db import ArenaDatabase
 
 
 def _create_config_dir(tmp_path: Path) -> Path:
@@ -274,3 +275,56 @@ def test_tournaments_list_and_detail_expose_step_and_encounter_progress(tmp_path
         assert detail["total_encounters"] == 6
         assert detail["completed_steps"] == 12
         assert detail["total_steps"] == 12
+
+
+def test_failed_tournament_error_message_visible_only_to_developers(tmp_path: Path) -> None:
+    cfg = _build_config(tmp_path)
+    app = create_app(cfg)
+    raw_error = (
+        "Error code: 429 - {'error': {'message': 'Your project has exceeded its monthly "
+        "spending cap.', 'code': 'too_many_requests'}}"
+    )
+    with (
+        TestClient(app) as dev_client,
+        TestClient(app) as user_client,
+        TestClient(app) as anon_client,
+    ):
+        assert (
+            dev_client.post(
+                "/api/auth/login",
+                json={"username": "arena_dev", "password": "dev-password-123"},
+            ).status_code
+            == 200
+        )
+        assert (
+            user_client.post(
+                "/api/auth/register",
+                json={"username": "viewer_user", "password": "viewer-password-123"},
+            ).status_code
+            == 201
+        )
+
+        # Persist a failed tournament with sensitive upstream billing diagnostics
+        with ArenaDatabase(cfg.db_path).transaction() as conn:
+            conn.execute(
+                """
+                INSERT INTO tournaments (
+                    id, mode, status, seed, doubler_agent_id, config_json,
+                    started_at, completed_at, error_message
+                ) VALUES (?, ?, 'failed', 99, NULL, '{}', '2027-01-01T00:00:00Z',
+                          '2027-01-01T00:01:00Z', ?)
+                """,
+                ("trn_failed_429", cfg.scoring_mode, raw_error),
+            )
+
+        anon_detail = anon_client.get("/api/tournaments/trn_failed_429").json()
+        assert anon_detail["status"] == "failed"
+        assert anon_detail["error_message"] is None
+
+        user_detail = user_client.get("/api/tournaments/trn_failed_429").json()
+        assert user_detail["status"] == "failed"
+        assert user_detail["error_message"] is None
+
+        dev_detail = dev_client.get("/api/tournaments/trn_failed_429").json()
+        assert dev_detail["status"] == "failed"
+        assert dev_detail["error_message"] == raw_error
