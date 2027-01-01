@@ -543,6 +543,15 @@ describe("TournamentsTab", () => {
       completed_encounters: 12,
       total_steps: 180,
       completed_steps: 72,
+      participants: DETAIL.participants.map((p, idx) => ({
+        ...p,
+        final_balance: null,
+        final_rank: null,
+        eliminated: false,
+        total_sent: idx === 0 ? "120.00" : "50.00",
+        total_received: idx === 0 ? "240.00" : "45.00",
+        current_balance: idx === 0 ? "1120.00" : idx === 1 ? "995.00" : "550.00",
+      })),
     };
 
     render(
@@ -567,6 +576,12 @@ describe("TournamentsTab", () => {
     }
     expect(screen.getByText(/LIVE SIMULATION · 40%/i)).toBeInTheDocument();
     expect(screen.getByText(/STEPS 72\/180/i)).toBeInTheDocument();
+    // Public live scoreboard shows Current column header, provisional #1..#3 ranks, Sent/Received & live balances
+    expect(screen.getByRole("columnheader", { name: /^Current$/i })).toBeInTheDocument();
+    expect(screen.getByText("$1120.00")).toBeInTheDocument();
+    expect(screen.getByText("$120.00")).toBeInTheDocument();
+    expect(screen.getByText("$240.00")).toBeInTheDocument();
+    expect(screen.getByText("#1")).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getByText(/NO ENCOUNTERS RECORDED/i)).toBeInTheDocument();
     });

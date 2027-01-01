@@ -167,6 +167,7 @@ export interface TournamentParticipantSummary {
   owner_username: string | null;
   version_number: number;
   initial_balance: string;
+  current_balance?: string | null;
   final_balance: string | null;
   pre_elimination_balance?: string | null;
   total_sent?: string | null;

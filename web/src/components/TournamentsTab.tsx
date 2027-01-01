@@ -819,7 +819,7 @@ export function TournamentsTab({
                       Received
                     </th>
                     <th scope="col" className="px-2 text-center font-semibold">
-                      Final
+                      {selectedTournament.status === "running" ? "Current" : "Final"}
                     </th>
                     <th scope="col" className="hidden px-2 text-center font-semibold md:table-cell">
                       <span className="sr-only">Agent card</span>
@@ -827,7 +827,7 @@ export function TournamentsTab({
                   </tr>
                 </thead>
                 <tbody>
-                  {participants.map((p) => {
+                  {participants.map((p, idx) => {
                     const isActivePov = effectivePov === p.agent_id;
                     const agentColor = colorByAgentId.get(p.agent_id) ?? "#4ade80";
                     return (
@@ -848,7 +848,11 @@ export function TournamentsTab({
                           className="px-2 text-center align-middle font-bold whitespace-nowrap"
                           style={{ color: agentColor }}
                         >
-                          {p.final_rank ? `#${p.final_rank}` : "—"}
+                          {p.final_rank
+                            ? `#${p.final_rank}`
+                            : selectedTournament.status === "running"
+                              ? `#${idx + 1}`
+                              : "—"}
                         </td>
                         <th scope="row" className="px-2 text-center align-middle font-normal">
                           <button
@@ -940,6 +944,8 @@ export function TournamentsTab({
                             </span>
                           ) : p.final_balance ? (
                             `$${p.final_balance}`
+                          ) : selectedTournament.status === "running" && p.current_balance ? (
+                            `$${p.current_balance}`
                           ) : (
                             "—"
                           )}

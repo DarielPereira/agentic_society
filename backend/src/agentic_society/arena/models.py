@@ -264,6 +264,7 @@ class TournamentParticipantSummary(BaseModel):
     owner_username: str | None
     version_number: int
     initial_balance: str
+    current_balance: str | None = None
     final_balance: str | None
     pre_elimination_balance: str | None = None
     total_sent: str | None = None
