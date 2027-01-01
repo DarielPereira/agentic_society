@@ -354,5 +354,7 @@ describe("TopBlock", () => {
     expect(winHeader).toHaveClass("hidden", "sm:table-cell");
     expect(gpHeader).toHaveClass("hidden", "sm:table-cell");
     expect(balHeader).not.toHaveClass("hidden");
+    expect(screen.getByText("Average Balance*")).toHaveClass("sm:hidden");
+    expect(screen.getByText("Avg Bal*")).toHaveClass("hidden", "sm:inline");
   });
 });
