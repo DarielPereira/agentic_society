@@ -3,7 +3,6 @@ import type { IconInfo, UserPublic } from "../api/types";
 import {
   STRATEGY_TEMPLATES,
   compileStrategyPrompt,
-  hasStrategyComments,
 } from "../lib/strategyTemplates";
 import { AgentIcon } from "./AgentIcon";
 import { MatrixDialog } from "./MatrixDialog";
@@ -63,7 +62,7 @@ export function CreateAgentModal({
     setSelectedTemplateId(templateId);
     setError(null);
     if (templateId === "empty_canvas") {
-      setPrompt("");
+      setPrompt(content);
       return;
     }
     const existingCompiled = compileStrategyPrompt(prompt);
@@ -71,8 +70,8 @@ export function CreateAgentModal({
       setPrompt(content);
       return;
     }
-    if (!hasStrategyComments(prompt)) {
-      setPrompt(`${content}\n${prompt.trim()}`);
+    if (!prompt.includes("1. PERSONALITY & VIBE")) {
+      setPrompt(`${content}\n${existingCompiled}`);
     }
   }
 
