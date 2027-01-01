@@ -8,9 +8,12 @@ export interface StrategyTemplate {
   content: string;
 }
 
+const COMMENT_HINT_LINE =
+  '// Anything starting with "//" is just a hint for you and is automatically stripped before your agent sees it.';
+
 const TEMPLATE_HEADER = [
   "// Write your strategy in your own voice — formal, playful, ruthless, or totally experimental.",
-  '// Anything starting with "//" is just a hint for you and is automatically stripped before your agent sees it.',
+  COMMENT_HINT_LINE,
 ].join("\n");
 
 export function compileStrategyPrompt(rawPrompt: string): string {
@@ -65,6 +68,8 @@ export const STRATEGY_TEMPLATES: readonly StrategyTemplate[] = [
       '// e.g., "Reveal your power openly to loyal allies so everyone rushes to trade with you first."',
       '// e.g., "Hide in plain sight as a quiet observer, then strike private deals with the wealthiest players."',
       "",
+      COMMENT_HINT_LINE,
+      "",
     ].join("\n"),
   },
   {
@@ -75,6 +80,6 @@ export const STRATEGY_TEMPLATES: readonly StrategyTemplate[] = [
     accentClass: "text-cyan-300",
     activeClass:
       "bg-cyan-500/14 ring-cyan-400/60 shadow-[0_0_16px_rgba(34,211,238,0.16)]",
-    content: "",
+    content: `${COMMENT_HINT_LINE}\n\n`,
   },
 ];
