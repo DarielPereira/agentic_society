@@ -1,6 +1,6 @@
 # Spec 026: Create Agent Modal — Guided Creation & Empty Canvas Only
 
-- **Status**: Approved
+- **Status**: In Progress
 - **Branch**: `feat/026-guided-agent-creation-templates`
 - **Owner**: DarielPereira
 
