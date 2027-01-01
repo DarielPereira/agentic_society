@@ -1,4 +1,4 @@
-# Fly.io production deployment config for "Trust me, I'll make you rich"
+# Fly.io production deployment config for "Trust Me"
 # Customize `app` to your globally unique Fly.io app name before first deploy.
 # IMPORTANT: Always deploy with `fly deploy --ha=false` so strictly 1 machine runs
 # against the SQLite volume + in-process ArenaScheduler (see docs/deployment-flyio.md).

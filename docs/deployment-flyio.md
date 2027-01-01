@@ -1,12 +1,12 @@
 # Deploying to Fly.io (Production Runbook)
 
-This guide deploys **Trust me, I'll make you rich** as a single always-on container serving the React SPA, FastAPI backend, in-process hourly `ArenaScheduler`, and SQLite WAL database on a persistent Fly Volume.
+This guide deploys **Trust Me** as a single always-on container serving the React SPA, FastAPI backend, in-process daily `ArenaScheduler`, and SQLite WAL database on a persistent Fly Volume.
 
 ## Architecture & Cost Snapshot
 
 | Resource | Spec | Est. Gross / mo | Notes |
 | :--- | :--- | ---: | :--- |
-| Compute VM | `1 × shared-cpu-1x` (`512mb` RAM, `fra`) | ~$3.19 | Always-on (`auto_stop_machines = "off"`) so hourly tournaments run reliably |
+| Compute VM | `1 × shared-cpu-1x` (`512mb` RAM, `fra`) | ~$3.19 | Always-on (`auto_stop_machines = "off"`) so scheduled daily tournaments run reliably |
 | Persistent Volume | `3gb` ext4 mounted at `/data` | ~$0.45 | Automatic daily snapshots retained for **5 days** (`snapshot_retention = 5`) |
 | Shared IPv4 + IPv6 | Included | $0.00 | **Do not** allocate a dedicated IPv4 (`$2/mo`) |
 | Outbound Bandwidth | First 100 GB free in EU | ~$0.00 | Hashed `/assets/*` cached `immutable` for 1 year; hero WebP ~59 KB total |
@@ -104,7 +104,7 @@ fly volumes list
    ```
    Verify:
    - HTTP `200` with `{"status":"ok"}` (check `GET /api/arena/info` to inspect `scoring_mode`, `llm_provider`/`llm_model`, and live `scheduler` status).
-   - Security headers present: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`.
+   - Security headers present: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, `Content-Security-Policy`, and `Strict-Transport-Security: max-age=31536000; includeSubDomains`.
 2. Confirm API docs are hidden in production (`ARENA_ENABLE_DOCS=false`) using `GET` (`-i`, not `-I` which sends `HEAD`):
    ```bash
    curl -i https://<your-app-name>.fly.dev/docs
