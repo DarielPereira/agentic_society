@@ -51,6 +51,80 @@ function rankAccent(rank: number): string {
   return "text-[var(--mx-text-muted)]";
 }
 
+function HeroBrandIcon({ evilProgress }: { evilProgress: number }) {
+  const friendlyOpacity = 1 - evilProgress;
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 32 32"
+      className="h-6 w-6"
+      fill="none"
+    >
+      {/* Antenna stem */}
+      <line x1="16" y1="7.5" x2="16" y2="4" stroke="#94a3b8" strokeWidth="1.5" />
+
+      {/* Friendly cyan antenna & ear pods */}
+      <g style={{ opacity: friendlyOpacity }}>
+        <circle cx="16" cy="3.6" r="2.2" fill="#22d3ee" />
+        <circle cx="15.3" cy="3" r="0.7" fill="#ecfeff" />
+        <rect x="2.6" y="13.2" width="2.8" height="6.8" rx="1.4" fill="#22d3ee" />
+        <rect x="26.6" y="13.2" width="2.8" height="6.8" rx="1.4" fill="#22d3ee" />
+      </g>
+
+      {/* Evil crimson antenna & ear pods */}
+      <g style={{ opacity: evilProgress }}>
+        <circle cx="16" cy="3.6" r="2.2" fill="#ef4444" />
+        <circle cx="15.3" cy="3" r="0.7" fill="#fecaca" />
+        <rect x="2.6" y="13.2" width="2.8" height="6.8" rx="1.4" fill="#ef4444" />
+        <rect x="26.6" y="13.2" width="2.8" height="6.8" rx="1.4" fill="#ef4444" />
+      </g>
+
+      {/* Signature white rounded Hero helmet */}
+      <rect
+        x="5"
+        y="7.5"
+        width="22"
+        height="17.5"
+        rx="6.2"
+        fill="#eef7f2"
+        stroke="#cbd5e1"
+        strokeWidth="1"
+      />
+
+      {/* Dark curved visor */}
+      <rect x="7.6" y="10.2" width="16.8" height="12" rx="4" fill="#08110d" />
+
+      {/* Friendly Hero face: glowing emerald rounded eyes + warm smile */}
+      <g data-testid="topbar-mascot-friendly" style={{ opacity: friendlyOpacity }}>
+        <rect x="10.6" y="13.2" width="3.2" height="4.2" rx="1.6" fill="#4ade80" />
+        <rect x="18.2" y="13.2" width="3.2" height="4.2" rx="1.6" fill="#4ade80" />
+        <path
+          d="M13.5 19c1.3 1.2 3.7 1.2 5 0"
+          stroke="#4ade80"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+        />
+      </g>
+
+      {/* Evil Hero face: glowing crimson angled eyes + sinister smirk */}
+      <g data-testid="topbar-mascot-evil" style={{ opacity: evilProgress }}>
+        <path d="M10.2 13.6 L14.6 15.5 L10.8 17.1 Z" fill="#f87171" />
+        <path d="M21.8 13.6 L17.4 15.5 L21.2 17.1 Z" fill="#f87171" />
+        <path
+          d="M12.6 19.6 Q16 17.8 19.4 19.6"
+          stroke="#f87171"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+        />
+      </g>
+
+      {/* Signature green scarf */}
+      <rect x="8.8" y="24.8" width="14.4" height="3.6" rx="1.8" fill="#22c55e" />
+      <path d="M9.6 27.6 L6.2 30.2 L9 30.8 L11.8 28.2 Z" fill="#16a34a" />
+    </svg>
+  );
+}
+
 function ColumnHeaderTip({
   label,
   tip,
@@ -258,10 +332,20 @@ export function TopBlock({
             onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
             className="flex shrink-0 items-center gap-2 text-left transition-opacity hover:opacity-90 sm:gap-2.5"
           >
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-emerald-500/10 ring-1 ring-emerald-400/30">
-              <AgentIcon iconId="prism_eye" size={20} />
+            <div
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md ring-1 transition-colors duration-150 ${
+                evilProgress >= 0.5
+                  ? "bg-red-500/12 ring-red-400/45 shadow-[0_0_12px_rgba(248,113,113,0.25)]"
+                  : "bg-emerald-500/10 ring-emerald-400/30"
+              }`}
+            >
+              <HeroBrandIcon evilProgress={evilProgress} />
             </div>
-            <span className="font-pixel text-[11px] tracking-wider text-emerald-300/90 sm:text-xs">
+            <span
+              className={`font-pixel text-[11px] tracking-wider transition-colors duration-150 sm:text-xs ${
+                evilProgress >= 0.5 ? "text-red-300/95" : "text-emerald-300/90"
+              }`}
+            >
               TRUST ME
             </span>
           </button>

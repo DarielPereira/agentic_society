@@ -767,4 +767,80 @@ describe("TournamentsTab", () => {
       expect(screen.getByTestId("pov-analysis-panel")).toBeInTheDocument();
     });
   });
+
+  it("shows failed tournament error diagnostics only to logged-in developers", async () => {
+    vi.spyOn(arenaApi, "getTournamentPov").mockResolvedValue(POV_REPLAY);
+    const failedDetail: TournamentDetail = {
+      ...DETAIL,
+      id: "trn_failed_429",
+      status: "failed",
+      error_message:
+        "Error code: 429 - Your project has exceeded its monthly spending cap.",
+    };
+    const regularUser: UserPublic = {
+      id: "u_reg",
+      username: "player1",
+      is_developer: false,
+      active_agent_count: 1,
+      max_active_agents: 3,
+    };
+    const devUser: UserPublic = {
+      id: "u_dev",
+      username: "admin",
+      is_developer: true,
+      active_agent_count: 0,
+      max_active_agents: 3,
+    };
+
+    const { rerender } = render(
+      <TournamentsTab
+        tournaments={TOURNAMENTS}
+        selectedTournamentId="trn_failed_429"
+        selectedTournament={failedDetail}
+        loadingDetail={false}
+        selectedPovId="agt_1"
+        user={null}
+        onSelectTournament={vi.fn()}
+        onSelectPov={vi.fn()}
+        onSelectAgent={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText(/TOURNAMENT FAILED \/\//i)).not.toBeInTheDocument();
+
+    rerender(
+      <TournamentsTab
+        tournaments={TOURNAMENTS}
+        selectedTournamentId="trn_failed_429"
+        selectedTournament={failedDetail}
+        loadingDetail={false}
+        selectedPovId="agt_1"
+        user={regularUser}
+        onSelectTournament={vi.fn()}
+        onSelectPov={vi.fn()}
+        onSelectAgent={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText(/TOURNAMENT FAILED \/\//i)).not.toBeInTheDocument();
+
+    rerender(
+      <TournamentsTab
+        tournaments={TOURNAMENTS}
+        selectedTournamentId="trn_failed_429"
+        selectedTournament={failedDetail}
+        loadingDetail={false}
+        selectedPovId="agt_1"
+        user={devUser}
+        onSelectTournament={vi.fn()}
+        onSelectPov={vi.fn()}
+        onSelectAgent={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByText(/TOURNAMENT FAILED \/\/ Error code: 429/i),
+    ).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(screen.getByTestId("pov-analysis-panel")).toBeInTheDocument();
+    });
+  });
 });
