@@ -331,7 +331,7 @@ export function TopBlock({
         </div>
 
         {/* Left (Desktop) / Main Above-the-Fold Block (Mobile): Grand Hero Showcase */}
-        <section className="relative flex min-w-0 flex-col items-center justify-center overflow-x-clip px-2 py-1 text-center sm:px-8 sm:py-3 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+        <section className="relative flex min-h-[calc(100dvh-140px)] min-w-0 flex-col items-center justify-center overflow-x-clip px-2 py-2 text-center sm:min-h-0 sm:px-8 sm:py-3 lg:col-start-1 lg:row-span-2 lg:row-start-1">
           <div
             aria-hidden="true"
             className="mx-hero-aura pointer-events-none absolute inset-0 mx-auto max-w-[700px] transition-opacity duration-150"
@@ -347,12 +347,12 @@ export function TopBlock({
             aria-label="Trust me, I'll make you rich"
             className="relative flex flex-col items-center"
           >
-            <span className="font-pixel mx-brand-glow block bg-gradient-to-b from-white via-emerald-50 to-emerald-300/90 bg-clip-text text-[1.65rem] leading-[1.06] tracking-wider text-transparent sm:text-5xl sm:leading-[1.08] xl:text-[3.35rem]">
+            <span className="font-pixel mx-brand-glow block bg-gradient-to-b from-white via-emerald-50 to-emerald-300/90 bg-clip-text text-[2rem] leading-[1.06] tracking-wider text-transparent sm:text-5xl sm:leading-[1.08] xl:text-[3.35rem]">
               TRUST ME,
             </span>
 
-            <span className="relative -my-1.5 flex items-center justify-center sm:-my-3">
-              <span className="mx-mascot-blend relative block h-[clamp(152px,26dvh,228px)] w-[clamp(152px,26dvh,228px)] select-none sm:h-[336px] sm:w-[336px] xl:h-[364px] xl:w-[364px]">
+            <span className="relative -my-2 flex items-center justify-center sm:-my-3">
+              <span className="mx-mascot-blend relative block h-[clamp(210px,34dvh,296px)] w-[clamp(210px,34dvh,296px)] select-none sm:h-[336px] sm:w-[336px] xl:h-[364px] xl:w-[364px]">
                 <img
                   src={mascotHero}
                   alt="Trust me, I'll make you rich mascot sitting on a pile of money"
@@ -380,25 +380,25 @@ export function TopBlock({
               friendlyText="I'LL MAKE YOU RICH"
               evilText="YOU'LL MAKE ME RICH"
               progress={evilProgress}
-              className="text-[1.35rem] leading-[1.08] tracking-wider sm:text-5xl sm:leading-[1.1] xl:text-[3.2rem]"
+              className="text-[1.6rem] leading-[1.08] tracking-wider sm:text-5xl sm:leading-[1.1] xl:text-[3.2rem]"
             />
           </h1>
 
-          <p className="font-mono-code relative mt-2 max-w-[580px] text-xs leading-snug tracking-[0.02em] text-emerald-100/85 sm:mt-3 sm:text-[15px] sm:leading-relaxed">
+          <p className="font-mono-code relative mt-3 max-w-[580px] text-sm leading-relaxed tracking-[0.02em] text-emerald-100/85 sm:text-[15px]">
             Design your negotiation strategy. Outsmart rival agents and survive the financial arena.
           </p>
 
-          <div className="relative mt-3 sm:mt-5">
+          <div className="relative mt-4 sm:mt-5">
             <button
               type="button"
               onClick={onOpenCreate}
-              className="mx-btn-primary px-8 py-2.5 text-xs tracking-wide shadow-[0_0_32px_rgba(34,197,94,0.3)] sm:px-10 sm:py-3 sm:text-[15px]"
+              className="mx-btn-primary px-10 py-3 text-sm tracking-wide shadow-[0_0_32px_rgba(34,197,94,0.3)] sm:text-[15px]"
             >
               + CREATE AGENT
             </button>
           </div>
 
-          <p className="font-mono-code relative mt-2.5 text-[11px] text-[var(--mx-text-muted)] sm:mt-4 sm:text-[13px]">
+          <p className="font-mono-code relative mt-3.5 text-xs text-[var(--mx-text-muted)] sm:mt-4 sm:text-[13px]">
             If you are new to this world, you should check{" "}
             <button
               type="button"
