@@ -73,13 +73,19 @@ def test_dev_scheduler_controls_and_full_tournament_replay_flow(tmp_path: Path) 
         assert user_client.post("/api/dev/scheduler/resume").status_code == 403
         assert user_client.post("/api/dev/scheduler/trigger", json={}).status_code == 403
 
-        # Dev can pause & resume scheduler and see live status in /api/arena/info
+        # Dev can pause & resume scheduler; pause_reason is redacted from non-dev /api/arena/info
         paused = dev_client.post("/api/dev/scheduler/pause", json={"reason": "Testing pause"})
         assert paused.status_code == 200
         assert paused.json()["paused"] is True
-        info = anon_client.get("/api/arena/info").json()
-        assert info["scheduler"]["paused"] is True
-        assert info["scheduler"]["pause_reason"] == "Testing pause"
+        anon_info = anon_client.get("/api/arena/info").json()
+        assert anon_info["scheduler"]["paused"] is True
+        assert anon_info["scheduler"]["pause_reason"] is None
+        user_info = user_client.get("/api/arena/info").json()
+        assert user_info["scheduler"]["paused"] is True
+        assert user_info["scheduler"]["pause_reason"] is None
+        dev_info = dev_client.get("/api/arena/info").json()
+        assert dev_info["scheduler"]["paused"] is True
+        assert dev_info["scheduler"]["pause_reason"] == "Testing pause"
 
         resumed = dev_client.post("/api/dev/scheduler/resume")
         assert resumed.status_code == 200

@@ -132,12 +132,33 @@ def create_app(config: ArenaConfig | None = None) -> FastAPI:
     app.state.replay = replay
     app.state.scheduler = scheduler
 
+    _csp_policy = (
+        "default-src 'self'; "
+        "script-src 'self'; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src 'self' https://fonts.gstatic.com; "
+        "img-src 'self' data:; "
+        "connect-src 'self'; "
+        "object-src 'none'; "
+        "base-uri 'self'; "
+        "frame-ancestors 'none'; "
+        "form-action 'self'"
+    )
+
     @app.middleware("http")
     async def add_security_and_cache_headers(request: Request, call_next):
         response = await call_next(request)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault(
+            "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
+        )
+        response.headers.setdefault("Content-Security-Policy", _csp_policy)
+        if cfg.cookie_secure:
+            response.headers.setdefault(
+                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+            )
         if request.url.path.startswith("/assets/") and response.status_code == 200:
             response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         return response
@@ -192,8 +213,12 @@ def create_app(config: ArenaConfig | None = None) -> FastAPI:
         return {"status": "ok"}
 
     @app.get("/api/arena/info", response_model=ArenaInfoResponse)
-    def arena_info() -> ArenaInfoResponse:
-        return service.get_arena_info(scheduler=scheduler.get_status())
+    def arena_info(request: Request) -> ArenaInfoResponse:
+        viewer = get_current_user(request)
+        status = scheduler.get_status()
+        if viewer is None or not viewer.is_developer:
+            status = status.model_copy(update={"pause_reason": None})
+        return service.get_arena_info(scheduler=status)
 
     @app.get("/api/arena/prompt-preview", response_model=AgentPromptPreviewResponse)
     def arena_prompt_preview() -> AgentPromptPreviewResponse:

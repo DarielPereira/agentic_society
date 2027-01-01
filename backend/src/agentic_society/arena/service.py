@@ -524,6 +524,8 @@ class ArenaService:
                 )
 
             next_version = int(row["current_version_number"]) + 1
+            if next_version > 50:
+                raise ConflictError("Agent has reached the maximum of 50 saved versions.")
             version_id = f"{agent_id}_v{next_version}"
             conn.execute(
                 """
