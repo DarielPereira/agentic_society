@@ -240,49 +240,66 @@ describe("TopBlock", () => {
     expect(onOpenRunningTournament).toHaveBeenCalledWith("trn_live_99");
   });
 
-  it("formats daily schedule and multi-hour countdown cleanly", () => {
-    const futureIso = new Date(Date.now() + (18 * 60 + 30) * 60_000).toISOString();
-    const dailyInfo: ArenaInfoResponse = {
-      ...SAMPLE_INFO,
-      scheduler: {
-        ...SAMPLE_INFO.scheduler!,
-        interval_minutes: 1440,
-        next_run_at: futureIso,
-      },
-    };
+  it("renders ArenaSchedulerCard above Top-15 Leaderboard with countdown and daily fallback", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
+      const futureIso = new Date(Date.now() + (18 * 60 + 30) * 60_000).toISOString();
+      const dailyInfo: ArenaInfoResponse = {
+        ...SAMPLE_INFO,
+        scheduler: {
+          ...SAMPLE_INFO.scheduler!,
+          interval_minutes: 1440,
+          next_run_at: futureIso,
+        },
+      };
 
-    const { rerender } = render(
-      <TopBlock
-        arenaInfo={dailyInfo}
-        leaderboard={SAMPLE_LEADERBOARD}
-        user={null}
-        onSelectAgent={vi.fn()}
-        onOpenRules={vi.fn()}
-        onOpenCreate={vi.fn()}
-        onOpenAuth={vi.fn()}
-        onOpenDev={vi.fn()}
-        onLogout={vi.fn()}
-      />,
-    );
-    expect(screen.getByText(/NEXT TOURNAMENT IN ~18H 30M/i)).toBeInTheDocument();
+      const { rerender } = render(
+        <TopBlock
+          arenaInfo={dailyInfo}
+          leaderboard={SAMPLE_LEADERBOARD}
+          user={null}
+          onSelectAgent={vi.fn()}
+          onOpenRules={vi.fn()}
+          onOpenCreate={vi.fn()}
+          onOpenAuth={vi.fn()}
+          onOpenDev={vi.fn()}
+          onLogout={vi.fn()}
+        />,
+      );
 
-    rerender(
-      <TopBlock
-        arenaInfo={{
-          ...dailyInfo,
-          scheduler: { ...dailyInfo.scheduler!, next_run_at: null },
-        }}
-        leaderboard={SAMPLE_LEADERBOARD}
-        user={null}
-        onSelectAgent={vi.fn()}
-        onOpenRules={vi.fn()}
-        onOpenCreate={vi.fn()}
-        onOpenAuth={vi.fn()}
-        onOpenDev={vi.fn()}
-        onLogout={vi.fn()}
-      />,
-    );
-    expect(screen.getByText(/NEXT TOURNAMENT SCHEDULED DAILY/i)).toBeInTheDocument();
+      const schedulerCard = screen.getByTestId("arena-scheduler-card");
+      const leaderboardHeading = screen.getByRole("heading", { name: /TOP 15 LEADERBOARD/i });
+      // ArenaSchedulerCard sits strictly above TOP 15 LEADERBOARD in DOM order
+      expect(
+        schedulerCard.compareDocumentPosition(leaderboardHeading) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+
+      expect(screen.getByText(/NEXT TOURNAMENT STARTING IN/i)).toBeInTheDocument();
+      expect(screen.getByTestId("scheduler-countdown")).toHaveTextContent("18:30:00");
+      expect(screen.getByTestId("scheduler-scene-waiting")).toBeInTheDocument();
+
+      rerender(
+        <TopBlock
+          arenaInfo={{
+            ...dailyInfo,
+            scheduler: { ...dailyInfo.scheduler!, next_run_at: null },
+          }}
+          leaderboard={SAMPLE_LEADERBOARD}
+          user={null}
+          onSelectAgent={vi.fn()}
+          onOpenRules={vi.fn()}
+          onOpenCreate={vi.fn()}
+          onOpenAuth={vi.fn()}
+          onOpenDev={vi.fn()}
+          onLogout={vi.fn()}
+        />,
+      );
+      expect(screen.getByTestId("scheduler-countdown")).toHaveTextContent(/SCHEDULED DAILY/i);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("simplifies top bar and leaderboard columns on mobile while keeping desktop intact", () => {

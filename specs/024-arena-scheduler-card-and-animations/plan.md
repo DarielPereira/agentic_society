@@ -73,7 +73,7 @@ All checks run offline via `npm --prefix web run check && npm --prefix web run b
 ## 4. Atomic Task Breakdown
 
 - [x] **T1**: Add lightweight GPU scheduler micro-animation keyframes (`matrix.css`, respecting `prefers-reduced-motion`) and build `ArenaSchedulerCard.tsx` (`waiting` / `live` / `paused` states, live 1s `HH:MM:SS` countdown, 3 Hero-like SVG scenes, desktop-only clickable `?` help popover) with full TDD suite in `web/tests/ArenaSchedulerCard.test.tsx`.
-- [ ] **T2**: Integrate `ArenaSchedulerCard` directly above `TOP 15 LEADERBOARD` in `TopBlock.tsx` (removing the old bottom scheduler row), update `web/tests/TopBlock.test.tsx`, and run full CI-parity `web` + `backend` validation.
+- [x] **T2**: Integrate `ArenaSchedulerCard` directly above `TOP 15 LEADERBOARD` in `TopBlock.tsx` (removing the old bottom scheduler row), update `web/tests/TopBlock.test.tsx`, and run full CI-parity `web` + `backend` validation.
 
 ## 5. Recommended MCP Servers (Optional)
 

@@ -4,13 +4,12 @@ import type {
   ArenaInfoResponse,
   LeaderboardEntry,
   LeaderboardResponse,
-  SchedulerStatus,
   UserPublic,
 } from "../api/types";
 import mascotHeroEvil from "../assets/mascot-hero-evil.webp";
 import mascotHero from "../assets/mascot-hero.webp";
 import { AgentIcon } from "./AgentIcon";
-import { LiveTournamentProgress } from "./LiveTournamentProgress";
+import { ArenaSchedulerCard } from "./ArenaSchedulerCard";
 import { PixelMorphHeadline } from "./PixelMorphHeadline";
 
 interface TopBlockProps {
@@ -50,56 +49,6 @@ function rankAccent(rank: number): string {
   if (rank === 2) return "text-cyan-300";
   if (rank === 3) return "text-emerald-300";
   return "text-[var(--mx-text-muted)]";
-}
-
-function formatSchedulerPulse(scheduler: SchedulerStatus | null | undefined): {
-  label: string;
-  dotClass: string;
-} {
-  if (!scheduler) {
-    return { label: "ARENA ONLINE", dotClass: "bg-emerald-400" };
-  }
-  if (scheduler.running_tournament_id) {
-    return {
-      label: "LIVE TOURNAMENT IN PROGRESS",
-      dotClass: "bg-emerald-400 animate-pulse",
-    };
-  }
-  if (scheduler.paused) {
-    return { label: "TOURNAMENT SCHEDULER PAUSED", dotClass: "bg-amber-400" };
-  }
-  if (!scheduler.enabled) {
-    return { label: "MANUAL TOURNAMENT SCHEDULE", dotClass: "bg-cyan-400" };
-  }
-  if (scheduler.next_run_at) {
-    const ms = new Date(scheduler.next_run_at).getTime() - Date.now();
-    if (Number.isFinite(ms) && ms > 0) {
-      const mins = Math.max(1, Math.ceil(ms / 60_000));
-      if (mins >= 60) {
-        const hrs = Math.floor(mins / 60);
-        const rem = mins % 60;
-        const duration = rem > 0 ? `${hrs}H ${rem}M` : `${hrs}H`;
-        return { label: `NEXT TOURNAMENT IN ~${duration}`, dotClass: "bg-emerald-400" };
-      }
-      return { label: `NEXT TOURNAMENT IN ~${mins}M`, dotClass: "bg-emerald-400" };
-    }
-  }
-  if (scheduler.interval_minutes === 1440) {
-    return {
-      label: "NEXT TOURNAMENT SCHEDULED DAILY",
-      dotClass: "bg-emerald-400",
-    };
-  }
-  if (scheduler.interval_minutes >= 60 && scheduler.interval_minutes % 60 === 0) {
-    return {
-      label: `NEXT TOURNAMENT SCHEDULED EVERY ${scheduler.interval_minutes / 60}H`,
-      dotClass: "bg-emerald-400",
-    };
-  }
-  return {
-    label: `NEXT TOURNAMENT SCHEDULED EVERY ${scheduler.interval_minutes}M`,
-    dotClass: "bg-emerald-400",
-  };
 }
 
 function ColumnHeaderTip({
@@ -263,9 +212,6 @@ export function TopBlock({
   onOpenDev,
   onLogout,
 }: TopBlockProps) {
-  const pulse = formatSchedulerPulse(arenaInfo?.scheduler);
-  const runningTournamentId = arenaInfo?.scheduler?.running_tournament_id ?? null;
-  const runningProgress = arenaInfo?.scheduler?.running_progress ?? null;
   const entries = (leaderboard?.entries ?? []).slice(0, 15);
   const windowSize = leaderboard?.window_size ?? arenaInfo?.leaderboard_window ?? 10;
   const [evilProgress, setEvilProgress] = useState(0);
@@ -457,8 +403,13 @@ export function TopBlock({
           </p>
         </section>
 
-        {/* Right: Borderless Editorial Top-15 Scoreboard Rail + Unboxed Live Schedule Line */}
+        {/* Right: Prominent Scheduler Card + Editorial Top-15 Scoreboard Rail */}
         <div className="flex flex-col justify-between lg:border-l lg:border-white/[0.07] lg:pl-7">
+          <ArenaSchedulerCard
+            arenaInfo={arenaInfo}
+            onOpenRunningTournament={onOpenRunningTournament}
+          />
+
           <section className="flex flex-1 flex-col" aria-labelledby="top15-heading">
             <div className="border-b border-emerald-400/20 pb-2.5 text-center">
               <h2
@@ -487,27 +438,6 @@ export function TopBlock({
               * Based on each agent&apos;s last {windowSize} matches.
             </p>
           </section>
-
-          <div className="mt-2 flex items-center justify-center border-t border-white/[0.07] pt-2.5 font-mono-code text-xs">
-            {runningTournamentId ? (
-              <LiveTournamentProgress
-                progress={runningProgress}
-                variant="banner"
-                onClick={
-                  onOpenRunningTournament
-                    ? () => onOpenRunningTournament(runningTournamentId)
-                    : undefined
-                }
-              />
-            ) : (
-              <p className="inline-flex items-center gap-2 font-semibold tracking-wide text-emerald-300 drop-shadow-[0_0_10px_rgba(74,222,128,0.4)]">
-                <span
-                  className={`inline-block h-2 w-2 rounded-full shadow-[0_0_8px_currentColor] ${pulse.dotClass}`}
-                />
-                {pulse.label}
-              </p>
-            )}
-          </div>
         </div>
       </div>
     </header>
