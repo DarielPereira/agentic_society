@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import type {
   AgentTier,
   ArenaInfoResponse,
@@ -130,7 +130,7 @@ function ColumnHeaderTip({
   tip,
   align = "left",
 }: {
-  label: string;
+  label: ReactNode;
   tip: string;
   align?: "left" | "right";
 }) {
@@ -179,7 +179,12 @@ function VerticalLeaderboardTable({
             </th>
             <th scope="col" className="px-2 text-right align-middle font-medium">
               <ColumnHeaderTip
-                label="Avg Bal*"
+                label={
+                  <>
+                    <span className="whitespace-nowrap sm:hidden">Average Balance*</span>
+                    <span className="hidden sm:inline">Avg Bal*</span>
+                  </>
+                }
                 tip={`Average final balance (last ${windowSize} matches)`}
                 align="right"
               />

@@ -60,8 +60,19 @@ export function CreateAgentModal({
 
   function applyTemplate(templateId: string, content: string) {
     setSelectedTemplateId(templateId);
-    setPrompt(content);
     setError(null);
+    if (templateId === "empty_canvas") {
+      setPrompt(content);
+      return;
+    }
+    const existingCompiled = compileStrategyPrompt(prompt);
+    if (existingCompiled.length === 0) {
+      setPrompt(content);
+      return;
+    }
+    if (!prompt.includes("1. PERSONALITY & VIBE")) {
+      setPrompt(`${content}\n${existingCompiled}`);
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -148,14 +159,11 @@ export function CreateAgentModal({
           </div>
         </fieldset>
 
-        {/* Stylish Strategy Template Picker */}
+        {/* Strategy Starting Mode Picker: Guided Creation (left) & Empty Canvas (right) */}
         <div className="space-y-2 pt-2">
           <div className="relative flex flex-col items-center justify-center text-center">
             <span className="font-mono-code text-xs font-semibold uppercase tracking-wider text-emerald-200/90">
               Your Agent Strategy Prompt
-            </span>
-            <span className="mt-0.5 text-[11px] text-[var(--mx-text-muted)]">
-              Optionally you can start from one template
             </span>
             {prompt.length > 0 ? (
               <button
@@ -165,7 +173,7 @@ export function CreateAgentModal({
                   setSelectedTemplateId(null);
                   setError(null);
                 }}
-                className="absolute right-0 top-0.5 font-mono-code text-[10.5px] text-[var(--mx-text-muted)] transition-colors hover:text-emerald-300"
+                className="absolute right-0 top-0 font-mono-code text-[10.5px] text-[var(--mx-text-muted)] transition-colors hover:text-emerald-300"
               >
                 CLEAR
               </button>
@@ -175,7 +183,7 @@ export function CreateAgentModal({
           <div
             role="group"
             aria-label="Strategy templates"
-            className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+            className="grid grid-cols-2 gap-2"
           >
             {STRATEGY_TEMPLATES.map((tpl) => {
               const active = selectedTemplateId === tpl.id;
@@ -216,7 +224,7 @@ export function CreateAgentModal({
             rows={8}
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Pick a template above or write your own strategy freely. Lines starting with // are treated as guidance comments and stripped when compiling..."
+            placeholder="Select Guided Creation above for commented tips & examples, or write your strategy from scratch..."
             className="mx-scroll w-full rounded-sm bg-black/40 px-3 py-2 font-mono-code text-xs leading-relaxed text-[var(--mx-text)] ring-1 ring-white/[0.12] placeholder:text-[var(--mx-text-muted)]/50 focus:ring-emerald-400/60 focus:outline-none"
           />
           <div className="mt-1 flex items-center justify-between gap-2 font-mono-code text-[11px] tabular-nums">
