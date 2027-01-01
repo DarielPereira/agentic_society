@@ -1,6 +1,6 @@
 # Spec 026: Create Agent Modal — Guided Creation & Empty Canvas Only
 
-- **Status**: In Progress
+- **Status**: Done
 - **Branch**: `feat/026-guided-agent-creation-templates`
 - **Owner**: DarielPereira
 
@@ -12,22 +12,22 @@ This spec replaces the four-template picker with strictly **two clean starting m
 
 ## 2. User Stories & Acceptance Criteria
 
-- [ ] **AC-1 (Two-Option Picker Ordered Guided Left / Empty Right)**:
+- [x] **AC-1 (Two-Option Picker Ordered Guided Left / Empty Right)**:
   - `STRATEGY_TEMPLATES` in `web/src/lib/strategyTemplates.ts` contains **exactly 2 entries** in order:
     1. **`Guided Creation`** (left, badge `GUIDED`): comment-only `//` outline covering all 5 core strategic dimensions (Core Mindset & Risk, Opening Moves & Bargaining, Doubler Detection & Gossip, Alliances/Betrayal & Final-Step Discipline, Hidden Doubler Playbook), with **short contrasting `// e.g., ...` sparks** in every section.
     2. **`Empty Canvas`** (right, badge `BLANK`): completely empty content (`""`) for writing freely from scratch.
   - All three full persona templates (`Ruthless Shark`, `Intel Broker`, `Long-Con`) are completely removed.
   - The picker renders as a clean 2-column grid (`grid-cols-2`) with `Guided Creation` on the left and `Empty Canvas` on the right.
-- [ ] **AC-2 (Remove Redundant Subtitle Note)**:
+- [x] **AC-2 (Remove Redundant Subtitle Note)**:
   - The subtitle reading `"Optionally you can start from one template"` is removed from `CreateAgentModal.tsx`, leaving the clean `"YOUR AGENT STRATEGY PROMPT"` header (plus `CLEAR` button when non-empty).
-- [ ] **AC-3 (Comment-Only Guidance & Non-Destructive Switching)**:
+- [x] **AC-3 (Comment-Only Guidance & Non-Destructive Switching)**:
   - Selecting **`Guided Creation`** compiles to `0` characters on its own (`compileStrategyPrompt` strips all `//` lines), preventing accidental deployment of an unedited guide and surfacing the existing inline validation warning if submitted without original instructions.
   - If the user has already typed original non-comment instructions and clicks **`Guided Creation`**, the guide comments are prepended cleanly above their text (when not already present) rather than erasing their work.
   - Selecting **`Empty Canvas`** resets the textarea cleanly to `""`.
   - Closing and reopening the modal resets name, prompt, selection, and error state cleanly.
-- [ ] **AC-4 (Mobile Leaderboard Full Column Header — `Average Balance*`)**:
+- [x] **AC-4 (Mobile Leaderboard Full Column Header — `Average Balance*`)**:
   - In `TopBlock.tsx`, the Top-15 Leaderboard balance column header displays **`Average Balance*`** on mobile (`< sm`, where only 3 columns are shown) while preserving **`Avg Bal*`** on `sm:` and desktop (where all 5 columns fit in the 448px rail).
-- [ ] **AC-5 (Tests & Validation)**:
+- [x] **AC-5 (Tests & Validation)**:
   - `web/tests/Modals.test.tsx` verifies: strictly 2 options in order (`Guided Creation` left, `Empty Canvas` right), absence of removed templates (`Ruthless Shark`, `Intel Broker`, `Long-Con`) and removed subtitle (`Optionally you can start...`), presence of `// e.g.,` sparks inside `Guided Creation` compiling to `0` chars until user instructions are added, non-destructive prepend when user text exists, comment stripping on submit, `Empty Canvas` clearing to `""`, and clean reset on reopen.
   - `web/tests/TopBlock.test.tsx` verifies mobile shows `Average Balance*` (`sm:hidden`) while `sm:`+ shows `Avg Bal*` (`hidden sm:inline`).
   - Full `web/` (`eslint`, `tsc --noEmit`, `vitest run`, `vite build`) and `backend/` (`ruff`, `pytest`) checks pass cleanly.
