@@ -1,6 +1,6 @@
 # Spec 025: Developer-Only Failure Details, Morphing Top-Bar Mascot Icon, Tab Focus Shift & Scroll Cue
 
-- **Status**: Approved
+- **Status**: In Progress
 - **Branch**: `feat/025-ui-navigation-and-error-visibility`
 - **Owner**: DarielPereira
 
