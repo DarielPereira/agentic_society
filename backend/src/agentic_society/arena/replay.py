@@ -327,7 +327,7 @@ class TournamentReplayService:
 
         reveal = _should_reveal_roles(t_status, viewer)
         is_dev = viewer is not None and viewer.is_developer
-        error_msg = row["error_message"] if (is_dev or t_status == "failed") else None
+        error_msg = row["error_message"] if is_dev else None
         balance_history = (
             self._build_balance_history(
                 conn,

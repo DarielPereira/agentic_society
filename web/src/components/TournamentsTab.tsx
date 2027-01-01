@@ -705,7 +705,9 @@ export function TournamentsTab({
               ) : null}
             </div>
 
-            {selectedTournament.status === "failed" && selectedTournament.error_message ? (
+            {user?.is_developer &&
+            selectedTournament.status === "failed" &&
+            selectedTournament.error_message ? (
               <div
                 role="alert"
                 className="border-l-2 border-red-400 bg-red-950/35 px-4 py-3 font-mono-code text-xs text-red-200"

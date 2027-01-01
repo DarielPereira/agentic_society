@@ -74,7 +74,7 @@ All four improvements stay strictly zero-dependency and low-cost across `backend
 
 ## 4. Atomic Task Breakdown
 
-- [ ] **T1**: Restrict failed tournament `error_message` to developers in `backend/src/agentic_society/arena/replay.py` and `web/src/components/TournamentsTab.tsx` with backend + frontend TDD tests.
+- [x] **T1**: Restrict failed tournament `error_message` to developers in `backend/src/agentic_society/arena/replay.py` and `web/src/components/TournamentsTab.tsx` with backend + frontend TDD tests.
 - [ ] **T2**: Replace the navbar icon next to `TRUST ME` with the scroll-synced friendly↔evil inline-SVG `HeroBrandIcon` in `web/src/components/TopBlock.tsx` with TDD coverage in `web/tests/TopBlock.test.tsx`.
 - [ ] **T3**: Add `ScrollDownCue` (`web/src/components/ScrollDownCue.tsx` + `matrix.css`), wire workspace focus shift on tab click (`handleSelectTab`) and `<ScrollDownCue />` in `web/src/App.tsx`, add TDD tests in `ScrollDownCue.test.tsx` & `App.test.tsx`, and run full CI-parity validation across `backend/` and `web/`.
 
