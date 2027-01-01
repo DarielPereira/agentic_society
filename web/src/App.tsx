@@ -65,6 +65,8 @@ export function App() {
   const prevRunningIdRef = useRef<string | null>(null);
   const selectedMatchIdRef = useRef<string | null>(urlState.matchId);
   selectedMatchIdRef.current = urlState.matchId;
+  const selectedAgentIdRef = useRef<string | null>(urlState.agentId);
+  selectedAgentIdRef.current = urlState.agentId;
 
   const scrollToWorkspace = useCallback(() => {
     const target = workspaceRef.current;
@@ -144,7 +146,23 @@ export function App() {
 
           if (prevRunningId !== null && nextRunningId === null) {
             setLiveAnnouncement("Live tournament completed. Leaderboard and history updated.");
-            await refreshCoreData();
+            const activeMatchId = selectedMatchIdRef.current;
+            const activeAgentId = selectedAgentIdRef.current;
+            await Promise.all([
+              refreshCoreData(),
+              activeMatchId
+                ? arenaApi
+                    .getTournament(activeMatchId)
+                    .then((detail) => setSelectedTournamentDetail(detail))
+                    .catch(() => {})
+                : Promise.resolve(),
+              activeAgentId
+                ? arenaApi
+                    .getAgent(activeAgentId)
+                    .then((detail) => setSelectedAgentDetail(detail))
+                    .catch(() => {})
+                : Promise.resolve(),
+            ]);
             return;
           }
 

@@ -459,8 +459,9 @@ describe("App SPA integration", () => {
     });
   });
 
-  it("auto-refreshes leaderboard and tournaments when a running tournament finishes during polling", async () => {
+  it("auto-refreshes leaderboard, tournaments, and the active tournament card when a running tournament finishes during polling", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
+    window.history.replaceState(null, "", "/?tab=tournaments&match=trn_live_1");
     let infoCalls = 0;
     let leaderboardCalls = 0;
 
@@ -468,6 +469,7 @@ describe("App SPA integration", () => {
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
+        const isCompleted = infoCalls >= 2;
         if (url === "/api/arena/info") {
           infoCalls += 1;
           // Call 1 (initial): running; Call 2 (poll): finished (null)
@@ -504,10 +506,29 @@ describe("App SPA integration", () => {
         if (url === "/api/auth/me") return jsonResponse({ user: null });
         if (url === "/api/agents") return jsonResponse([MOCK_AGENT_SUMMARY]);
         if (url === "/api/agents/agent_1") return jsonResponse(MOCK_AGENT_DETAIL);
-        if (url.startsWith("/api/tournaments?")) return jsonResponse(MOCK_TOURNAMENT_LIST);
-        if (url === "/api/tournaments/trn_demo_1") return jsonResponse(MOCK_TOURNAMENT_DETAIL);
-        if (url === "/api/tournaments/trn_demo_1/pov/agent_1") {
-          return jsonResponse(MOCK_TOURNAMENT_POV);
+        if (url.startsWith("/api/tournaments?")) {
+          return jsonResponse([
+            {
+              ...MOCK_TOURNAMENT_LIST[0]!,
+              id: "trn_live_1",
+              status: isCompleted ? "completed" : "running",
+              completed_at: isCompleted ? "2026-12-30T00:10:00Z" : null,
+            },
+          ]);
+        }
+        if (url === "/api/tournaments/trn_live_1") {
+          return jsonResponse({
+            ...MOCK_TOURNAMENT_DETAIL,
+            id: "trn_live_1",
+            status: isCompleted ? "completed" : "running",
+            completed_at: isCompleted ? "2026-12-30T00:10:00Z" : null,
+          });
+        }
+        if (url === "/api/tournaments/trn_live_1/pov/agent_1") {
+          return jsonResponse({
+            ...MOCK_TOURNAMENT_POV,
+            tournament_id: "trn_live_1",
+          });
         }
         return jsonResponse({ detail: `Unhandled ${url}` }, 404);
       }),
@@ -517,18 +538,20 @@ describe("App SPA integration", () => {
       render(<App />);
 
       await waitFor(() => {
-        expect(screen.getByRole("progressbar", { name: /live tournament progress/i })).toBeInTheDocument();
+        expect(screen.getByTestId("live-pov-standby")).toBeInTheDocument();
       });
       expect(leaderboardCalls).toBe(1);
 
-      // Advance 10s live poll -> info returns running_tournament_id=null -> triggers full refresh
+      // Advance 10s live poll -> info returns running_tournament_id=null -> refreshes detail & unlocks POV replay
       await act(async () => {
         await vi.advanceTimersByTimeAsync(10_500);
       });
 
       await waitFor(() => {
         expect(leaderboardCalls).toBeGreaterThanOrEqual(2);
+        expect(screen.getByText(/Hello from Alice POV\./i)).toBeInTheDocument();
       });
+      expect(screen.queryByTestId("live-pov-standby")).not.toBeInTheDocument();
       expect(screen.getByRole("status")).toHaveTextContent(/Live tournament completed/i);
     } finally {
       vi.useRealTimers();

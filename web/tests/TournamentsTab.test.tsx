@@ -582,9 +582,11 @@ describe("TournamentsTab", () => {
     expect(screen.getByText("$120.00")).toBeInTheDocument();
     expect(screen.getByText("$240.00")).toBeInTheDocument();
     expect(screen.getByText("#1")).toBeInTheDocument();
-    await waitFor(() => {
-      expect(screen.getByText(/NO ENCOUNTERS RECORDED/i)).toBeInTheDocument();
-    });
+    // Friendly standby message (no "REPLAY ERROR" wording) inviting visitors back on completion
+    const standby = screen.getByTestId("live-pov-standby");
+    expect(standby).toHaveTextContent(/NEGOTIATIONS IN PROGRESS/i);
+    expect(standby).not.toHaveTextContent(/error/i);
+    expect(screen.queryByText(/REPLAY ERROR/i)).not.toBeInTheDocument();
   });
 
   it("shows Sent and Received columns instead of Decay, centered encounter-bar POV title, and agent-color highlighted POV panel", async () => {
