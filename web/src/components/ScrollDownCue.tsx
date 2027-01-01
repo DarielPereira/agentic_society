@@ -1,23 +1,38 @@
-import { useEffect, useState } from "react";
+import { type RefObject, useEffect, useState } from "react";
 
 interface ScrollDownCueProps {
   hidden: boolean;
+  workspaceRef?: RefObject<HTMLElement | null> | undefined;
   onScrollNext: () => void;
 }
 
 const BOTTOM_THRESHOLD_PX = 48;
+/** Hide once #arena-workspace top rises above 35% of viewport height (~65%+ screen coverage). */
+const WORKSPACE_DOMINANCE_RATIO = 0.35;
 
-function computeHasMoreBelow(): boolean {
+function computeShouldShowCue(workspaceEl: HTMLElement | null): boolean {
   if (typeof window === "undefined" || typeof document === "undefined") {
     return false;
   }
   const scrollHeight = document.documentElement.scrollHeight;
   const scrollY = window.scrollY || document.documentElement.scrollTop || 0;
-  return scrollHeight - (scrollY + window.innerHeight) > BOTTOM_THRESHOLD_PX;
+  const hasMoreBelow = scrollHeight - (scrollY + window.innerHeight) > BOTTOM_THRESHOLD_PX;
+  if (!hasMoreBelow) {
+    return false;
+  }
+  if (workspaceEl) {
+    const rect = workspaceEl.getBoundingClientRect();
+    if (rect.top <= window.innerHeight * WORKSPACE_DOMINANCE_RATIO) {
+      return false;
+    }
+  }
+  return true;
 }
 
-export function ScrollDownCue({ hidden, onScrollNext }: ScrollDownCueProps) {
-  const [hasMoreBelow, setHasMoreBelow] = useState<boolean>(() => computeHasMoreBelow());
+export function ScrollDownCue({ hidden, workspaceRef, onScrollNext }: ScrollDownCueProps) {
+  const [shouldShow, setShouldShow] = useState<boolean>(() =>
+    computeShouldShowCue(workspaceRef?.current ?? null),
+  );
 
   useEffect(() => {
     if (typeof window === "undefined") {
@@ -28,7 +43,7 @@ export function ScrollDownCue({ hidden, onScrollNext }: ScrollDownCueProps) {
     const sync = () => {
       scheduled = false;
       rafId = null;
-      setHasMoreBelow(computeHasMoreBelow());
+      setShouldShow(computeShouldShowCue(workspaceRef?.current ?? null));
     };
     const scheduleSync = () => {
       if (!scheduled) {
@@ -55,9 +70,9 @@ export function ScrollDownCue({ hidden, onScrollNext }: ScrollDownCueProps) {
         window.cancelAnimationFrame(rafId);
       }
     };
-  }, []);
+  }, [workspaceRef]);
 
-  const isVisible = !hidden && hasMoreBelow;
+  const isVisible = !hidden && shouldShow;
 
   return (
     <button
@@ -68,7 +83,7 @@ export function ScrollDownCue({ hidden, onScrollNext }: ScrollDownCueProps) {
       tabIndex={isVisible ? 0 : -1}
       data-visible={isVisible ? "true" : "false"}
       onClick={onScrollNext}
-      className={`fixed bottom-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-emerald-400/35 bg-[#07110c]/88 px-3 py-1.5 text-emerald-300 shadow-[0_6px_22px_rgba(0,0,0,0.65),0_0_14px_rgba(74,222,128,0.16)] backdrop-blur-md transition-all duration-200 hover:border-emerald-300/60 hover:bg-[#0a1811]/95 hover:text-emerald-200 ${
+      className={`fixed bottom-1.5 left-1/2 z-30 flex h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full border border-emerald-400/35 bg-[#07110c]/88 text-emerald-300 shadow-[0_6px_22px_rgba(0,0,0,0.65),0_0_14px_rgba(74,222,128,0.16)] backdrop-blur-md transition-all duration-200 hover:border-emerald-300/60 hover:bg-[#0a1811]/95 hover:text-emerald-200 md:bottom-3 md:h-9 md:w-9 ${
         isVisible
           ? "pointer-events-auto translate-y-0 opacity-90"
           : "pointer-events-none translate-y-2 opacity-0"
@@ -76,8 +91,8 @@ export function ScrollDownCue({ hidden, onScrollNext }: ScrollDownCueProps) {
     >
       <svg
         aria-hidden="true"
-        width="14"
-        height="16"
+        width="16"
+        height="18"
         viewBox="0 0 14 16"
         fill="none"
         className="shrink-0"
@@ -85,7 +100,7 @@ export function ScrollDownCue({ hidden, onScrollNext }: ScrollDownCueProps) {
         <path
           d="M3 4.2L7 8.2L11 4.2"
           stroke="currentColor"
-          strokeWidth="1.7"
+          strokeWidth="1.8"
           strokeLinecap="round"
           strokeLinejoin="round"
           className="mx-scroll-cue-1"
@@ -93,15 +108,12 @@ export function ScrollDownCue({ hidden, onScrollNext }: ScrollDownCueProps) {
         <path
           d="M3 9.2L7 13.2L11 9.2"
           stroke="currentColor"
-          strokeWidth="1.7"
+          strokeWidth="1.8"
           strokeLinecap="round"
           strokeLinejoin="round"
           className="mx-scroll-cue-2"
         />
       </svg>
-      <span className="font-mono-code text-[10px] font-semibold uppercase tracking-[0.14em]">
-        MORE
-      </span>
     </button>
   );
 }
