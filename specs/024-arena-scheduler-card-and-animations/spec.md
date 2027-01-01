@@ -1,6 +1,6 @@
 # Spec 024: Prominent Arena Scheduler Card & Hero-Like State Animations
 
-- **Status**: Approved
+- **Status**: In Progress
 - **Branch**: `feat/024-arena-scheduler-card-and-animations`
 - **Owner**: DarielPereira
 
