@@ -1,7 +1,7 @@
 # Plan 025: Developer-Only Failure Details, Morphing Top-Bar Mascot Icon, Tab Focus Shift & Scroll Cue
 
 - **Spec**: [spec.md](./spec.md)
-- **Status**: Approved
+- **Status**: Done
 
 ## 1. Technical Design & Trade-offs
 
