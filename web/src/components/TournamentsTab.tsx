@@ -372,6 +372,8 @@ export function TournamentsTab({
     selectedParticipant !== null &&
     !selectedParticipant.pov_accessible;
 
+  const isLivePovPending = selectedTournament?.status === "running" && !user?.is_developer;
+
   // Reset encounter cursor & collapsed steps when tournament or POV changes
   useEffect(() => {
     setEncounterIndex(0);
@@ -398,6 +400,15 @@ export function TournamentsTab({
       setOmniReplay(null);
       setReplayError(null);
       setReplayForbidden(true);
+      setLoadingReplay(false);
+      return;
+    }
+
+    if (isLivePovPending) {
+      setPovReplay(null);
+      setOmniReplay(null);
+      setReplayError(null);
+      setReplayForbidden(false);
       setLoadingReplay(false);
       return;
     }
@@ -430,6 +441,10 @@ export function TournamentsTab({
           setReplayForbidden(true);
           setPovReplay(null);
           setOmniReplay(null);
+        } else if (err instanceof ApiError && err.status === 409) {
+          setReplayError(null);
+          setPovReplay(null);
+          setOmniReplay(null);
         } else {
           setReplayError(err instanceof Error ? err.message : "Unable to load tournament replay.");
         }
@@ -444,7 +459,7 @@ export function TournamentsTab({
     return () => {
       cancelled = true;
     };
-  }, [selectedTournament, effectivePov, isLockedPov]);
+  }, [selectedTournament, effectivePov, isLockedPov, isLivePovPending]);
 
   // Normalize active encounter list for POV vs Omniscient
   const activeEncounters: readonly (ReplayEncounter | OmniscientEncounter)[] =
@@ -819,7 +834,7 @@ export function TournamentsTab({
                       Received
                     </th>
                     <th scope="col" className="px-2 text-center font-semibold">
-                      Final
+                      {selectedTournament.status === "running" ? "Current" : "Final"}
                     </th>
                     <th scope="col" className="hidden px-2 text-center font-semibold md:table-cell">
                       <span className="sr-only">Agent card</span>
@@ -827,7 +842,7 @@ export function TournamentsTab({
                   </tr>
                 </thead>
                 <tbody>
-                  {participants.map((p) => {
+                  {participants.map((p, idx) => {
                     const isActivePov = effectivePov === p.agent_id;
                     const agentColor = colorByAgentId.get(p.agent_id) ?? "#4ade80";
                     return (
@@ -848,7 +863,11 @@ export function TournamentsTab({
                           className="px-2 text-center align-middle font-bold whitespace-nowrap"
                           style={{ color: agentColor }}
                         >
-                          {p.final_rank ? `#${p.final_rank}` : "—"}
+                          {p.final_rank
+                            ? `#${p.final_rank}`
+                            : selectedTournament.status === "running"
+                              ? `#${idx + 1}`
+                              : "—"}
                         </td>
                         <th scope="row" className="px-2 text-center align-middle font-normal">
                           <button
@@ -940,6 +959,8 @@ export function TournamentsTab({
                             </span>
                           ) : p.final_balance ? (
                             `$${p.final_balance}`
+                          ) : selectedTournament.status === "running" && p.current_balance ? (
+                            `$${p.current_balance}`
                           ) : (
                             "—"
                           )}
@@ -1017,6 +1038,24 @@ export function TournamentsTab({
                     ))}
                   </div>
                 ) : null}
+              </div>
+            ) : isLivePovPending ? (
+              <div
+                data-testid="live-pov-standby"
+                className="border-l-2 border-emerald-400/65 bg-emerald-500/[0.05] px-5 py-4"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-emerald-400 shadow-[0_0_8px_#4ade80]" />
+                  <p className="font-pixel text-xs tracking-wider text-emerald-300">
+                    NEGOTIATIONS IN PROGRESS
+                  </p>
+                </div>
+                <p className="mt-2 text-sm leading-relaxed text-[var(--mx-text)]/88">
+                  Agents are bargaining behind closed doors right now. Follow live balances above,
+                  and come back once the match finishes to unlock every private thought, negotiation
+                  transcript, and Subjective Belief Graph — this panel updates automatically at
+                  settlement.
+                </p>
               </div>
             ) : loadingReplay ? (
               <div className="py-10 text-center font-mono-code text-xs text-[var(--mx-text-muted)]">

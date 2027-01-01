@@ -328,7 +328,7 @@ export function AgentsTab({
                           : "—"}
                       </span>
                       <span>
-                        v{agent.current_version_number} · {agent.stats.all_time_matches} GP
+                        v{agent.current_version_number} · {agent.stats.all_time_matches} TP
                       </span>
                     </div>
                   </div>
@@ -408,6 +408,25 @@ export function AgentsTab({
                     }`}
                   >
                     {selectedDetail.status.toUpperCase()}
+                  </span>
+                  <span
+                    className={`rounded-xs px-2 py-0.5 font-mono-code text-[10px] font-semibold tabular-nums ${
+                      selectedDetail.global_rank === 1
+                        ? "bg-amber-500/16 text-amber-300 ring-1 ring-amber-400/35"
+                        : selectedDetail.global_rank === 2
+                          ? "bg-cyan-500/16 text-cyan-300 ring-1 ring-cyan-400/35"
+                          : selectedDetail.global_rank === 3
+                            ? "bg-emerald-500/16 text-emerald-300 ring-1 ring-emerald-400/35"
+                            : selectedDetail.global_rank != null
+                              ? "bg-white/[0.08] text-white ring-1 ring-white/[0.14]"
+                              : "bg-white/[0.04] font-normal text-[var(--mx-text-muted)]"
+                    }`}
+                  >
+                    {selectedDetail.global_rank != null
+                      ? selectedDetail.total_ranked_agents
+                        ? `RANK #${selectedDetail.global_rank} / ${selectedDetail.total_ranked_agents}`
+                        : `RANK #${selectedDetail.global_rank}`
+                      : "UNRANKED"}
                   </span>
                 </div>
                 <p className="mt-2 font-mono-code text-xs text-[var(--mx-text-muted)]">

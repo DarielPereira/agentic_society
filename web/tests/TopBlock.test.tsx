@@ -202,6 +202,7 @@ describe("TopBlock", () => {
     expect(screen.getByText(/admin_dev/i)).toBeInTheDocument();
     expect(screen.getByText(/2\/3/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /DEV/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^LOGOUT$/i })).toHaveClass("text-red-400");
     expect(screen.getByText(/NO COMPLETED TOURNAMENTS YET/i)).toBeInTheDocument();
   });
 
@@ -349,10 +350,11 @@ describe("TopBlock", () => {
 
     const headers = screen.getAllByRole("columnheader");
     const winHeader = headers.find((h) => h.textContent?.includes("Win"));
-    const gpHeader = headers.find((h) => h.textContent?.includes("GP"));
+    const tpHeader = headers.find((h) => h.textContent?.includes("TP"));
     const balHeader = headers.find((h) => h.textContent?.includes("Avg Bal*"));
     expect(winHeader).toHaveClass("hidden", "sm:table-cell");
-    expect(gpHeader).toHaveClass("hidden", "sm:table-cell");
+    expect(tpHeader).toBeDefined();
+    expect(tpHeader).toHaveClass("hidden", "sm:table-cell");
     expect(balHeader).not.toHaveClass("hidden");
     expect(screen.getByText("Average Balance*")).toHaveClass("sm:hidden");
     expect(screen.getByText("Avg Bal*")).toHaveClass("hidden", "sm:inline");

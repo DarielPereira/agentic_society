@@ -139,6 +139,8 @@ class AgentSummary(BaseModel):
 class AgentDetail(AgentSummary):
     """Full agent detail returned by GET /api/agents/{agent_id} with visibility gating."""
 
+    global_rank: int | None = None
+    total_ranked_agents: int = 0
     prompt_visible: bool
     can_edit: bool
     can_toggle_status: bool
@@ -264,6 +266,7 @@ class TournamentParticipantSummary(BaseModel):
     owner_username: str | None
     version_number: int
     initial_balance: str
+    current_balance: str | None = None
     final_balance: str | None
     pre_elimination_balance: str | None = None
     total_sent: str | None = None

@@ -165,12 +165,18 @@ describe("CreateAgentModal", () => {
 
     const commentHint =
       '// Anything starting with "//" is just a hint for you and is automatically stripped before your agent sees it.';
+    const footerCommentHint =
+      '// Remember, anything starting with "//" is just a hint for you and is automatically stripped before your agent sees it.';
 
-    // 1. Guided Creation prefills comment-only guidance (hint at both top & end) with short // e.g., sparks -> 0 compiled chars
+    // Shadowed placeholder includes both the motivating creation prompt and the // stripping hint
+    expect(promptInput.placeholder).toContain("Select Guided Creation above");
+    expect(promptInput.placeholder).toContain(commentHint);
+
+    // 1. Guided Creation prefills comment-only guidance (top hint + "// Remember, anything..." footer) with short // e.g., sparks -> 0 compiled chars
     fireEvent.click(screen.getByRole("button", { name: /Guided Creation/i }));
     expect(promptInput.value).toContain("in your own voice");
-    expect(promptInput.value.split(commentHint).length - 1).toBe(2);
-    expect(promptInput.value.trimEnd().endsWith(commentHint)).toBe(true);
+    expect(promptInput.value).toContain(commentHint);
+    expect(promptInput.value.trimEnd().endsWith(footerCommentHint)).toBe(true);
     expect(promptInput.value).toContain("// e.g.,");
     expect(screen.getByText(/0 \/ 2000/)).toBeInTheDocument();
 
@@ -179,14 +185,15 @@ describe("CreateAgentModal", () => {
     expect(onSubmit).not.toHaveBeenCalled();
     expect(screen.getByRole("alert")).toHaveTextContent(/comment lines/i);
 
-    // 2. Empty Canvas resets to just the stripped comment hint line (0 compiled chars)
+    // 2. Empty Canvas clears textarea strictly to "" (revealing the shadowed placeholder)
     fireEvent.click(screen.getByRole("button", { name: /Empty Canvas/i }));
-    expect(promptInput.value.trim()).toBe(commentHint);
+    expect(promptInput.value).toBe("");
+    expect(promptInput.placeholder).toContain(commentHint);
     expect(screen.getByText(/0 \/ 2000/)).toBeInTheDocument();
 
     // 3. Typing custom text after Empty Canvas then clicking Guided Creation prepends comments without erasing user text (and won't duplicate)
     fireEvent.change(promptInput, {
-      target: { value: `${commentHint}\n\nProbe once with $50, then betray late.` },
+      target: { value: "Probe once with $50, then betray late." },
     });
     fireEvent.click(screen.getByRole("button", { name: /Guided Creation/i }));
     expect(promptInput.value).toContain("// e.g.,");

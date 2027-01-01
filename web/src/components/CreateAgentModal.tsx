@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import type { IconInfo, UserPublic } from "../api/types";
 import {
+  COMMENT_HINT_LINE,
   STRATEGY_TEMPLATES,
   compileStrategyPrompt,
 } from "../lib/strategyTemplates";
@@ -224,7 +225,7 @@ export function CreateAgentModal({
             rows={8}
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Select Guided Creation above for commented tips & examples, or write your strategy from scratch..."
+            placeholder={`Select Guided Creation above for commented tips & examples, or write your strategy from scratch.\n\n${COMMENT_HINT_LINE}`}
             className="mx-scroll w-full rounded-sm bg-black/40 px-3 py-2 font-mono-code text-xs leading-relaxed text-[var(--mx-text)] ring-1 ring-white/[0.12] placeholder:text-[var(--mx-text-muted)]/50 focus:ring-emerald-400/60 focus:outline-none"
           />
           <div className="mt-1 flex items-center justify-between gap-2 font-mono-code text-[11px] tabular-nums">
