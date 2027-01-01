@@ -15,6 +15,7 @@ def _make_config(
     *,
     trust_proxy_headers: bool = False,
     enable_docs: bool = True,
+    cookie_secure: bool = False,
     auth_register_per_ip_hour: int = 5,
     auth_login_per_ip_minute: int = 10,
     web_dist_dir: Path | None = None,
@@ -40,6 +41,7 @@ def _make_config(
         scheduler_enabled=False,
         trust_proxy_headers=trust_proxy_headers,
         enable_docs=enable_docs,
+        cookie_secure=cookie_secure,
         auth_register_per_ip_hour=auth_register_per_ip_hour,
         auth_login_per_ip_minute=auth_login_per_ip_minute,
     )
@@ -149,7 +151,7 @@ def test_security_headers_static_cache_control_and_docs_toggle(tmp_path: Path) -
     (assets / "app-abc123.js").write_text("console.log('arena');", encoding="utf-8")
     (dist / "og-card.png").write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")
 
-    cfg_prod = _make_config(tmp_path, enable_docs=False, web_dist_dir=dist)
+    cfg_prod = _make_config(tmp_path, enable_docs=False, cookie_secure=True, web_dist_dir=dist)
     app_prod = create_app(cfg_prod)
     with TestClient(app_prod) as client:
         # Security headers on API responses
@@ -158,6 +160,10 @@ def test_security_headers_static_cache_control_and_docs_toggle(tmp_path: Path) -
         assert health.headers["X-Content-Type-Options"] == "nosniff"
         assert health.headers["X-Frame-Options"] == "DENY"
         assert health.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
+        assert health.headers["Permissions-Policy"] == "camera=(), microphone=(), geolocation=()"
+        assert "script-src 'self'" in health.headers["Content-Security-Policy"]
+        assert "frame-ancestors 'none'" in health.headers["Content-Security-Policy"]
+        assert "max-age=31536000" in health.headers["Strict-Transport-Security"]
 
         # Immutable caching on hashed /assets/* and no-cache on index.html
         asset = client.get("/assets/app-abc123.js")
@@ -271,3 +277,50 @@ def test_empty_cors_origins_env_disables_cors_middleware(tmp_path: Path) -> None
         res = client.get("/api/health", headers={"Origin": "http://localhost:5173"})
         assert res.status_code == 200
         assert "access-control-allow-origin" not in {k.lower() for k in res.headers}
+        assert "strict-transport-security" not in {k.lower() for k in res.headers}
+
+
+def test_agent_version_cap_blocks_unbounded_version_spam(tmp_path: Path) -> None:
+    cfg = _make_config(tmp_path)
+    app = create_app(cfg)
+    with TestClient(app) as client:
+        assert (
+            client.post(
+                "/api/auth/register",
+                json={"username": "version_spammer", "password": "password-1234"},
+            ).status_code
+            == 201
+        )
+        created = client.post(
+            "/api/agents",
+            json={
+                "name": "Spam Bot",
+                "icon_id": "byte_viper",
+                "strategy_prompt": "v1 prompt",
+            },
+        )
+        assert created.status_code == 201
+        agent_id = created.json()["id"]
+
+        # Fast-forward current version number to the 50-version cap
+        with app.state.db.transaction() as conn:
+            conn.execute(
+                """
+                INSERT INTO agent_versions (
+                    id, agent_id, version_number, strategy_prompt, created_at
+                )
+                VALUES (?, ?, 50, 'v50 prompt', '2027-01-01T00:00:00Z')
+                """,
+                (f"{agent_id}_v50", agent_id),
+            )
+            conn.execute(
+                "UPDATE agents SET current_version_id = ? WHERE id = ?",
+                (f"{agent_id}_v50", agent_id),
+            )
+
+        blocked = client.post(
+            f"/api/agents/{agent_id}/versions",
+            json={"strategy_prompt": "v51 attempt"},
+        )
+        assert blocked.status_code == 409
+        assert "maximum" in blocked.json()["detail"].lower()
