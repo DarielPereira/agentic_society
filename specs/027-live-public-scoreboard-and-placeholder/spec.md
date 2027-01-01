@@ -1,6 +1,6 @@
 # Spec 027: Public Live Scoreboard, Empty Canvas Placeholder, TP Column & Agent Global Rank
 
-- **Status**: In Progress
+- **Status**: Done
 - **Branch**: `feat/027-live-public-scoreboard-and-placeholder`
 - **Owner**: DarielPereira
 
@@ -15,7 +15,7 @@ Four targeted UX and visibility improvements across live tournaments, agent crea
 
 ## 2. User Stories & Acceptance Criteria
 
-- [ ] **AC-1 (Public Live Scoreboard, Doubler Reveal & Live Balance Graph — Backend)**:
+- [x] **AC-1 (Public Live Scoreboard, Doubler Reveal & Live Balance Graph — Backend)**:
   - During a `running` tournament (`GET /api/tournaments` & `GET /api/tournaments/{id}`), **all viewers** (anonymous, regular, and developer) receive:
     - `doubler_agent_id` and each participant's `role` (`regular` / `doubler`).
     - Live cumulative `total_sent` and `total_received` derived from persisted succeeded `tournament_steps`.
@@ -26,23 +26,23 @@ Four targeted UX and visibility improvements across live tournaments, agent crea
     - `GET /api/tournaments/{id}/pov/{agent_id}` still enforces registered-agent ownership, still blocks non-developers while `running` (`409`), and still strips `total_sent`, `total_received`, and `current_balance` from `TournamentPovReplay.participants` so POV payloads preserve strict Fog of War.
     - `GET /api/tournaments/{id}/omniscient` remains strictly developer-only (`401`/`403`).
     - Failed tournament `error_message` remains strictly developer-only.
-- [ ] **AC-2 (Live Scoreboard & Balance Graph UI — Frontend)**:
+- [x] **AC-2 (Live Scoreboard & Balance Graph UI — Frontend)**:
   - In `TournamentsTab.tsx`, when viewing a `running` tournament, the standings table displays:
     - Live provisional rank (`#1..#N` in live order) instead of `—`.
     - Live `Role`, `Start`, `Sent`, `Received`, and a **`Current`** column header (instead of `Final`) showing each agent's live `$current_balance` (switching back to `Final` with decay/`ELIM` once `completed`).
     - Working `BALANCE GRAPH` view populated with live `balance_history` for all visitors.
-- [ ] **AC-3 (Empty Canvas Shadowed Placeholder Hint)**:
+- [x] **AC-3 (Empty Canvas Shadowed Placeholder Hint)**:
   - In `web/src/lib/strategyTemplates.ts` & `CreateAgentModal.tsx`:
     - Clicking **`Empty Canvas`** resets `textarea.value` strictly to `""`.
     - The `<textarea>` `placeholder` (shadowed text that vanishes as soon as typing begins) includes both the motivating creation line and the `//` stripping hint (`Select Guided Creation above for commented tips & examples, or write your strategy from scratch.\n// Anything starting with "//" is just a hint for you and is automatically stripped before your agent sees it.`).
     - **`Guided Creation`** keeps the `// Anything starting with "//" ...` hint at the top and ends with `// Remember, anything starting with "//" is just a hint for you and is automatically stripped before your agent sees it.`.
-- [ ] **AC-4 (`TP` Label for Tournaments Played)**:
+- [x] **AC-4 (`TP` Label for Tournaments Played)**:
   - Desktop Top-15 Leaderboard (`TopBlock.tsx`) displays **`TP`** instead of `GP` (keeping the `"Tournaments played (last N matches)"` tooltip).
   - Agents Pool directory cards (`AgentsTab.tsx`) display **`TP`** instead of `GP` for consistency.
-- [ ] **AC-5 (Global Ranking in Selected Agent Card)**:
+- [x] **AC-5 (Global Ranking in Selected Agent Card)**:
   - Backend (`service.py`, `models.py`): `GET /api/agents/{agent_id}` (`AgentDetail`) includes `global_rank: int | None` (exact 1-indexed rank using the identical deterministic leaderboard sort key as `get_leaderboard`) and `total_ranked_agents: int` (total eligible ranked agents in the active scoring mode; `global_rank` is `None` when the agent has fewer than `leaderboard_min_matches` completed matches).
   - Frontend (`AgentsTab.tsx`, `types.ts`): Displays a prominent **`RANK #N / M`** badge (podium-accented for `#1/#2/#3`) or **`UNRANKED`** badge directly in the selected Agent Card header (visible on both desktop and mobile and pinned in the sticky desktop header).
-- [ ] **AC-6 (Tests & Full CI-Parity Validation)**:
+- [x] **AC-6 (Tests & Full CI-Parity Validation)**:
   - Backend tests verify live public scoreboard/Doubler/Balance Graph/FoW boundaries (`test_arena_replay_fow.py`) and `global_rank` / `total_ranked_agents` computation on `GET /api/agents/{id}` (`test_arena_agents.py` / `test_arena_leaderboard.py`).
   - Web tests cover live public `Current` standings in `TournamentsTab.test.tsx`, `Empty Canvas` shadowed placeholder in `Modals.test.tsx`, `TP` column header in `TopBlock.test.tsx`, and `RANK #N / M` / `UNRANKED` badge in `AgentsTab.test.tsx`.
   - Full `backend/` (`ruff`, `pytest`) and `web/` (`eslint`, `tsc --noEmit`, `vitest`, `vite build`) suites pass cleanly.
