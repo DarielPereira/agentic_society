@@ -131,7 +131,7 @@ describe("CreateAgentModal", () => {
     expect(screen.getByText(/1 \/ 3 ACTIVE/i)).toBeInTheDocument();
   });
 
-  it("prefills Free Creation and full persona templates and strips // comments when compiling", async () => {
+  it("offers only Guided Creation (left, with short // e.g. sparks) and Empty Canvas (right) without the template subtitle", async () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
     const { rerender } = render(
       <CreateAgentModal
@@ -146,27 +146,62 @@ describe("CreateAgentModal", () => {
 
     const promptInput = screen.getByLabelText(/strategy prompt/i) as HTMLTextAreaElement;
 
-    // 0. No template is preselected on initial open
+    // 0. Subtitle note and removed persona templates are absent; strictly 2 options in order
+    expect(screen.queryByText(/Optionally you can start from one template/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Ruthless Shark/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Intel Broker/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Long-Con/i })).not.toBeInTheDocument();
+
+    const templateButtons = Array.from(
+      screen.getByRole("group", { name: /strategy templates/i }).querySelectorAll("button"),
+    );
+    expect(templateButtons).toHaveLength(2);
+    expect(templateButtons[0]).toHaveTextContent(/Guided Creation/i);
+    expect(templateButtons[1]).toHaveTextContent(/Empty Canvas/i);
     expect(promptInput.value).toBe("");
-    for (const btn of screen
-      .getByRole("group", { name: /strategy templates/i })
-      .querySelectorAll("button")) {
+    for (const btn of templateButtons) {
       expect(btn).toHaveAttribute("aria-pressed", "false");
     }
 
-    // 1. Free Creation template prefills guidance comments only -> compiled count is 0 and submit is rejected
-    fireEvent.click(screen.getByRole("button", { name: /Free Creation/i }));
-    expect(promptInput.value).toContain("any structure or style");
+    // 1. Guided Creation prefills comment-only guidance with short // e.g., sparks -> 0 compiled chars
+    fireEvent.click(screen.getByRole("button", { name: /Guided Creation/i }));
+    expect(promptInput.value).toContain("any structure or tone");
     expect(promptInput.value).toContain('Lines starting with "//" are automatically removed');
-    expect(screen.queryByText(/\/\/ comments stripped on compile/i)).not.toBeInTheDocument();
+    expect(promptInput.value).toContain("// e.g.,");
     expect(screen.getByText(/0 \/ 2000/)).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText(/agent name/i), { target: { value: "Shark Bot" } });
+    fireEvent.change(screen.getByLabelText(/agent name/i), { target: { value: "Original Bot" } });
     fireEvent.click(screen.getByRole("button", { name: /DEPLOY AGENT/i }));
     expect(onSubmit).not.toHaveBeenCalled();
     expect(screen.getByRole("alert")).toHaveTextContent(/comment lines/i);
 
-    // Closing and reopening clears memorized name, prompt, error, and template selection
+    // 2. Empty Canvas clears back to blank
+    fireEvent.click(screen.getByRole("button", { name: /Empty Canvas/i }));
+    expect(promptInput.value).toBe("");
+
+    // 3. Typing custom text then clicking Guided Creation prepends comments without erasing user text (and won't duplicate)
+    fireEvent.change(promptInput, {
+      target: { value: "Probe once with $50, then betray late." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Guided Creation/i }));
+    expect(promptInput.value).toContain("// e.g.,");
+    expect(promptInput.value).toContain("Probe once with $50, then betray late.");
+    const guideCountBefore = promptInput.value.split("// GUIDE:").length - 1;
+    fireEvent.click(screen.getByRole("button", { name: /Guided Creation/i }));
+    expect(promptInput.value.split("// GUIDE:").length - 1).toBe(guideCountBefore);
+
+    // 4. Submitting strips all // comments and sends only the user's original instructions
+    fireEvent.click(screen.getByRole("button", { name: /DEPLOY AGENT/i }));
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
+    const submittedPrompt = (onSubmit.mock.calls[0]?.[0] as { strategy_prompt: string })
+      .strategy_prompt;
+    expect(submittedPrompt).toBe("Probe once with $50, then betray late.");
+    expect(submittedPrompt).not.toContain("// GUIDE:");
+    expect(submittedPrompt).not.toContain("// e.g.,");
+
+    // 5. Closing and reopening clears memorized name, prompt, error, and selection
     rerender(
       <CreateAgentModal
         open={false}
@@ -190,31 +225,6 @@ describe("CreateAgentModal", () => {
     expect((screen.getByLabelText(/agent name/i) as HTMLInputElement).value).toBe("");
     expect((screen.getByLabelText(/strategy prompt/i) as HTMLTextAreaElement).value).toBe("");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    for (const btn of screen
-      .getByRole("group", { name: /strategy templates/i })
-      .querySelectorAll("button")) {
-      expect(btn).toHaveAttribute("aria-pressed", "false");
-    }
-
-    // 2. Selecting a full behavioral template prefills guidance comments + strategy, strips comments on submit
-    fireEvent.change(screen.getByLabelText(/agent name/i), { target: { value: "Shark Bot" } });
-    fireEvent.click(screen.getByRole("button", { name: /Ruthless Shark/i }));
-    expect((screen.getByLabelText(/strategy prompt/i) as HTMLTextAreaElement).value).toContain(
-      "# Strategy: Ruthless Shark",
-    );
-    expect((screen.getByLabelText(/strategy prompt/i) as HTMLTextAreaElement).value).toContain(
-      'Lines starting with "//" are automatically removed',
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: /DEPLOY AGENT/i }));
-    await waitFor(() => {
-      expect(onSubmit).toHaveBeenCalledTimes(1);
-    });
-    const submittedPrompt = (onSubmit.mock.calls[0]?.[0] as { strategy_prompt: string })
-      .strategy_prompt;
-    expect(submittedPrompt).toContain("# Strategy: Ruthless Shark");
-    expect(submittedPrompt).not.toContain("// GUIDE:");
-    expect(submittedPrompt).not.toContain("// Core philosophy");
   });
 });
 

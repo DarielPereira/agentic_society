@@ -52,7 +52,7 @@ Purely frontend (`web/`), zero new dependencies, zero backend changes (`prompts.
 
 ## 4. Atomic Task Breakdown
 
-- [ ] **T1**: Replace the 4 strategy templates with `Guided Creation` (left, with short contrasting `// e.g.,` sparks) and `Empty Canvas` (right, blank) in `strategyTemplates.ts` & `CreateAgentModal.tsx`, remove the redundant subtitle note, and update `web/tests/Modals.test.tsx` via TDD.
+- [x] **T1**: Replace the 4 strategy templates with `Guided Creation` (left, with short contrasting `// e.g.,` sparks) and `Empty Canvas` (right, blank) in `strategyTemplates.ts` & `CreateAgentModal.tsx`, remove the redundant subtitle note, and update `web/tests/Modals.test.tsx` via TDD.
 - [ ] **T2**: Display `Average Balance*` on mobile (`< sm`) and `Avg Bal*` on `sm:`+ in `TopBlock.tsx`, update `web/tests/TopBlock.test.tsx`, and run full CI-parity `web` + `backend` validation.
 
 ## 5. Recommended MCP Servers (Optional)
