@@ -71,7 +71,7 @@ All four changes reuse existing SQLite tables and API shapes with **zero DB migr
 
 ## 4. Atomic Task Breakdown
 
-- [ ] **T1**: Expose public live tournament scoreboard (`role`, `doubler_agent_id`, `total_sent`, `total_received`, live `current_balance` + live ordering, `balance_history`) in `backend/src/agentic_society/arena/models.py` & `replay.py` and render live `Current` standings in `web/src/components/TournamentsTab.tsx` with backend + frontend TDD tests.
+- [x] **T1**: Expose public live tournament scoreboard (`role`, `doubler_agent_id`, `total_sent`, `total_received`, live `current_balance` + live ordering, `balance_history`) in `backend/src/agentic_society/arena/models.py` & `replay.py` and render live `Current` standings in `web/src/components/TournamentsTab.tsx` with backend + frontend TDD tests.
 - [ ] **T2**: Add `global_rank` & `total_ranked_agents` to `AgentDetail` (`models.py`, `service.py`) and display the Global Rank badge in `web/src/components/AgentsTab.tsx` (plus `TP` label in `TopBlock.tsx` & `AgentsTab.tsx`) with backend + frontend TDD tests.
 - [ ] **T3**: Move the `//` stripping hint alongside the motivating creation line into `CreateAgentModal`'s shadowed `placeholder` (`empty_canvas` content `""`) with TDD coverage in `web/tests/Modals.test.tsx`, and run full CI-parity validation across `backend/` and `web/`.
 

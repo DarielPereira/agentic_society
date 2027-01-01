@@ -203,33 +203,47 @@ def _seed_custom_tournament(
     return db, cfg, auth, replay, ids, users
 
 
-def test_running_tournament_hides_doubler_and_blocks_non_dev_pov(tmp_path: Path) -> None:
+def test_running_tournament_exposes_public_live_scoreboard_and_blocks_non_dev_pov(
+    tmp_path: Path,
+) -> None:
     _, _, _, replay, ids, users = _seed_custom_tournament(tmp_path, status="running")
 
-    # Public list & detail MUST hide doubler_agent_id and participant roles while running
+    # Public list & detail expose live Doubler, roles, cashflows, current_balance & graph
     pub_list = replay.list_tournaments(viewer=None)
     assert len(pub_list) == 1
-    assert pub_list[0].doubler_agent_id is None
+    assert pub_list[0].doubler_agent_id == ids["free_b"]
 
     pub_detail = replay.get_tournament_detail(ids["tid"], viewer=None)
-    assert pub_detail.doubler_agent_id is None
-    assert all(p.role is None for p in pub_detail.participants)
+    assert pub_detail.doubler_agent_id == ids["free_b"]
+    assert len(pub_detail.balance_history) == 3
 
-    # Running tournament must NOT leak live balance history or cashflow totals to anonymous viewers
-    assert pub_detail.balance_history == []
-    assert all(p.total_sent is None and p.total_received is None for p in pub_detail.participants)
+    # Participants are sorted live by current_balance descending:
+    # free_c: 1000.00 (untouched), reg_a: 900.00 (1000 - 100), free_b: 595.00 (400 + 195)
+    assert [p.agent_id for p in pub_detail.participants] == [
+        ids["free_c"],
+        ids["reg_a"],
+        ids["free_b"],
+    ]
+    pub_by_id = {p.agent_id: p for p in pub_detail.participants}
+    assert pub_by_id[ids["free_b"]].role == "doubler"
+    assert pub_by_id[ids["reg_a"]].role == "regular"
+    assert pub_by_id[ids["reg_a"]].total_sent == "100.00"
+    assert pub_by_id[ids["reg_a"]].current_balance == "900.00"
+    assert pub_by_id[ids["free_b"]].total_received == "195.00"
+    assert pub_by_id[ids["free_b"]].current_balance == "595.00"
+    assert pub_by_id[ids["free_c"]].current_balance == "1000.00"
+    assert all(p.final_balance is None and p.final_rank is None for p in pub_detail.participants)
 
-    # Developer still sees running Doubler, live cashflows, and live balance history
-    dev_detail = replay.get_tournament_detail(ids["tid"], viewer=users["dev"])
-    assert dev_detail.doubler_agent_id == ids["free_b"]
-    assert len(dev_detail.balance_history) == 3
-    dev_by_id = {p.agent_id: p for p in dev_detail.participants}
-    assert dev_by_id[ids["reg_a"]].total_sent == "100.00"
-    assert dev_by_id[ids["free_b"]].total_received == "195.00"
-
-    # Non-developer cannot inspect POV while match is running (409)
+    # Non-developer STILL cannot inspect POV transcripts while match is running (409)
     with pytest.raises(ConflictError):
         replay.get_agent_pov(ids["tid"], ids["free_b"], viewer=None)
+
+    # Developer POV still redacts total_sent/total_received/current_balance inside POV participants
+    dev_pov = replay.get_agent_pov(ids["tid"], ids["reg_a"], viewer=users["dev"])
+    assert all(
+        p.total_sent is None and p.total_received is None and p.current_balance is None
+        for p in dev_pov.participants
+    )
 
 
 def test_completed_tournament_reveals_doubler_and_enforces_strict_fow_pov(tmp_path: Path) -> None:
