@@ -1,7 +1,7 @@
 # Plan 024: Prominent Arena Scheduler Card & Hero-Like State Animations
 
 - **Spec**: [spec.md](./spec.md)
-- **Status**: Approved
+- **Status**: Done
 
 ## 1. Technical Design & Trade-offs
 
