@@ -1,6 +1,6 @@
 # Spec 027: Public Live Scoreboard, Empty Canvas Placeholder, TP Column & Agent Global Rank
 
-- **Status**: Approved
+- **Status**: In Progress
 - **Branch**: `feat/027-live-public-scoreboard-and-placeholder`
 - **Owner**: DarielPereira
 
@@ -35,7 +35,7 @@ Four targeted UX and visibility improvements across live tournaments, agent crea
   - In `web/src/lib/strategyTemplates.ts` & `CreateAgentModal.tsx`:
     - Clicking **`Empty Canvas`** resets `textarea.value` strictly to `""`.
     - The `<textarea>` `placeholder` (shadowed text that vanishes as soon as typing begins) includes both the motivating creation line and the `//` stripping hint (`Select Guided Creation above for commented tips & examples, or write your strategy from scratch.\n// Anything starting with "//" is just a hint for you and is automatically stripped before your agent sees it.`).
-    - **`Guided Creation`** keeps that same `//` hint line at both the top and bottom of its comment blueprint.
+    - **`Guided Creation`** keeps the `// Anything starting with "//" ...` hint at the top and ends with `// Remember, anything starting with "//" is just a hint for you and is automatically stripped before your agent sees it.`.
 - [ ] **AC-4 (`TP` Label for Tournaments Played)**:
   - Desktop Top-15 Leaderboard (`TopBlock.tsx`) displays **`TP`** instead of `GP` (keeping the `"Tournaments played (last N matches)"` tooltip).
   - Agents Pool directory cards (`AgentsTab.tsx`) display **`TP`** instead of `GP` for consistency.
