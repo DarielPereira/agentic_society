@@ -476,4 +476,52 @@ describe("AgentsTab", () => {
     const header = screen.getByTestId("agents-detail-header");
     expect(header).toHaveClass("lg:sticky", "lg:top-[105px]", "lg:z-20");
   });
+
+  it("displays Global Rank badge (or UNRANKED) in the selected Agent Card and TP in directory cards", () => {
+    const rankedDetail: AgentDetail = {
+      ...DETAIL_OWNER,
+      global_rank: 18,
+      total_ranked_agents: 24,
+    };
+    const unrankedDetail: AgentDetail = {
+      ...DETAIL_OWNER,
+      global_rank: null,
+      total_ranked_agents: 24,
+    };
+
+    const { rerender } = render(
+      <AgentsTab
+        agents={[SUMMARY_FREE, SUMMARY_REG]}
+        selectedAgentId="agt_reg_1"
+        selectedDetail={rankedDetail}
+        loadingDetail={false}
+        user={null}
+        maxPromptChars={2000}
+        onSelectAgent={vi.fn()}
+        onSaveVersion={vi.fn()}
+        onToggleStatus={vi.fn()}
+        onOpenTournament={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/RANK #18 \/ 24/i)).toBeInTheDocument();
+    expect(screen.getByText(/v2 · 3 TP/i)).toBeInTheDocument();
+
+    rerender(
+      <AgentsTab
+        agents={[SUMMARY_FREE, SUMMARY_REG]}
+        selectedAgentId="agt_reg_1"
+        selectedDetail={unrankedDetail}
+        loadingDetail={false}
+        user={null}
+        maxPromptChars={2000}
+        onSelectAgent={vi.fn()}
+        onSaveVersion={vi.fn()}
+        onToggleStatus={vi.fn()}
+        onOpenTournament={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/^UNRANKED$/i)).toBeInTheDocument();
+  });
 });

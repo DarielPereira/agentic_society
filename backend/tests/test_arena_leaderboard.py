@@ -291,6 +291,17 @@ def test_leaderboard_tie_breakers_min_matches_and_active_only(tmp_path: Path) ->
     lb = service.get_leaderboard(limit=10)
     assert [e.agent_id for e in lb.entries] == [b.id, a.id]
 
+    # AgentDetail exposes global_rank and total_ranked_agents (None when unranked)
+    detail_b = service.get_agent_detail(b.id, viewer=None)
+    detail_a = service.get_agent_detail(a.id, viewer=None)
+    detail_c = service.get_agent_detail(c.id, viewer=None)
+    assert detail_b.global_rank == 1
+    assert detail_b.total_ranked_agents == 2
+    assert detail_a.global_rank == 2
+    assert detail_a.total_ranked_agents == 2
+    assert detail_c.global_rank is None
+    assert detail_c.total_ranked_agents == 2
+
     # Retiring Beta keeps Beta on default leaderboard, excludes when active_only=True
     service.update_agent_status(b.id, status="retired", actor=owner)
     assert [e.agent_id for e in service.get_leaderboard(active_only=False).entries] == [b.id, a.id]
