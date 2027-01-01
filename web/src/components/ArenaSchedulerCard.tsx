@@ -92,7 +92,7 @@ function SchedulerWaitingScene() {
       data-testid="scheduler-scene-waiting"
       aria-hidden="true"
       viewBox="0 0 68 54"
-      className="h-[46px] w-[58px] shrink-0 sm:h-[52px] sm:w-[66px]"
+      className="h-[38px] w-[48px] shrink-0 sm:h-[52px] sm:w-[66px]"
       fill="none"
     >
       {/* Subtle ground glow */}
@@ -158,7 +158,7 @@ function SchedulerLiveScene() {
       data-testid="scheduler-scene-live"
       aria-hidden="true"
       viewBox="0 0 76 54"
-      className="h-[46px] w-[66px] shrink-0 sm:h-[52px] sm:w-[74px]"
+      className="h-[38px] w-[54px] shrink-0 sm:h-[52px] sm:w-[74px]"
       fill="none"
     >
       {/* Subtle arena floor glow */}
@@ -256,7 +256,7 @@ function SchedulerPausedScene() {
       data-testid="scheduler-scene-paused"
       aria-hidden="true"
       viewBox="0 0 68 54"
-      className="h-[46px] w-[58px] shrink-0 sm:h-[52px] sm:w-[66px]"
+      className="h-[38px] w-[48px] shrink-0 sm:h-[52px] sm:w-[66px]"
       fill="none"
     >
       {/* Warm standby floor shadow */}
@@ -458,7 +458,7 @@ export function ArenaSchedulerCard({
     <div
       data-testid="arena-scheduler-card"
       data-scheduler-mode={mode}
-      className={`relative mb-3.5 rounded-md border px-3 py-2.5 transition-colors ${cardSurfaceClass}`}
+      className={`relative mb-0 rounded-md border px-2.5 py-1.5 transition-colors sm:px-3 sm:py-2.5 lg:mb-3.5 ${cardSurfaceClass}`}
     >
       {/* Desktop-only clickable ? help icon & structured popover */}
       <div ref={helpContainerRef} className="absolute right-2.5 top-2 z-30 hidden md:block">
@@ -569,7 +569,7 @@ export function ArenaSchedulerCard({
               </div>
               <p
                 data-testid="scheduler-countdown"
-                className="font-mono-code text-lg font-bold leading-tight tracking-wider tabular-nums text-emerald-300 drop-shadow-[0_0_10px_rgba(74,222,128,0.35)] sm:text-xl"
+                className="font-mono-code text-base font-bold leading-tight tracking-wider tabular-nums text-emerald-300 drop-shadow-[0_0_10px_rgba(74,222,128,0.35)] sm:text-xl"
               >
                 {countdownText}
               </p>

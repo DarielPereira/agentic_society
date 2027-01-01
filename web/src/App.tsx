@@ -391,7 +391,7 @@ export function App() {
   }
 
   return (
-    <div className="relative mx-auto flex min-h-screen max-w-[1380px] flex-col gap-6 px-4 pb-6 pt-[74px] sm:px-6 sm:pb-8 sm:pt-[76px]">
+    <div className="relative mx-auto flex min-h-screen max-w-[1380px] flex-col gap-6 px-4 pb-6 pt-[60px] sm:px-6 sm:pb-8 sm:pt-[76px]">
       <div aria-hidden="true" data-testid="mx-gutter-left" className="mx-gutter mx-gutter-left" />
       <div aria-hidden="true" data-testid="mx-gutter-right" className="mx-gutter mx-gutter-right" />
       {globalError ? (

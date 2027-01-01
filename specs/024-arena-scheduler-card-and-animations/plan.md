@@ -74,6 +74,7 @@ All checks run offline via `npm --prefix web run check && npm --prefix web run b
 
 - [x] **T1**: Add lightweight GPU scheduler micro-animation keyframes (`matrix.css`, respecting `prefers-reduced-motion`) and build `ArenaSchedulerCard.tsx` (`waiting` / `live` / `paused` states, live 1s `HH:MM:SS` countdown, 3 Hero-like SVG scenes, desktop-only clickable `?` help popover) with full TDD suite in `web/tests/ArenaSchedulerCard.test.tsx`.
 - [x] **T2**: Integrate `ArenaSchedulerCard` directly above `TOP 15 LEADERBOARD` in `TopBlock.tsx` (removing the old bottom scheduler row), update `web/tests/TopBlock.test.tsx`, and run full CI-parity `web` + `backend` validation.
+- [x] **T3**: Place the single `ArenaSchedulerCard` directly below the top bar on mobile (`< lg`) while keeping it above `TOP 15 LEADERBOARD` on desktop (`lg:col-start-2 lg:row-start-1`), and compact mobile Hero + scheduler vertical sizing (`dvh`-clamped mascot) so the scheduler banner, Hero mascot, `+ CREATE AGENT` button, and `HOW IT WORKS` note fit fully above the fold on small mobile screens.
 
 ## 5. Recommended MCP Servers (Optional)
 
