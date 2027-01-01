@@ -1,7 +1,7 @@
 # Plan 027: Public Live Scoreboard, Empty Canvas Placeholder, TP Column & Agent Global Rank
 
 - **Spec**: [spec.md](./spec.md)
-- **Status**: Approved
+- **Status**: Done
 
 ## 1. Technical Design & Trade-offs
 
