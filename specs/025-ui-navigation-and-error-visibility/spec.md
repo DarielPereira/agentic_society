@@ -1,6 +1,6 @@
 # Spec 025: Developer-Only Failure Details, Morphing Top-Bar Mascot Icon, Tab Focus Shift & Scroll Cue
 
-- **Status**: In Progress
+- **Status**: Done
 - **Branch**: `feat/025-ui-navigation-and-error-visibility`
 - **Owner**: DarielPereira
 
@@ -15,23 +15,23 @@ Four targeted UX, branding, and operational-hygiene refinements remain before th
 
 ## 2. User Stories & Acceptance Criteria
 
-- [ ] **AC-1 (Developer-Only Tournament Failure Diagnostics — Backend + Frontend)**:
+- [x] **AC-1 (Developer-Only Tournament Failure Diagnostics — Backend + Frontend)**:
   - **Backend (`replay.py`)**: `GET /api/tournaments/{tournament_id}` returns `error_message` **only** when `viewer is not None and viewer.is_developer`; anonymous and non-developer authenticated users receive `error_message: null` even when `status == "failed"`.
   - **Frontend (`TournamentsTab.tsx`)**: The red `TOURNAMENT FAILED // ...` diagnostic alert box renders **only** when `user?.is_developer` is true and `selectedTournament.error_message` is non-empty. Non-developers still see the tournament's `FAILED` status badge in the header/feed without any internal error details.
   - Existing developer omniscient & diagnostic workflows remain intact.
-- [ ] **AC-2 (Morphing Hero-Mascot Top-Bar Icon)**:
+- [x] **AC-2 (Morphing Hero-Mascot Top-Bar Icon)**:
   - Replaces the `prism_eye` icon next to `TRUST ME` in the fixed navbar (`TopBlock.tsx`) with a crisp, inline-SVG miniature **Hero Mascot head** (matching the Hero mascot's white rounded helmet, antenna bulb, ear pods, dark visor, and green scarf) sized cleanly for the `32×32` badge.
   - Transitions smoothly between **friendly (emerald visor eyes + smile + cyan antenna/ear pods + emerald badge ring)** and **evil (crimson angled visor eyes + sinister smirk + crimson antenna/ear pods + crimson badge ring)** driven by the **exact same `evilProgress` (`0..1`)** scroll state as the main Hero mascot and `PixelMorphHeadline`—so both morph in perfect lockstep.
-- [ ] **AC-3 (Workspace Focus Shift on Tab Click — Desktop & Mobile)**:
+- [x] **AC-3 (Workspace Focus Shift on Tab Click — Desktop & Mobile)**:
   - Clicking either the `TOURNAMENTS` or `AGENTS POOL` tab button in `App.tsx` (`handleSelectTab`) smoothly scrolls the workspace block (`#arena-workspace`) into view directly beneath the fixed top bar (`scrollToWorkspace()`, respecting `prefers-reduced-motion: reduce`), on both desktop and mobile viewports.
   - Preserves existing mobile list-reset behavior (`setMobileListResetSeq`) and URL `?tab=` sync.
-- [ ] **AC-4 (Subtle Scroll-Down Content Indicator — Desktop & Mobile)**:
+- [x] **AC-4 (Subtle Scroll-Down Content Indicator — Desktop & Mobile)**:
   - Displays a lightweight, non-invasive fixed arrow-only scroll cue (animated downward chevrons in Matrix-emerald styling, no text label) centered near the bottom edge (`bottom-1.5` on mobile, `md:bottom-3` on desktop) whenever meaningful scrollable content remains below the viewport (`scrollHeight - (scrollY + innerHeight) > 48px`) **and** the bottom workspace (`#arena-workspace`) is not yet covering most of the screen (`rect.top > 0.35 * innerHeight`).
   - Automatically hides (`opacity-0 pointer-events-none`) once the workspace panels cover most of the viewport, when near the bottom of the page, OR whenever a modal (`<dialog>`) is open so it never overlaps dialogs, replays, or mobile panels.
   - Updates reactively on scroll, viewport resize, and dynamic content height changes (`ResizeObserver` on `document.body` / tab switches).
   - Clicking the cue smoothly advances the viewport downward (to `#arena-workspace` when above it, or by ~70% of viewport height otherwise, respecting `prefers-reduced-motion: reduce`).
   - Uses GPU-only CSS `@keyframes` (`transform`/`opacity`) that pause cleanly under `@media (prefers-reduced-motion: reduce)`.
-- [ ] **AC-5 (Validation & Zero Regressions)**:
+- [x] **AC-5 (Validation & Zero Regressions)**:
   - Backend unit/API tests verify `error_message` is redacted (`None`) for anonymous & regular users and exposed for developer users on failed tournaments.
   - Web unit/integration tests cover: dev-only failed-tournament banner visibility, top-bar Hero mascot icon sync with `evilProgress` scroll morph, `TOURNAMENTS`/`AGENTS POOL` tab-click scroll-to-workspace behavior, and scroll-down cue show/hide/click behavior.
   - Full `backend/` (`ruff`, `pytest`) and `web/` (`eslint`, `tsc --noEmit`, `vitest`, `vite build`) suites pass cleanly.
