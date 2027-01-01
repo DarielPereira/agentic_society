@@ -391,7 +391,7 @@ export function TopBlock({
                 <button
                   type="button"
                   onClick={onLogout}
-                  className="shrink-0 text-[10px] text-[var(--mx-text-muted)] underline-offset-2 hover:text-emerald-300 hover:underline sm:text-[11px]"
+                  className="shrink-0 text-[10px] font-medium text-red-400 underline-offset-2 transition-colors hover:text-red-300 hover:underline sm:text-[11px]"
                 >
                   LOGOUT
                 </button>
