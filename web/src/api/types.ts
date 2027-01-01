@@ -74,6 +74,8 @@ export interface AgentSummary {
 }
 
 export interface AgentDetail extends AgentSummary {
+  global_rank?: number | null;
+  total_ranked_agents?: number;
   prompt_visible: boolean;
   can_edit: boolean;
   can_toggle_status: boolean;
@@ -167,6 +169,7 @@ export interface TournamentParticipantSummary {
   owner_username: string | null;
   version_number: number;
   initial_balance: string;
+  current_balance?: string | null;
   final_balance: string | null;
   pre_elimination_balance?: string | null;
   total_sent?: string | null;

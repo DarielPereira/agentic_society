@@ -47,7 +47,7 @@ def _is_pov_accessible(
 
 
 def _should_reveal_roles(status: TournamentStatus, viewer: AuthUser | None) -> bool:
-    if status == "completed":
+    if status in ("running", "completed"):
         return True
     return viewer is not None and viewer.is_developer
 
@@ -142,6 +142,11 @@ class TournamentReplayService:
             aid = str(row["agent_id"])
             raw_by_agent[aid] = row
             role: ParticipantRole | None = row["role"] if reveal_roles else None
+            live_balance: str | None = None
+            if tournament_status == "running" and reveal_roles:
+                initial = Decimal(str(row["initial_balance"]))
+                cur = (initial - sent_by_agent[aid] + received_by_agent[aid]).quantize(CENT)
+                live_balance = f"{cur:.2f}"
             summaries.append(
                 TournamentParticipantSummary(
                     seat_index=int(row["seat_index"]),
@@ -152,6 +157,7 @@ class TournamentReplayService:
                     owner_username=row["owner_username"],
                     version_number=int(row["version_number"]),
                     initial_balance=row["initial_balance"],
+                    current_balance=live_balance,
                     final_balance=row["final_balance"],
                     pre_elimination_balance=pre_elim_by_agent.get(aid),
                     total_sent=(
@@ -169,6 +175,14 @@ class TournamentReplayService:
                         owner_user_id=row["owner_user_id"],
                         viewer=viewer,
                     ),
+                )
+            )
+
+        if tournament_status == "running" and reveal_roles:
+            summaries.sort(
+                key=lambda p: (
+                    -Decimal(p.current_balance or p.initial_balance),
+                    p.seat_index,
                 )
             )
 
@@ -659,7 +673,13 @@ class TournamentReplayService:
                 ),
                 eliminated=bool(participant_row["eliminated"]),
                 participants=[
-                    p.model_copy(update={"total_sent": None, "total_received": None})
+                    p.model_copy(
+                        update={
+                            "total_sent": None,
+                            "total_received": None,
+                            "current_balance": None,
+                        }
+                    )
                     for p in detail.participants
                 ],
                 encounters=encounters,
