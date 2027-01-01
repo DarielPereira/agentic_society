@@ -74,6 +74,8 @@ export interface AgentSummary {
 }
 
 export interface AgentDetail extends AgentSummary {
+  global_rank?: number | null;
+  total_ranked_agents?: number;
   prompt_visible: boolean;
   can_edit: boolean;
   can_toggle_status: boolean;

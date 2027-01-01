@@ -198,7 +198,7 @@ function VerticalLeaderboardTable({
             </th>
             <th scope="col" className="hidden pl-2 pr-2 text-right align-middle font-medium sm:table-cell">
               <ColumnHeaderTip
-                label="GP"
+                label="TP"
                 tip={`Tournaments played (last ${windowSize} matches)`}
                 align="right"
               />

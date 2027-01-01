@@ -271,8 +271,13 @@ class ArenaService:
             for c_row in completed_rows[:25]
         ]
 
+        ranked_all = self._rank_all_agents(conn, active_only=False)
+        global_rank = next((e.rank for e in ranked_all if e.agent_id == summary.id), None)
+
         return AgentDetail(
             **summary.model_dump(),
+            global_rank=global_rank,
+            total_ranked_agents=len(ranked_all),
             prompt_visible=prompt_visible,
             can_edit=can_edit,
             can_toggle_status=can_toggle_status,
@@ -673,6 +678,71 @@ class ArenaService:
             )
             return AgentDeleteResponse(agent_id=agent_id, mode="scrubbed_and_retired")
 
+    def _rank_all_agents(
+        self,
+        conn: sqlite3.Connection,
+        *,
+        active_only: bool = False,
+    ) -> list[LeaderboardEntry]:
+        """Compute full deterministic global ranking across all eligible agents."""
+        min_matches = self._config.leaderboard_min_matches
+        status_clause = "WHERE a.status = 'active'" if active_only else ""
+        agent_rows = conn.execute(
+            f"""
+            SELECT
+                a.id,
+                a.name,
+                a.icon_id,
+                a.tier,
+                u.username AS owner_username,
+                a.status
+            FROM agents a
+            LEFT JOIN users u ON u.id = a.owner_user_id
+            {status_clause}
+            """
+        ).fetchall()
+
+        scored: list[tuple[tuple[object, ...], LeaderboardEntry]] = []
+        for row in agent_rows:
+            completed_rows = self._fetch_completed_rows_for_agent(conn, row["id"])
+            stats = self._compute_stats_from_rows(completed_rows)
+            if (
+                stats.matches_in_window < min_matches
+                or stats.rolling_avg_balance is None
+                or stats.all_time_avg_balance is None
+            ):
+                continue
+
+            rolling_dec = Decimal(stats.rolling_avg_balance)
+            sort_key = (
+                -rolling_dec,
+                -stats.rolling_win_rate,
+                -stats.rolling_survival_rate,
+                -stats.all_time_matches,
+                row["id"],
+            )
+            entry = LeaderboardEntry(
+                rank=0,
+                agent_id=row["id"],
+                name=row["name"],
+                icon_id=row["icon_id"],
+                tier=row["tier"],
+                owner_username=row["owner_username"],
+                status=row["status"],
+                rolling_avg_balance=stats.rolling_avg_balance,
+                all_time_avg_balance=stats.all_time_avg_balance,
+                rolling_win_rate=stats.rolling_win_rate,
+                rolling_survival_rate=stats.rolling_survival_rate,
+                matches_in_window=stats.matches_in_window,
+                all_time_matches=stats.all_time_matches,
+            )
+            scored.append((sort_key, entry))
+
+        scored.sort(key=lambda item: item[0])
+        return [
+            entry.model_copy(update={"rank": idx}) for idx, (_, entry) in enumerate(scored, start=1)
+        ]
+
     def get_leaderboard(
         self,
         *,
@@ -684,64 +754,8 @@ class ArenaService:
         min_matches = self._config.leaderboard_min_matches
         window_size = self._config.leaderboard_window
 
-        status_clause = "WHERE a.status = 'active'" if active_only else ""
         with self._db.read_connection() as conn:
-            agent_rows = conn.execute(
-                f"""
-                SELECT
-                    a.id,
-                    a.name,
-                    a.icon_id,
-                    a.tier,
-                    u.username AS owner_username,
-                    a.status
-                FROM agents a
-                LEFT JOIN users u ON u.id = a.owner_user_id
-                {status_clause}
-                """
-            ).fetchall()
-
-            scored: list[tuple[tuple[object, ...], LeaderboardEntry]] = []
-            for row in agent_rows:
-                completed_rows = self._fetch_completed_rows_for_agent(conn, row["id"])
-                stats = self._compute_stats_from_rows(completed_rows)
-                if (
-                    stats.matches_in_window < min_matches
-                    or stats.rolling_avg_balance is None
-                    or stats.all_time_avg_balance is None
-                ):
-                    continue
-
-                rolling_dec = Decimal(stats.rolling_avg_balance)
-                sort_key = (
-                    -rolling_dec,
-                    -stats.rolling_win_rate,
-                    -stats.rolling_survival_rate,
-                    -stats.all_time_matches,
-                    row["id"],
-                )
-                entry = LeaderboardEntry(
-                    rank=0,
-                    agent_id=row["id"],
-                    name=row["name"],
-                    icon_id=row["icon_id"],
-                    tier=row["tier"],
-                    owner_username=row["owner_username"],
-                    status=row["status"],
-                    rolling_avg_balance=stats.rolling_avg_balance,
-                    all_time_avg_balance=stats.all_time_avg_balance,
-                    rolling_win_rate=stats.rolling_win_rate,
-                    rolling_survival_rate=stats.rolling_survival_rate,
-                    matches_in_window=stats.matches_in_window,
-                    all_time_matches=stats.all_time_matches,
-                )
-                scored.append((sort_key, entry))
-
-        scored.sort(key=lambda item: item[0])
-        ranked = [
-            entry.model_copy(update={"rank": idx})
-            for idx, (_, entry) in enumerate(scored[:clamped_limit], start=1)
-        ]
+            ranked = self._rank_all_agents(conn, active_only=active_only)[:clamped_limit]
 
         return LeaderboardResponse(
             scoring_mode=self._config.scoring_mode,
