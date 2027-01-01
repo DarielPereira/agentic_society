@@ -1,7 +1,7 @@
 # Plan 026: Create Agent Modal — Guided Creation, Empty Canvas & Mobile Leaderboard Header
 
 - **Spec**: [spec.md](./spec.md)
-- **Status**: Approved
+- **Status**: Done
 
 ## 1. Technical Design & Trade-offs
 
