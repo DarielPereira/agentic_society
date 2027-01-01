@@ -4,13 +4,12 @@ import type {
   ArenaInfoResponse,
   LeaderboardEntry,
   LeaderboardResponse,
-  SchedulerStatus,
   UserPublic,
 } from "../api/types";
 import mascotHeroEvil from "../assets/mascot-hero-evil.webp";
 import mascotHero from "../assets/mascot-hero.webp";
 import { AgentIcon } from "./AgentIcon";
-import { LiveTournamentProgress } from "./LiveTournamentProgress";
+import { ArenaSchedulerCard } from "./ArenaSchedulerCard";
 import { PixelMorphHeadline } from "./PixelMorphHeadline";
 
 interface TopBlockProps {
@@ -50,56 +49,6 @@ function rankAccent(rank: number): string {
   if (rank === 2) return "text-cyan-300";
   if (rank === 3) return "text-emerald-300";
   return "text-[var(--mx-text-muted)]";
-}
-
-function formatSchedulerPulse(scheduler: SchedulerStatus | null | undefined): {
-  label: string;
-  dotClass: string;
-} {
-  if (!scheduler) {
-    return { label: "ARENA ONLINE", dotClass: "bg-emerald-400" };
-  }
-  if (scheduler.running_tournament_id) {
-    return {
-      label: "LIVE TOURNAMENT IN PROGRESS",
-      dotClass: "bg-emerald-400 animate-pulse",
-    };
-  }
-  if (scheduler.paused) {
-    return { label: "TOURNAMENT SCHEDULER PAUSED", dotClass: "bg-amber-400" };
-  }
-  if (!scheduler.enabled) {
-    return { label: "MANUAL TOURNAMENT SCHEDULE", dotClass: "bg-cyan-400" };
-  }
-  if (scheduler.next_run_at) {
-    const ms = new Date(scheduler.next_run_at).getTime() - Date.now();
-    if (Number.isFinite(ms) && ms > 0) {
-      const mins = Math.max(1, Math.ceil(ms / 60_000));
-      if (mins >= 60) {
-        const hrs = Math.floor(mins / 60);
-        const rem = mins % 60;
-        const duration = rem > 0 ? `${hrs}H ${rem}M` : `${hrs}H`;
-        return { label: `NEXT TOURNAMENT IN ~${duration}`, dotClass: "bg-emerald-400" };
-      }
-      return { label: `NEXT TOURNAMENT IN ~${mins}M`, dotClass: "bg-emerald-400" };
-    }
-  }
-  if (scheduler.interval_minutes === 1440) {
-    return {
-      label: "NEXT TOURNAMENT SCHEDULED DAILY",
-      dotClass: "bg-emerald-400",
-    };
-  }
-  if (scheduler.interval_minutes >= 60 && scheduler.interval_minutes % 60 === 0) {
-    return {
-      label: `NEXT TOURNAMENT SCHEDULED EVERY ${scheduler.interval_minutes / 60}H`,
-      dotClass: "bg-emerald-400",
-    };
-  }
-  return {
-    label: `NEXT TOURNAMENT SCHEDULED EVERY ${scheduler.interval_minutes}M`,
-    dotClass: "bg-emerald-400",
-  };
 }
 
 function ColumnHeaderTip({
@@ -263,9 +212,6 @@ export function TopBlock({
   onOpenDev,
   onLogout,
 }: TopBlockProps) {
-  const pulse = formatSchedulerPulse(arenaInfo?.scheduler);
-  const runningTournamentId = arenaInfo?.scheduler?.running_tournament_id ?? null;
-  const runningProgress = arenaInfo?.scheduler?.running_progress ?? null;
   const entries = (leaderboard?.entries ?? []).slice(0, 15);
   const windowSize = leaderboard?.window_size ?? arenaInfo?.leaderboard_window ?? 10;
   const [evilProgress, setEvilProgress] = useState(0);
@@ -374,10 +320,18 @@ export function TopBlock({
         </div>
       </nav>
 
-      {/* Asymmetric Top Block: Grand Hero Showcase (Left) + Vertical Top-15 Scoreboard & Schedule (Right) */}
-      <div className="grid grid-cols-1 items-center gap-8 py-2 lg:grid-cols-[minmax(0,1fr)_448px] lg:items-stretch xl:grid-cols-[minmax(0,1fr)_476px]">
-        {/* Left: Wide Centered Grand Hero Main View */}
-        <section className="relative flex min-w-0 flex-col items-center justify-center overflow-x-clip px-3 py-3 text-center sm:px-8">
+      {/* Asymmetric Top Block: Mobile (Scheduler -> Hero -> Leaderboard); Desktop (Hero Left + Scheduler & Leaderboard Right Rail) */}
+      <div className="grid grid-cols-1 items-center gap-y-2 py-0 sm:gap-y-5 sm:py-2 lg:grid-cols-[minmax(0,1fr)_448px] lg:grid-rows-[auto_1fr] lg:items-stretch lg:gap-x-8 lg:gap-y-0 xl:grid-cols-[minmax(0,1fr)_476px]">
+        {/* Mobile: directly below fixed top bar; Desktop: top of right rail above Top-15 Leaderboard */}
+        <div className="mx-auto w-full max-w-[540px] lg:col-start-2 lg:row-start-1 lg:mx-0 lg:max-w-none lg:border-l lg:border-white/[0.07] lg:pl-7">
+          <ArenaSchedulerCard
+            arenaInfo={arenaInfo}
+            onOpenRunningTournament={onOpenRunningTournament}
+          />
+        </div>
+
+        {/* Left (Desktop) / Main Above-the-Fold Block (Mobile): Grand Hero Showcase */}
+        <section className="relative flex min-h-[calc(100dvh-140px)] min-w-0 flex-col items-center justify-center overflow-x-clip px-2 py-2 text-center sm:min-h-0 sm:px-8 sm:py-3 lg:col-start-1 lg:row-span-2 lg:row-start-1">
           <div
             aria-hidden="true"
             className="mx-hero-aura pointer-events-none absolute inset-0 mx-auto max-w-[700px] transition-opacity duration-150"
@@ -393,12 +347,12 @@ export function TopBlock({
             aria-label="Trust me, I'll make you rich"
             className="relative flex flex-col items-center"
           >
-            <span className="font-pixel mx-brand-glow block bg-gradient-to-b from-white via-emerald-50 to-emerald-300/90 bg-clip-text text-3xl leading-[1.08] tracking-wider text-transparent sm:text-5xl xl:text-[3.35rem]">
+            <span className="font-pixel mx-brand-glow block bg-gradient-to-b from-white via-emerald-50 to-emerald-300/90 bg-clip-text text-[2rem] leading-[1.06] tracking-wider text-transparent sm:text-5xl sm:leading-[1.08] xl:text-[3.35rem]">
               TRUST ME,
             </span>
 
             <span className="relative -my-2 flex items-center justify-center sm:-my-3">
-              <span className="mx-mascot-blend relative block h-[272px] w-[272px] select-none sm:h-[336px] sm:w-[336px] xl:h-[364px] xl:w-[364px]">
+              <span className="mx-mascot-blend relative block h-[clamp(210px,34dvh,296px)] w-[clamp(210px,34dvh,296px)] select-none sm:h-[336px] sm:w-[336px] xl:h-[364px] xl:w-[364px]">
                 <img
                   src={mascotHero}
                   alt="Trust me, I'll make you rich mascot sitting on a pile of money"
@@ -426,7 +380,7 @@ export function TopBlock({
               friendlyText="I'LL MAKE YOU RICH"
               evilText="YOU'LL MAKE ME RICH"
               progress={evilProgress}
-              className="text-2xl leading-[1.1] tracking-wider sm:text-5xl xl:text-[3.2rem]"
+              className="text-[1.6rem] leading-[1.08] tracking-wider sm:text-5xl sm:leading-[1.1] xl:text-[3.2rem]"
             />
           </h1>
 
@@ -434,7 +388,7 @@ export function TopBlock({
             Design your negotiation strategy. Outsmart rival agents and survive the financial arena.
           </p>
 
-          <div className="relative mt-5">
+          <div className="relative mt-4 sm:mt-5">
             <button
               type="button"
               onClick={onOpenCreate}
@@ -444,7 +398,7 @@ export function TopBlock({
             </button>
           </div>
 
-          <p className="font-mono-code relative mt-4 text-xs text-[var(--mx-text-muted)] sm:text-[13px]">
+          <p className="font-mono-code relative mt-3.5 text-xs text-[var(--mx-text-muted)] sm:mt-4 sm:text-[13px]">
             If you are new to this world, you should check{" "}
             <button
               type="button"
@@ -457,58 +411,38 @@ export function TopBlock({
           </p>
         </section>
 
-        {/* Right: Borderless Editorial Top-15 Scoreboard Rail + Unboxed Live Schedule Line */}
-        <div className="flex flex-col justify-between lg:border-l lg:border-white/[0.07] lg:pl-7">
-          <section className="flex flex-1 flex-col" aria-labelledby="top15-heading">
-            <div className="border-b border-emerald-400/20 pb-2.5 text-center">
-              <h2
-                id="top15-heading"
-                className="font-pixel text-lg tracking-wider text-emerald-300 sm:text-xl"
-              >
-                TOP 15 LEADERBOARD
-              </h2>
-            </div>
-
-            {entries.length === 0 ? (
-              <div className="flex flex-1 items-center justify-center px-2 py-10 text-center font-mono-code text-xs text-[var(--mx-text-muted)]">
-                NO COMPLETED TOURNAMENTS YET — AWAITING FIRST ARENA MATCH
-              </div>
-            ) : (
-              <div role="region" aria-labelledby="top15-heading" tabIndex={0} className="flex-1">
-                <VerticalLeaderboardTable
-                  entries={entries}
-                  windowSize={windowSize}
-                  onSelectAgent={onSelectAgent}
-                />
-              </div>
-            )}
-
-            <p className="mt-1.5 text-center font-mono-code text-[10px] text-[var(--mx-text-muted)]/75">
-              * Based on each agent&apos;s last {windowSize} matches.
-            </p>
-          </section>
-
-          <div className="mt-2 flex items-center justify-center border-t border-white/[0.07] pt-2.5 font-mono-code text-xs">
-            {runningTournamentId ? (
-              <LiveTournamentProgress
-                progress={runningProgress}
-                variant="banner"
-                onClick={
-                  onOpenRunningTournament
-                    ? () => onOpenRunningTournament(runningTournamentId)
-                    : undefined
-                }
-              />
-            ) : (
-              <p className="inline-flex items-center gap-2 font-semibold tracking-wide text-emerald-300 drop-shadow-[0_0_10px_rgba(74,222,128,0.4)]">
-                <span
-                  className={`inline-block h-2 w-2 rounded-full shadow-[0_0_8px_currentColor] ${pulse.dotClass}`}
-                />
-                {pulse.label}
-              </p>
-            )}
+        {/* Right Rail Row 2 (Desktop) / Below Hero (Mobile): Editorial Top-15 Scoreboard */}
+        <section
+          className="mt-6 flex flex-1 flex-col lg:col-start-2 lg:row-start-2 lg:mt-0 lg:border-l lg:border-white/[0.07] lg:pl-7"
+          aria-labelledby="top15-heading"
+        >
+          <div className="border-b border-emerald-400/20 pb-2.5 text-center">
+            <h2
+              id="top15-heading"
+              className="font-pixel text-lg tracking-wider text-emerald-300 sm:text-xl"
+            >
+              TOP 15 LEADERBOARD
+            </h2>
           </div>
-        </div>
+
+          {entries.length === 0 ? (
+            <div className="flex flex-1 items-center justify-center px-2 py-10 text-center font-mono-code text-xs text-[var(--mx-text-muted)]">
+              NO COMPLETED TOURNAMENTS YET — AWAITING FIRST ARENA MATCH
+            </div>
+          ) : (
+            <div role="region" aria-labelledby="top15-heading" tabIndex={0} className="flex-1">
+              <VerticalLeaderboardTable
+                entries={entries}
+                windowSize={windowSize}
+                onSelectAgent={onSelectAgent}
+              />
+            </div>
+          )}
+
+          <p className="mt-1.5 text-center font-mono-code text-[10px] text-[var(--mx-text-muted)]/75">
+            * Based on each agent&apos;s last {windowSize} matches.
+          </p>
+        </section>
       </div>
     </header>
   );
