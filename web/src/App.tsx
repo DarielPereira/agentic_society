@@ -552,6 +552,7 @@ export function App() {
       {/* Reactive Scroll-Down Cue (Desktop & Mobile) */}
       <ScrollDownCue
         hidden={rulesOpen || authOpen || createOpen || devOpen}
+        workspaceRef={workspaceRef}
         onScrollNext={handleScrollDownCue}
       />
 

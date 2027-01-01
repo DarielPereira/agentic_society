@@ -37,7 +37,7 @@ All four improvements stay strictly zero-dependency and low-cost across `backend
 - Click behavior:
   - If `#arena-workspace` top is still below the top bar (`rect.top > 72`), calls `scrollToWorkspace()` to jump directly to the workspace; otherwise smoothly scrolls down by `Math.round(window.innerHeight * 0.7)` (honoring `prefers-reduced-motion: reduce`).
 - Visual styling:
-  - Fixed bottom-center pill (`fixed bottom-3 left-1/2 z-30 -translate-x-1/2`), dark frosted `#07110c/85` with subtle emerald ring (`ring-emerald-400/35`), stacked dual SVG chevrons gently bobbing with GPU-only CSS `@keyframes mx-scroll-cue` (disabled under `prefers-reduced-motion: reduce`).
+  - Fixed arrows-only circular badge centered near the bottom edge (`bottom-1.5 left-1/2 -translate-x-1/2 md:bottom-3`), dark frosted `#07110c/88` with subtle emerald ring (`ring-emerald-400/35`), stacked dual SVG chevrons gently bobbing with GPU-only CSS `@keyframes mx-scroll-cue` (disabled under `prefers-reduced-motion: reduce`), automatically hidden once `#arena-workspace` covers most of the viewport (`rect.top <= 0.35 * innerHeight`), near page bottom, or while any modal is open.
   - Zero polling intervals, zero external dependencies.
 
 ## 2. Affected Files
