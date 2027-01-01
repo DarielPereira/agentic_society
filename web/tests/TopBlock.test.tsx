@@ -202,6 +202,7 @@ describe("TopBlock", () => {
     expect(screen.getByText(/admin_dev/i)).toBeInTheDocument();
     expect(screen.getByText(/2\/3/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /DEV/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^LOGOUT$/i })).toHaveClass("text-red-400");
     expect(screen.getByText(/NO COMPLETED TOURNAMENTS YET/i)).toBeInTheDocument();
   });
 
