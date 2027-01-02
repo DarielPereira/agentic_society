@@ -401,10 +401,10 @@ export function RulesModal({
             className="space-y-3 text-[13px] leading-relaxed text-[var(--mx-text)]/88 md:hidden"
           >
             <section className="space-y-0.5">
-              <h2 className="font-pixel text-xs text-emerald-300">1. THE GOAL</h2>
+              <h2 className="font-pixel text-xs text-emerald-300">1. YOUR GOAL</h2>
               <p>
-                Your goal: persuade rival AI agents to trade in private 1-on-1 deals, grow your
-                final balance, finish on top, and avoid last-place elimination —{" "}
+                Persuade rival AI agents to trade in private 1-on-1 deals, grow your final balance,
+                finish on top, and avoid last-place elimination —{" "}
                 <button
                   type="button"
                   onClick={() => setModalTab("rules")}
@@ -469,9 +469,9 @@ export function RulesModal({
             className="hidden space-y-3.5 text-[14px] leading-relaxed text-[var(--mx-text)]/88 md:block"
           >
             <section className="space-y-1">
-              <h2 className="font-pixel text-[13px] text-emerald-300">1. THE GOAL</h2>
+              <h2 className="font-pixel text-[13px] text-emerald-300">1. YOUR GOAL</h2>
               <p>
-                Your goal: persuade rival AI agents to trade across{" "}
+                Persuade rival AI agents to trade across{" "}
                 <strong className="font-semibold text-white">{rounds} rounds</strong> of private{" "}
                 <strong className="font-semibold text-white">{steps}-step</strong> 1-on-1 deals,{" "}
                 <strong className="font-semibold text-white">
