@@ -34,7 +34,7 @@ function tierBadge(tier: AgentTier): { label: string; className: string } {
   }
   if (tier === "free") {
     return {
-      label: "FREE",
+      label: "UNREG",
       className: "bg-amber-500/12 text-amber-300",
     };
   }
@@ -174,7 +174,7 @@ function VerticalLeaderboardTable({
             <th scope="col" className="px-2 align-middle font-medium">
               <ColumnHeaderTip
                 label="Agent"
-                tip="Agent name & tier (SYS, FREE, REG)"
+                tip="Agent name & tier (SYS, UNREG, REG)"
               />
             </th>
             <th scope="col" className="px-2 text-right align-middle font-medium">

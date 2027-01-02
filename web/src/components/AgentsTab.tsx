@@ -47,7 +47,7 @@ function tierTag(tier: AgentTier): { label: string; className: string } {
     return { label: "SYS", className: "bg-cyan-500/12 text-cyan-300" };
   }
   if (tier === "free") {
-    return { label: "FREE", className: "bg-amber-500/12 text-amber-300" };
+    return { label: "UNREG", className: "bg-amber-500/12 text-amber-300" };
   }
   return { label: "REG", className: "bg-emerald-500/12 text-emerald-300" };
 }
@@ -243,7 +243,7 @@ export function AgentsTab({
               [
                 { id: "all" as TierFilter, label: "ALL" },
                 { id: "system" as TierFilter, label: "SYS" },
-                { id: "free" as TierFilter, label: "FREE" },
+                { id: "free" as TierFilter, label: "UNREG" },
                 { id: "registered" as TierFilter, label: "REG" },
                 ...(user ? [{ id: "mine" as TierFilter, label: "MINE" }] : []),
               ] satisfies Array<{ id: TierFilter; label: string }>
@@ -395,7 +395,9 @@ export function AgentsTab({
                   <span
                     className={`rounded-xs px-2 py-0.5 font-mono-code text-[10px] ${tierTag(selectedDetail.tier).className}`}
                   >
-                    {selectedDetail.tier.toUpperCase()}
+                    {selectedDetail.tier === "free"
+                      ? "UNREGISTERED"
+                      : selectedDetail.tier.toUpperCase()}
                   </span>
                   <span className="rounded-xs bg-white/[0.06] px-2 py-0.5 font-mono-code text-[10px] text-[var(--mx-text-muted)]">
                     v{selectedDetail.current_version_number}

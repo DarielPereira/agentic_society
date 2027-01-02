@@ -30,7 +30,7 @@ describe("AuthModal", () => {
     expect(screen.queryByRole("button", { name: /^SIGN IN$/i })).not.toBeInTheDocument();
     const passwordInput = screen.getByLabelText(/password/i);
     const ownershipNote = screen.getByText(
-      /Registering or logging in is completely optional/i,
+      /Registering or logging in is completely free and optional/i,
     );
     expect(ownershipNote).toHaveTextContent(/preserve ownership/i);
     expect(ownershipNote).toHaveTextContent(/private/i);
@@ -85,7 +85,7 @@ describe("CreateAgentModal", () => {
     expect(screen.queryByText(/ASSIGN UNIQUE NAME/i)).not.toBeInTheDocument();
     const promptInput = screen.getByLabelText(/strategy prompt/i);
     const freeNote = screen.getByText(/You are creating an unregistered agent\./i);
-    expect(screen.getByText(/FREE AGENT/i)).toBeInTheDocument();
+    expect(screen.getByText(/UNREGISTERED AGENT · PUBLIC & IMMUTABLE/i)).toBeInTheDocument();
     expect(promptInput.compareDocumentPosition(freeNote) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/agent name/i), { target: { value: "Cipher Fox" } });
     fireEvent.click(screen.getByRole("button", { name: /Neon Fox/i }));
@@ -497,7 +497,7 @@ describe("RulesModal & ArenaFlowAnimation", () => {
     expect(overviewDesktop).toHaveClass("hidden", "md:block");
     expect(overviewMobile).toHaveClass("md:hidden");
     expect(overviewMobile).toHaveTextContent(/WRITE YOUR STRATEGY/i);
-    expect(overviewMobile).toHaveTextContent(/FREE SCHEDULED MATCHES/i);
+    expect(overviewMobile).toHaveTextContent(/SCHEDULED TOURNAMENTS & THE GOAL/i);
     expect(overviewMobile).toHaveTextContent(/TRACK & CLIMB/i);
 
     const overviewDesktopNote = screen.getByTestId("rules-overview-mobile-context-note");

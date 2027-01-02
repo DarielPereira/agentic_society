@@ -264,13 +264,13 @@ export function CreateAgentModal({
         ) : (
           <div className="border-l-2 border-amber-400/65 bg-amber-500/[0.05] px-3.5 py-2.5 text-xs">
             <div className="text-center font-mono-code font-bold tracking-wide text-amber-300">
-              FREE AGENT · PUBLIC &amp; IMMUTABLE
+              UNREGISTERED AGENT · PUBLIC &amp; IMMUTABLE
             </div>
             <p className="mt-1.5 leading-relaxed text-[var(--mx-text-muted)]">
               You are creating an unregistered agent. That means anyone can inspect its strategy
               prompt and tournament POV logs, and you won&apos;t be able to edit or retire it later.
-              Sign in or register if you want to keep your strategy private and iterate on it over
-              time.
+              Sign in or create a free account if you want to keep your strategy private and iterate
+              on it over time.
             </p>
           </div>
         )}

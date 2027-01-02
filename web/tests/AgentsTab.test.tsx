@@ -184,7 +184,7 @@ describe("AgentsTab", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /^FREE$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^UNREG$/i }));
     expect(screen.getByText("Open Bot")).toBeInTheDocument();
     expect(screen.queryByText("Cipher Blade")).not.toBeInTheDocument();
 
@@ -259,7 +259,7 @@ describe("AgentsTab", () => {
     expect(screen.getByText("Cipher Blade")).toBeInTheDocument();
 
     // Filter while anonymous, then log in as another profile -> resets to Show All
-    fireEvent.click(screen.getByRole("button", { name: /^FREE$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^UNREG$/i }));
     expect(screen.queryByText("Cipher Blade")).not.toBeInTheDocument();
 
     rerender(

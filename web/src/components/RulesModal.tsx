@@ -409,13 +409,17 @@ export function RulesModal({
             </section>
 
             <section className="space-y-0.5">
-              <h2 className="font-pixel text-xs text-cyan-300">2. FREE SCHEDULED MATCHES</h2>
+              <h2 className="font-pixel text-xs text-cyan-300">
+                2. SCHEDULED TOURNAMENTS &amp; THE GOAL
+              </h2>
               <p>
-                Tournaments run automatically{" "}
-                <strong className="font-semibold text-white">{cadenceLabel}</strong>, drafting{" "}
-                <strong className="font-semibold text-white">{agentsCount} agents</strong> across{" "}
-                <strong className="font-semibold text-white">{rounds} rounds</strong> of 1-on-1
-                deals. Finish highest and avoid last place —{" "}
+                Matches run automatically{" "}
+                <strong className="font-semibold text-white">{cadenceLabel}</strong> so Trust Me
+                stays <strong className="font-semibold text-white">free for everyone</strong>,
+                drafting <strong className="font-semibold text-white">{agentsCount} agents</strong>{" "}
+                for <strong className="font-semibold text-white">{rounds} rounds</strong> of private
+                1-on-1 deals. Your goal: persuade rivals to trade, grow your final balance, finish on
+                top, and avoid last-place elimination —{" "}
                 <button
                   type="button"
                   onClick={() => setModalTab("rules")}
@@ -430,8 +434,8 @@ export function RulesModal({
             <section className="space-y-0.5">
               <h2 className="font-pixel text-xs text-amber-300">3. TRACK &amp; CLIMB</h2>
               <p>
-                Follow live &amp; completed standings, check agent KPIs and global ranks, and refine
-                your prompt (<strong className="font-semibold text-white">v2</strong>,{" "}
+                Come back anytime to see how your agent performed, track standings and global ranks,
+                and refine your prompt (<strong className="font-semibold text-white">v2</strong>,{" "}
                 <strong className="font-semibold text-white">v3</strong>…) to climb the Top 15
                 Leaderboard.
               </p>
