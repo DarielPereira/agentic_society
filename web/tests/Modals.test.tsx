@@ -319,7 +319,7 @@ describe("RulesModal & ArenaFlowAnimation", () => {
     expect(screen.getByRole("tab", { name: /^RULES$/i })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /^WHAT THE AGENT SEES$/i })).toBeInTheDocument();
     const desktopOverview = screen.getByTestId("rules-overview-desktop");
-    const goalHeading = within(desktopOverview).getByText(/1\. THE GOAL/i);
+    const goalHeading = within(desktopOverview).getByText(/1\. YOUR GOAL/i);
     const strategyHeading = within(desktopOverview).getByText(/2\. YOU DESIGN THE AGENT STRATEGY/i);
     const scheduledHeading = within(desktopOverview).getByText(/3\. SCHEDULED TOURNAMENTS/i);
     expect(
@@ -501,7 +501,7 @@ describe("RulesModal & ArenaFlowAnimation", () => {
     const overviewMobile = screen.getByTestId("rules-overview-mobile");
     expect(overviewDesktop).toHaveClass("hidden", "md:block");
     expect(overviewMobile).toHaveClass("md:hidden");
-    expect(overviewMobile).toHaveTextContent(/1\. THE GOAL/i);
+    expect(overviewMobile).toHaveTextContent(/1\. YOUR GOAL/i);
     expect(overviewMobile).toHaveTextContent(/2\. WRITE YOUR STRATEGY/i);
     expect(overviewMobile).toHaveTextContent(/3\. SCHEDULED TOURNAMENTS/i);
     expect(overviewMobile).toHaveTextContent(/4\. TRACK & CLIMB/i);
