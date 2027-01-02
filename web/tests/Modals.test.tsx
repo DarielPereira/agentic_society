@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { IconInfo, SchedulerStatus, UserPublic } from "../src/api/types";
 import { AuthModal } from "../src/components/AuthModal";
@@ -318,18 +318,23 @@ describe("RulesModal & ArenaFlowAnimation", () => {
     expect(screen.getByRole("tab", { name: /^OVERVIEW$/i })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /^RULES$/i })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /^WHAT THE AGENT SEES$/i })).toBeInTheDocument();
-    const strategyHeading = screen.getByText(/1\. YOU DESIGN THE AGENT STRATEGY/i);
-    const matchHeading = screen.getByText(/2\. THE ARENA MATCH & GOAL/i);
+    const desktopOverview = screen.getByTestId("rules-overview-desktop");
+    const goalHeading = within(desktopOverview).getByText(/1\. THE GOAL/i);
+    const strategyHeading = within(desktopOverview).getByText(/2\. YOU DESIGN THE AGENT STRATEGY/i);
+    const scheduledHeading = within(desktopOverview).getByText(/3\. SCHEDULED TOURNAMENTS/i);
     expect(
-      strategyHeading.compareDocumentPosition(matchHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
+      goalHeading.compareDocumentPosition(strategyHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      strategyHeading.compareDocumentPosition(scheduledHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
       screen.getByText(/to inspect the exact system prompt, live context, and tools/i),
     ).toBeInTheDocument();
     expect(screen.getAllByText(/once every hour/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/free to use/i)).toBeInTheDocument();
-    expect(screen.getByText(/3\. WATCH EVERY NEGOTIATION & MIND MAP UNFOLD/i)).toBeInTheDocument();
-    expect(screen.getByText(/4\. DIAGNOSE, ITERATE & CLIMB THE BOARD/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/free for everyone/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/4\. WATCH EVERY NEGOTIATION & MIND MAP UNFOLD/i)).toBeInTheDocument();
+    expect(screen.getByText(/5\. DIAGNOSE, ITERATE & CLIMB THE BOARD/i)).toBeInTheDocument();
     expect(screen.queryByText(/3\. REGULAR & DOUBLER ROLES/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/4\. RISK, TRUST & SURVIVAL/i)).not.toBeInTheDocument();
     expect(screen.getByText(/Deploy Your Agent to the Pool/i)).toBeInTheDocument();
@@ -496,9 +501,10 @@ describe("RulesModal & ArenaFlowAnimation", () => {
     const overviewMobile = screen.getByTestId("rules-overview-mobile");
     expect(overviewDesktop).toHaveClass("hidden", "md:block");
     expect(overviewMobile).toHaveClass("md:hidden");
-    expect(overviewMobile).toHaveTextContent(/WRITE YOUR STRATEGY/i);
-    expect(overviewMobile).toHaveTextContent(/SCHEDULED TOURNAMENTS & THE GOAL/i);
-    expect(overviewMobile).toHaveTextContent(/TRACK & CLIMB/i);
+    expect(overviewMobile).toHaveTextContent(/1\. THE GOAL/i);
+    expect(overviewMobile).toHaveTextContent(/2\. WRITE YOUR STRATEGY/i);
+    expect(overviewMobile).toHaveTextContent(/3\. SCHEDULED TOURNAMENTS/i);
+    expect(overviewMobile).toHaveTextContent(/4\. TRACK & CLIMB/i);
 
     const overviewDesktopNote = screen.getByTestId("rules-overview-mobile-context-note");
     expect(overviewDesktopNote).toHaveClass("md:hidden");
