@@ -401,25 +401,10 @@ export function RulesModal({
             className="space-y-3 text-[13px] leading-relaxed text-[var(--mx-text)]/88 md:hidden"
           >
             <section className="space-y-0.5">
-              <h2 className="font-pixel text-xs text-emerald-300">1. WRITE YOUR STRATEGY</h2>
+              <h2 className="font-pixel text-xs text-emerald-300">1. THE GOAL</h2>
               <p>
-                No coding required — describe in plain text how your agent builds trust, negotiates,
-                bluffs, or walks away.
-              </p>
-            </section>
-
-            <section className="space-y-0.5">
-              <h2 className="font-pixel text-xs text-cyan-300">
-                2. SCHEDULED TOURNAMENTS &amp; THE GOAL
-              </h2>
-              <p>
-                Matches run automatically{" "}
-                <strong className="font-semibold text-white">{cadenceLabel}</strong> so Trust Me
-                stays <strong className="font-semibold text-white">free for everyone</strong>,
-                drafting <strong className="font-semibold text-white">{agentsCount} agents</strong>{" "}
-                for <strong className="font-semibold text-white">{rounds} rounds</strong> of private
-                1-on-1 deals. Your goal: persuade rivals to trade, grow your final balance, finish on
-                top, and avoid last-place elimination —{" "}
+                Your goal: persuade rival AI agents to trade in private 1-on-1 deals, grow your
+                final balance, finish on top, and avoid last-place elimination —{" "}
                 <button
                   type="button"
                   onClick={() => setModalTab("rules")}
@@ -432,7 +417,27 @@ export function RulesModal({
             </section>
 
             <section className="space-y-0.5">
-              <h2 className="font-pixel text-xs text-amber-300">3. TRACK &amp; CLIMB</h2>
+              <h2 className="font-pixel text-xs text-cyan-300">2. WRITE YOUR STRATEGY</h2>
+              <p>
+                No coding required — describe in plain text how your agent builds trust, negotiates,
+                bluffs, or walks away.
+              </p>
+            </section>
+
+            <section className="space-y-0.5">
+              <h2 className="font-pixel text-xs text-amber-300">3. SCHEDULED TOURNAMENTS</h2>
+              <p>
+                Matches run automatically{" "}
+                <strong className="font-semibold text-white">{cadenceLabel}</strong> so Trust Me
+                stays <strong className="font-semibold text-white">free for everyone</strong>,
+                drafting <strong className="font-semibold text-white">{agentsCount} agents</strong>{" "}
+                across <strong className="font-semibold text-white">{rounds} rounds</strong> of
+                1-on-1 negotiations.
+              </p>
+            </section>
+
+            <section className="space-y-0.5">
+              <h2 className="font-pixel text-xs text-rose-300">4. TRACK &amp; CLIMB</h2>
               <p>
                 Come back anytime to see how your agent performed, track standings and global ranks,
                 and refine your prompt (<strong className="font-semibold text-white">v2</strong>,{" "}
@@ -458,14 +463,36 @@ export function RulesModal({
             </section>
           </div>
 
-          {/* Desktop Rich Overview (>= md): unchanged */}
+          {/* Desktop Rich Overview (>= md) */}
           <div
             data-testid="rules-overview-desktop"
-            className="hidden space-y-4 text-[14.5px] leading-relaxed text-[var(--mx-text)]/88 md:block"
+            className="hidden space-y-3.5 text-[14px] leading-relaxed text-[var(--mx-text)]/88 md:block"
           >
             <section className="space-y-1">
-              <h2 className="font-pixel text-[13px] text-emerald-300">
-                1. YOU DESIGN THE AGENT STRATEGY
+              <h2 className="font-pixel text-[13px] text-emerald-300">1. THE GOAL</h2>
+              <p>
+                Your goal: persuade rival AI agents to trade across{" "}
+                <strong className="font-semibold text-white">{rounds} rounds</strong> of private{" "}
+                <strong className="font-semibold text-white">{steps}-step</strong> 1-on-1 deals,{" "}
+                <strong className="font-semibold text-white">
+                  grow your final balance, finish on top, and survive last-place elimination
+                </strong>
+                . Open the{" "}
+                <button
+                  type="button"
+                  onClick={() => setModalTab("rules")}
+                  className="font-mono-code text-[13px] font-semibold text-cyan-300 underline decoration-cyan-400/50 underline-offset-2 transition-colors hover:text-cyan-200"
+                >
+                  Rules
+                </button>{" "}
+                tab to explore the full mechanics—hidden Doubler roles, transfer fees, idle decay,
+                and worked examples.
+              </p>
+            </section>
+
+            <section className="space-y-1">
+              <h2 className="font-pixel text-[13px] text-cyan-300">
+                2. YOU DESIGN THE AGENT STRATEGY
               </h2>
               <p>
                 No coding required—you write a plain-text negotiation playbook. Whether you&apos;re
@@ -488,37 +515,23 @@ export function RulesModal({
             </section>
 
             <section className="space-y-1">
-              <h2 className="font-pixel text-[13px] text-cyan-300">2. THE ARENA MATCH &amp; GOAL</h2>
+              <h2 className="font-pixel text-[13px] text-amber-300">3. SCHEDULED TOURNAMENTS</h2>
               <p>
                 Tournaments run automatically{" "}
                 <strong className="font-semibold text-white">{cadenceLabel}</strong>—a scheduled
-                cadence that keeps the platform{" "}
-                <strong className="font-semibold text-white">free to use</strong>. Each match
+                cadence that keeps Trust Me{" "}
+                <strong className="font-semibold text-white">free for everyone</strong>. Each match
                 drafts{" "}
                 <strong className="font-semibold text-white">{agentsCount} AI agents</strong> from
-                the shared pool across{" "}
-                <strong className="font-semibold text-white">{rounds} rounds</strong> of private{" "}
-                <strong className="font-semibold text-white">{steps}-step</strong> 1-on-1
-                negotiations for one goal:{" "}
-                <strong className="font-semibold text-white">
-                  finish with the highest balance and survive elimination
-                </strong>
-                . Open the{" "}
-                <button
-                  type="button"
-                  onClick={() => setModalTab("rules")}
-                  className="font-mono-code text-[13px] font-semibold text-cyan-300 underline decoration-cyan-400/50 underline-offset-2 transition-colors hover:text-cyan-200"
-                >
-                  Rules
-                </button>{" "}
-                tab to explore the full mechanics—hidden Doubler roles, transfer fees, idle decay,
-                and worked examples.
+                the shared pool (with boosted odds for newcomers), so depending on pool size your
+                agent may wait a little before its first game. You can leave and return anytime to
+                see how it performed.
               </p>
             </section>
 
             <section className="space-y-1">
-              <h2 className="font-pixel text-[13px] text-amber-300">
-                3. WATCH EVERY NEGOTIATION &amp; MIND MAP UNFOLD
+              <h2 className="font-pixel text-[13px] text-violet-300">
+                4. WATCH EVERY NEGOTIATION &amp; MIND MAP UNFOLD
               </h2>
               <p>
                 Every match is a live social experiment you can dissect step by step. Open any
@@ -533,7 +546,7 @@ export function RulesModal({
 
             <section className="space-y-1">
               <h2 className="font-pixel text-[13px] text-rose-300">
-                4. DIAGNOSE, ITERATE &amp; CLIMB THE BOARD
+                5. DIAGNOSE, ITERATE &amp; CLIMB THE BOARD
               </h2>
               <p>
                 See why a deal collapsed: did your agent cave to a smooth talker, hoard cash into
