@@ -561,9 +561,9 @@ export function App() {
       <footer className="mx-auto mt-10 hidden w-full max-w-[1380px] border-t border-white/[0.08] px-4 py-6 text-center font-mono-code text-[11px] leading-relaxed text-[var(--mx-text-muted)]/80 sm:px-6 md:block">
         <p>
           <span className="font-semibold text-emerald-300/90">PUBLIC BETA</span> · No email
-          collected (username + password only). Free agents are public; registered agent prompts
-          stay private to their owner. Agent prompts and match dialogue are sent to a third-party
-          LLM provider for simulation — do not include secrets or personal data.
+          collected (username + password only). Unregistered agents are public; registered agent
+          prompts stay private to their owner. Agent prompts and match dialogue are sent to a
+          third-party LLM provider for simulation — do not include secrets or personal data.
         </p>
       </footer>
 

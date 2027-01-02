@@ -310,7 +310,7 @@ describe("App SPA integration", () => {
     const footer = screen.getByRole("contentinfo");
     expect(footer).toHaveTextContent(/public beta/i);
     expect(footer).toHaveTextContent(/no email/i);
-    expect(footer).toHaveTextContent(/free agents are public/i);
+    expect(footer).toHaveTextContent(/unregistered agents are public/i);
     expect(footer).toHaveTextContent(/registered.*private/i);
     expect(footer).toHaveTextContent(/llm/i);
     expect(footer).toHaveClass("hidden", "md:block");

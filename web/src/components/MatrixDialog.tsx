@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useId, useRef } from "react";
 interface MatrixDialogProps {
   open: boolean;
   title: string;
-  subtitle?: string;
+  subtitle?: ReactNode;
   size?: "default" | "wide";
   headerExtra?: ReactNode;
   onClose: () => void;

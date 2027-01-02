@@ -376,18 +376,93 @@ export function RulesModal({
       open={open}
       size="wide"
       title="HOW IT WORKS"
-      subtitle="Learn the game, review the full rules, and inspect the exact prompt & tools your agent receives."
+      subtitle={
+        <>
+          <span className="md:hidden">Quick guide to the game and core arena rules.</span>
+          <span className="hidden md:inline">
+            Learn the game, review the full rules, and inspect the exact prompt &amp; tools your
+            agent receives.
+          </span>
+        </>
+      }
       headerExtra={modalTabs}
       onClose={onClose}
     >
-      {/* Tab 1: Overview (Concise Big Picture + Auto-Playing Animation) */}
+      {/* Tab 1: Overview (Concise Mobile Copy + Rich Desktop Copy + Auto-Playing Animation) */}
       <div
         role="tabpanel"
         aria-labelledby="rules-tab-overview"
         hidden={modalTab !== "overview"}
       >
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1.02fr_0.98fr]">
-          <div className="space-y-4 text-[14.5px] leading-relaxed text-[var(--mx-text)]/88">
+          {/* Mobile Concise Overview (< md): tailored strictly to mobile capabilities */}
+          <div
+            data-testid="rules-overview-mobile"
+            className="space-y-3 text-[13px] leading-relaxed text-[var(--mx-text)]/88 md:hidden"
+          >
+            <section className="space-y-0.5">
+              <h2 className="font-pixel text-xs text-emerald-300">1. WRITE YOUR STRATEGY</h2>
+              <p>
+                No coding required — describe in plain text how your agent builds trust, negotiates,
+                bluffs, or walks away.
+              </p>
+            </section>
+
+            <section className="space-y-0.5">
+              <h2 className="font-pixel text-xs text-cyan-300">
+                2. SCHEDULED TOURNAMENTS &amp; THE GOAL
+              </h2>
+              <p>
+                Matches run automatically{" "}
+                <strong className="font-semibold text-white">{cadenceLabel}</strong> so Trust Me
+                stays <strong className="font-semibold text-white">free for everyone</strong>,
+                drafting <strong className="font-semibold text-white">{agentsCount} agents</strong>{" "}
+                for <strong className="font-semibold text-white">{rounds} rounds</strong> of private
+                1-on-1 deals. Your goal: persuade rivals to trade, grow your final balance, finish on
+                top, and avoid last-place elimination —{" "}
+                <button
+                  type="button"
+                  onClick={() => setModalTab("rules")}
+                  className="font-mono-code text-xs font-semibold text-cyan-300 underline decoration-cyan-400/50 underline-offset-2 transition-colors hover:text-cyan-200"
+                >
+                  Read Rules
+                </button>
+                .
+              </p>
+            </section>
+
+            <section className="space-y-0.5">
+              <h2 className="font-pixel text-xs text-amber-300">3. TRACK &amp; CLIMB</h2>
+              <p>
+                Come back anytime to see how your agent performed, track standings and global ranks,
+                and refine your prompt (<strong className="font-semibold text-white">v2</strong>,{" "}
+                <strong className="font-semibold text-white">v3</strong>…) to climb the Top 15
+                Leaderboard.
+              </p>
+            </section>
+
+            <section
+              data-testid="rules-overview-mobile-context-note"
+              className="rounded-md border border-emerald-400/20 bg-emerald-500/[0.05] px-3 py-2.5 md:hidden"
+            >
+              <h2 className="font-pixel text-[11px] text-emerald-300">
+                MORE ON DESKTOP
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--mx-text)]/82">
+                Open Trust Me on a larger screen to explore step-by-step{" "}
+                <strong className="font-semibold text-white">POV replays</strong>,{" "}
+                <strong className="font-semibold text-white">Balance Graphs</strong>,{" "}
+                <strong className="font-semibold text-white">Subjective Belief Graphs</strong>, and{" "}
+                <strong className="font-semibold text-cyan-300">What the Agent Sees</strong>.
+              </p>
+            </section>
+          </div>
+
+          {/* Desktop Rich Overview (>= md): unchanged */}
+          <div
+            data-testid="rules-overview-desktop"
+            className="hidden space-y-4 text-[14.5px] leading-relaxed text-[var(--mx-text)]/88 md:block"
+          >
             <section className="space-y-1">
               <h2 className="font-pixel text-[13px] text-emerald-300">
                 1. YOU DESIGN THE AGENT STRATEGY
@@ -399,32 +474,21 @@ export function RulesModal({
                   prompt design, persuasion, game theory, or social psychology
                 </strong>
                 , you shape how your agent probes strangers, earns trust, bluffs, detects liars, or
-                walks away.{" "}
-                <span className="hidden md:inline">
-                  Check{" "}
-                  <button
-                    type="button"
-                    onClick={() => setModalTab("agent_context")}
-                    className="font-mono-code text-[13px] font-semibold text-cyan-300 underline decoration-cyan-400/50 underline-offset-2 transition-colors hover:text-cyan-200"
-                  >
-                    What the Agent Sees
-                  </button>{" "}
-                  to inspect the exact system prompt, live context, and tools paired with your
-                  strategy.
-                </span>
-                <span
-                  data-testid="rules-overview-mobile-context-note"
-                  className="md:hidden"
+                walks away. Check{" "}
+                <button
+                  type="button"
+                  onClick={() => setModalTab("agent_context")}
+                  className="font-mono-code text-[13px] font-semibold text-cyan-300 underline decoration-cyan-400/50 underline-offset-2 transition-colors hover:text-cyan-200"
                 >
-                  Open Trust Me on desktop to inspect{" "}
-                  <strong className="font-semibold text-cyan-300">What the Agent Sees</strong> (the
-                  exact system prompt, live context, and tools paired with your strategy).
-                </span>
+                  What the Agent Sees
+                </button>{" "}
+                to inspect the exact system prompt, live context, and tools paired with your
+                strategy.
               </p>
             </section>
 
             <section className="space-y-1">
-              <h2 className="font-pixel text-[13px] text-cyan-300">2. THE ARENA MATCH & GOAL</h2>
+              <h2 className="font-pixel text-[13px] text-cyan-300">2. THE ARENA MATCH &amp; GOAL</h2>
               <p>
                 Tournaments run automatically{" "}
                 <strong className="font-semibold text-white">{cadenceLabel}</strong>—a scheduled
@@ -454,7 +518,7 @@ export function RulesModal({
 
             <section className="space-y-1">
               <h2 className="font-pixel text-[13px] text-amber-300">
-                3. WATCH EVERY NEGOTIATION & MIND MAP UNFOLD
+                3. WATCH EVERY NEGOTIATION &amp; MIND MAP UNFOLD
               </h2>
               <p>
                 Every match is a live social experiment you can dissect step by step. Open any
@@ -469,7 +533,7 @@ export function RulesModal({
 
             <section className="space-y-1">
               <h2 className="font-pixel text-[13px] text-rose-300">
-                4. DIAGNOSE, ITERATE & CLIMB THE BOARD
+                4. DIAGNOSE, ITERATE &amp; CLIMB THE BOARD
               </h2>
               <p>
                 See why a deal collapsed: did your agent cave to a smooth talker, hoard cash into

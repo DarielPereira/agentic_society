@@ -326,9 +326,9 @@ class ArenaService:
                     )
                     if recent_count >= self._config.free_agents_per_ip_day:
                         raise RateLimitError(
-                            "Free agent creation rate limit exceeded "
+                            "Unregistered agent creation rate limit exceeded "
                             f"(max {self._config.free_agents_per_ip_day} per 24h). "
-                            "Register an account to create persistent agents."
+                            "Register a free account to create persistent agents."
                         )
 
                     tier: AgentTier = "free"
@@ -514,7 +514,7 @@ class ArenaService:
             row = self._load_agent_row(conn, agent_id)
             if row["tier"] != "registered":
                 raise PermissionDeniedError(
-                    "Free and system agents are immutable and cannot be edited."
+                    "Unregistered and system agents are immutable and cannot be edited."
                 )
             if row["owner_user_id"] != actor.id:
                 raise PermissionDeniedError("Only the owning user can create a new version.")

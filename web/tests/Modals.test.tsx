@@ -30,7 +30,7 @@ describe("AuthModal", () => {
     expect(screen.queryByRole("button", { name: /^SIGN IN$/i })).not.toBeInTheDocument();
     const passwordInput = screen.getByLabelText(/password/i);
     const ownershipNote = screen.getByText(
-      /Registering or logging in is completely optional/i,
+      /Registering or logging in is completely free and optional/i,
     );
     expect(ownershipNote).toHaveTextContent(/preserve ownership/i);
     expect(ownershipNote).toHaveTextContent(/private/i);
@@ -85,7 +85,7 @@ describe("CreateAgentModal", () => {
     expect(screen.queryByText(/ASSIGN UNIQUE NAME/i)).not.toBeInTheDocument();
     const promptInput = screen.getByLabelText(/strategy prompt/i);
     const freeNote = screen.getByText(/You are creating an unregistered agent\./i);
-    expect(screen.getByText(/FREE AGENT/i)).toBeInTheDocument();
+    expect(screen.getByText(/UNREGISTERED AGENT · PUBLIC & IMMUTABLE/i)).toBeInTheDocument();
     expect(promptInput.compareDocumentPosition(freeNote) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/agent name/i), { target: { value: "Cipher Fox" } });
     fireEvent.click(screen.getByRole("button", { name: /Neon Fox/i }));
@@ -326,7 +326,7 @@ describe("RulesModal & ArenaFlowAnimation", () => {
     expect(
       screen.getByText(/to inspect the exact system prompt, live context, and tools/i),
     ).toBeInTheDocument();
-    expect(screen.getByText(/once every hour/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/once every hour/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/free to use/i)).toBeInTheDocument();
     expect(screen.getByText(/3\. WATCH EVERY NEGOTIATION & MIND MAP UNFOLD/i)).toBeInTheDocument();
     expect(screen.getByText(/4\. DIAGNOSE, ITERATE & CLIMB THE BOARD/i)).toBeInTheDocument();
@@ -466,7 +466,7 @@ describe("RulesModal & ArenaFlowAnimation", () => {
     const { rerender } = render(
       <RulesModal open={true} arenaInfo={baseInfo} promptPreview={null} onClose={vi.fn()} />,
     );
-    expect(screen.getByText(/once every day/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/once every day/i).length).toBeGreaterThanOrEqual(1);
 
     rerender(
       <RulesModal
@@ -479,7 +479,7 @@ describe("RulesModal & ArenaFlowAnimation", () => {
         onClose={vi.fn()}
       />,
     );
-    expect(screen.getByText(/every 4 hours/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/every 4 hours/i).length).toBeGreaterThanOrEqual(1);
   });
 
   it("hides the What the Agent Sees tab and CTA below md while noting desktop availability on mobile", () => {
@@ -492,11 +492,23 @@ describe("RulesModal & ArenaFlowAnimation", () => {
     expect(rulesTab).not.toHaveClass("hidden");
     expect(contextTab).toHaveClass("hidden", "md:inline-flex");
 
+    const overviewDesktop = screen.getByTestId("rules-overview-desktop");
+    const overviewMobile = screen.getByTestId("rules-overview-mobile");
+    expect(overviewDesktop).toHaveClass("hidden", "md:block");
+    expect(overviewMobile).toHaveClass("md:hidden");
+    expect(overviewMobile).toHaveTextContent(/WRITE YOUR STRATEGY/i);
+    expect(overviewMobile).toHaveTextContent(/SCHEDULED TOURNAMENTS & THE GOAL/i);
+    expect(overviewMobile).toHaveTextContent(/TRACK & CLIMB/i);
+
     const overviewDesktopNote = screen.getByTestId("rules-overview-mobile-context-note");
     expect(overviewDesktopNote).toHaveClass("md:hidden");
     expect(overviewDesktopNote).toHaveTextContent(/desktop/i);
+    expect(overviewDesktopNote).toHaveTextContent(/POV replays/i);
+    expect(overviewDesktopNote).toHaveTextContent(/What the Agent Sees/i);
 
-    fireEvent.click(rulesTab);
+    fireEvent.click(screen.getByRole("button", { name: /^Read Rules$/i }));
+    expect(screen.getByText(/THE OBJECTIVE: OUT-NEGOTIATE THE ARENA/i)).toBeInTheDocument();
+
     const rulesCta = screen.getByRole("button", { name: /INSPECT WHAT THE AGENT SEES/i });
     expect(rulesCta).toHaveClass("hidden", "md:inline-flex");
     const rulesDesktopNote = screen.getByTestId("rules-tab-mobile-context-note");
